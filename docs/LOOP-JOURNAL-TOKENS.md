@@ -175,3 +175,60 @@ were on a hit ranked 6 or lower: the excerpt is what lets the assistant pick the
 
 Lesson: the cheapest tokens are the ones that repeat a neighbour. Look at the composition of an
 answer line by line before touching what it says.
+
+## Round 6: trim the frontmatter of a read (not built)
+
+Candidate (c). Sized on the notes of the 131 lookups: the frontmatter is 3.95% of what a read
+serves; the lines that repeat what the caller already has (`permalink`, `title`, `type`) are
+1.3%, about 30 tokens a read; wikilinks are 3.2% and they are content.
+
+Not built: a read is also what the assistant copies from when it rewrites a note
+(`write_note` with `overwrite`, content opening with its own frontmatter). A read that leaves
+lines out turns a rewrite into a silent loss of those lines. 1.3% does not buy that risk.
+
+Lesson: an answer that is also a source cannot be trimmed like an answer that is only read.
+
+## Round 7: three search filters leave the listing (kept, default and lean)
+
+Candidate (d). `tools/list` was already cut in 0.7.1; what is left is used, with one exception
+the transcripts show: in 257 real searches, `tags`, `status` and `note_types` were never sent,
+and `metadata_filters` (plus `tag:name` in the query) says the same three things. They are still
+accepted (a test compares each with its `metadata_filters` twin); the listing shows
+`metadata_filters` with an example of all three.
+
+| | search_notes schema | tools/list | session start |
+|---|---|---|---|
+| before | 412 | 2391 | 2638 |
+| after | 354 | 2333 | 2581 |
+
+Looked at and left: `title` and `annotations` (≈520 tokens of the listing) are for the client,
+not for the model, and `outputSchema` (264) already goes with lean answers; `entity_types` (11
+uses) and `after_date` (7) are used; `categories` has no equivalent.
+
+Lesson: usage counts turn "could the model need this?" into a lookup. The same counts say the
+listing is near its floor: the next cut there would remove something that is used.
+
+## Where it stands after 7 rounds
+
+| | start | now, default | now, lean answers |
+|---|---|---|---|
+| per lookup, served | 2905 | 2905 | 2731 (held-out 2732 → 2556) |
+| per lookup, effective | 3027 | 3027 | 2854 |
+| answer reachable, lookups | 42 of 45 | 42 of 45 | 42 of 45 |
+| answer reachable, every read | 224 of 259 | 224 of 259 | 224 of 259 |
+| session start | 2638 | 2581 | 2251 |
+| acknowledgement of a write or an edit | 101 | 101 | 45 |
+
+The large cut the loop was started for is not there to take: every way of serving less of a note
+(rounds 1 to 3) lost the answer often enough to cost more than it saved. What was kept removes
+only repetition. Most of it sits behind `leanAnswers`, which production does not use yet.
+
+Next ideas, in order of expected gain:
+
+1. Turn lean answers on in production and re-measure on real transcripts after two weeks (the
+   replay cannot say whether the assistant behaves differently with the leaner shapes).
+2. Smaller notes rather than partial reads: replay the reads against a copy split at half the
+   threshold (`splitStress` already builds the plan) and score reachability across the parts
+   the assistant would have opened. Reads are 81% of the spend and their size is the note's size.
+3. An online test of the state view on plain reads (no search before): the replay says it is
+   break-even there; only real follow-up rates, per kind of read, can settle it.

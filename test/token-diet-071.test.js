@@ -78,6 +78,12 @@ test("every argument that left the listing is still accepted (0.7.0 calls keep w
     for (const t of TOOLS) for (const a of UNLISTED_ARGS[t.name] || []) assert.ok(!(a in t.inputSchema.properties), `${t.name}.${a} is unlisted`);
     await call("search_notes", { query: "alice", ...compat, search_all_projects: false, min_similarity: 0.2, tags: null, status: null });
     await call("search_notes", { query: null, tags: "city,none" });
+    // tags / status / note_types left the listing (0.7.2): still honoured, and `metadata_filters` says the same.
+    const hits = async (args) => (text(await call("search_notes", args)).match(/^- permalink: .*$/gm) || []).join("\n");
+    assert.ok((await hits({ tags: ["family"] })).length > 0, "the fixture has notes tagged family");
+    assert.strictEqual(await hits({ tags: ["family"] }), await hits({ metadata_filters: { tags: ["family"] } }));
+    assert.strictEqual(await hits({ query: "alice", note_types: ["note"] }), await hits({ query: "alice", metadata_filters: { type: "note" } }));
+    assert.strictEqual(await hits({ query: "alice", status: "active" }), await hits({ query: "alice", metadata_filters: { status: "active" } }));
     const j = JSON.parse(text(await call("read_note", { identifier: "memory/people/alice", ...compat, page: 1, page_size: 5, output_format: "json", include_frontmatter: true })));
     assert.match(j.content, /^---/, "include_frontmatter still honoured");
     await call("build_context", { url: "memory://main/memory/people/alice", ...compat, depth: "2", timeframe: null });
