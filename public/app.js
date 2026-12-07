@@ -702,9 +702,12 @@ function opaciteNom(d, seuil) {
 /* Sub-theme names stay readable at every zoom. A name sprite of world height h, at distance d from
    the camera, is h · (H/2) / (d · tan(fov/2)) pixels tall: from afar that fell to 3 px and the
    clusters were anonymous. hauteurNom gives the world height that keeps it at least minPx tall
-   (close up nothing changes); pxNomRelais is that floor, bigger for a bigger group (11 to 16 px). */
-var NOM_RELAIS_PX_MIN = 11, NOM_RELAIS_PX_MAX = 16;
+   (close up nothing changes); pxNomRelais is that floor, bigger for a bigger group (11 to 16 px).
+   A group of one or two notes gets no floor (0): its name appears when the camera comes close,
+   as before, instead of adding noise to the overview. */
+var NOM_RELAIS_PX_MIN = 11, NOM_RELAIS_PX_MAX = 16, NOM_RELAIS_NB_MIN = 3;
 function pxNomRelais(nb) {
+  if (!(nb >= NOM_RELAIS_NB_MIN)) return 0;
   return Math.min(NOM_RELAIS_PX_MAX, NOM_RELAIS_PX_MIN + 0.5 * Math.sqrt(Math.max(0, nb || 0)));
 }
 function hauteurNom(h, minPx, d, tanDemiFov, hauteurPx) {
@@ -1357,7 +1360,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     n.__mesh = m;
     var g = new THREE.Group();
     g.add(m);
-    var s = spriteTexte(n.label, COULEUR[n.theme] || COULEUR.autre, 30, 700, 4.4);
+    var s = spriteTexte(n.label, COULEUR[n.theme] || COULEUR.autre, 30, 700, 4.4, estClair ? "rgba(255,255,255,0.78)" : "rgba(3,14,11,0.62)");
     s.position.y = r + 3.6;
     s.userData.ratio = s.scale.x / s.scale.y;
     s.userData.h = 4.4;
@@ -1405,7 +1408,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     // dark presets, dark ink on "Light".
     return spriteTexte(texte, estClair ? "#1E2A26" : "#EAF4F0", 40, 600, 4.2);
   }
-  function spriteTexte(texte, couleur, px, graisse, h) {
+  // `plaque` (optional, a CSS colour): a rounded backing behind the text, for names that sit over
+  // dense bubbles and links (sub-theme names) — the text stays readable whatever glows behind it.
+  function spriteTexte(texte, couleur, px, graisse, h, plaque) {
     var c = document.createElement("canvas");
     var ctx = c.getContext("2d");
     var police = graisse + " " + px + "px system-ui, -apple-system, Segoe UI, sans-serif";
@@ -1415,8 +1420,20 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     c.height = px + 20;
     ctx.font = police;
     ctx.textBaseline = "middle";
+    if (plaque) {
+      var x0 = 2, y0 = 5, w0 = c.width - 4, h0 = c.height - 10, ray = h0 / 2;
+      ctx.fillStyle = plaque;
+      ctx.beginPath();
+      ctx.moveTo(x0 + ray, y0);
+      ctx.arcTo(x0 + w0, y0, x0 + w0, y0 + h0, ray);
+      ctx.arcTo(x0 + w0, y0 + h0, x0, y0 + h0, ray);
+      ctx.arcTo(x0, y0 + h0, x0, y0, ray);
+      ctx.arcTo(x0, y0, x0 + w0, y0, ray);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.shadowColor = "rgba(0,0,0,0.9)";
-    ctx.shadowBlur = 8;
+    ctx.shadowBlur = plaque ? 0 : 8;
     ctx.fillStyle = couleur;
     ctx.fillText(t, 12, c.height / 2);
     var tex = new THREE.CanvasTexture(c);

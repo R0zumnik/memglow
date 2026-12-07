@@ -109,3 +109,30 @@ ring on the inner chip, which the script does not see.
   zoomed out. Check what size a thing is *on screen* at the default camera before adding anything
   new; a screen-space floor fixed it with zero extra geometry.
 
+### Round 4 — a backing behind the names (KEPT) and behind the counters/legend (REVERTED)
+
+Two changes tried together under one aim, "text over the graph stays readable"; judged apart.
+
+- **Kept — names**: each sub-theme name is drawn on a rounded, 62 %-dark backing (78 %-white on
+  "Light") instead of a blurred shadow, and a group of one or two notes no longer gets the
+  on-screen floor (its name shows when the camera comes close, as before round 3).
+  Readability 3.5 → 4: the names read as crisp tags over links and bubbles; the overview shows
+  ≈ 25 names instead of ≈ 35, the lost ones being one-note archive groups. Still weak: "Mac",
+  on the brightest hub, is half-washed by the glow.
+- **Reverted — a dark card behind the counters, legend and search** (desktop). It did make that
+  text readable on the "Light" background, where it is pale ink on a pale sky. But on the default
+  dark background it was a 460 × 208 px slab over 12 % of the stage, with bubbles and names
+  ghosting through it, and the legend wrapped to two lines: hierarchy 3.5 → 3, beauty down.
+  A targeted score went down → reverted.
+- **Measured** (both changes on): draw calls 1983 / 2029 / 1962 → 1970 / 1952 / 1707; first paint
+  10.3 s, interactive 6.2 s (first valid timing since the baseline: the probe had been silently
+  blocked by the page's CSP, see lesson); contrast 0 failing; overflow 0.
+  One `TypeError: Cannot read properties of undefined (reading 'x')` appeared once in this run;
+  two dedicated replays of the same gestures (pan, zoom, background switch, Tab) with a stack
+  trace armed did not reproduce it. Not attributed; watched in the following rounds.
+- **Lessons**: (1) one aim is not one change — bundle two and the verdict has to be split by eye;
+  measure them apart next time. (2) A fix for a rare mode (Light) must not tax the default one:
+  the right fix for Light is to change the ink there, not to put a card everywhere. (3) The timing
+  probe returned 0 for two rounds because `waitForFunction` is refused by `script-src 'self'`;
+  an instrument that fails silently is worse than none — it now polls with `evaluate`.
+

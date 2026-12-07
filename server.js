@@ -320,7 +320,7 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
       // Raw JSON in a non-executed <script type="application/json">: "<" escaped so no label can
       // close the tag; never HTML-escaped (textContent would keep the entities).
       .replace("{{config}}", JSON.stringify(cfg).replace(/</g, "\\u003c"))
-      .replace(/{{v:([a-z/.-]+)}}/g, (_, u) => fingerprints["/" + u] || "0");
+      .replace(/{{v:([a-z0-9/.-]+)}}/g, (_, u) => fingerprints["/" + u] || "0");
   }
 
   /**
