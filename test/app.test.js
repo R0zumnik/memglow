@@ -220,3 +220,25 @@ test("forces: lib/view.js accepts the same bounds the page's sliders declare", (
   assert.deepStrictEqual(typed, { linkForce: 1.2, linkOpacity: 2 }, "out-of-bounds values dropped, in-bounds kept");
   assert.deepStrictEqual(M.settingsToLocal({ repulsion: 2, linkForce: 1.2, linkDistance: 0.6, linkOpacity: 0 }), { repulsion: "2", forceLiens: "1.2", distanceLiens: "0.6", opaciteLiens: "0" });
 });
+
+test("sub-theme names: a floor on their on-screen height, bigger for a bigger group", () => {
+  assert.strictEqual(M.pxNomRelais(0), 11);
+  assert.ok(M.pxNomRelais(25) > M.pxNomRelais(4));
+  assert.strictEqual(M.pxNomRelais(5000), 16);
+  // Close up: unchanged. From afar: exactly the world height that makes minPx pixels.
+  assert.strictEqual(M.hauteurNom(4.4, 12, 50, 0.4, 600), 4.4);
+  const h = M.hauteurNom(4.4, 12, 2000, 0.4, 600);
+  assert.ok(Math.abs(h * 300 / (2000 * 0.4) - 12) < 1e-9);
+  assert.strictEqual(M.hauteurNom(4.4, 12, 0, 0.4, 600), 4.4, "no distance yet: base height");
+});
+
+test("sub-theme names: the heaviest wins, overlapping names are dropped, empty boxes never shown", () => {
+  const b = (x, y, poids, w) => ({ x, y, w: w || 40, h: 12, poids });
+  assert.deepStrictEqual(M.desencombrer([b(0, 0, 1), b(20, 5, 9), b(200, 0, 0), { x: 0, y: 0, w: 0, h: 0, poids: -1 }]), [false, true, true, false]);
+  // The margin counts: 40 px boxes with 3 px of air need 43 px between centres.
+  assert.deepStrictEqual(M.desencombrer([b(0, 0, 2), b(42, 0, 1)], 3), [true, false]);
+  assert.deepStrictEqual(M.desencombrer([b(0, 0, 2), b(44, 0, 1)], 3), [true, true]);
+  // Equal weights: the first one keeps its place (stable — no flicker between two equals).
+  assert.deepStrictEqual(M.desencombrer([b(0, 0, 3), b(10, 0, 3)]), [true, false]);
+  assert.deepStrictEqual(M.desencombrer([]), []);
+});
