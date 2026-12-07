@@ -8,9 +8,11 @@
 # It installs the `claude` CLI at BUILD time (npm, about +230 MB, no download at run time, auto-update
 # off). Sign-in: run `claude setup-token` on a computer where you are signed in and pass the token as
 # CLAUDE_CODE_OAUTH_TOKEN (or type it in the page from http://127.0.0.1). The base image is unchanged.
-FROM node:22-alpine
+# 0.7.1: pinned by digest for reproducible builds (bump with: docker buildx imagetools inspect node:22-alpine)
+FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
 ARG CLAUDE_CODE=0
-ARG CLAUDE_CODE_VERSION=latest
+# 0.7.1: pinned (was latest) so a rebuild is reproducible; bump deliberately
+ARG CLAUDE_CODE_VERSION=2.1.337
 WORKDIR /app
 COPY package.json server.js THIRD_PARTY_LICENSES LICENSE ./
 COPY lib ./lib
