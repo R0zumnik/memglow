@@ -64,6 +64,49 @@ related maintenance bugs. Automatic maintenance stays zero-loss and add-only.
 - A file name maintenance cannot write (over 255 bytes in one segment, a control character) is refused
   before anything is written.
 
+### Token diet: what a session pays before its first question
+
+#### Changed
+
+- **`tools/list` ≈3757 → ≈2501 tokens** (profile "minimal", production levers, same 11 tools;
+  ≈2171 with `--lean-answers`). Words only, no capability removed (`memory-server/schemas.js`):
+  - the arguments that are ignored here (`project`, `project_id`, `workspace`,
+    `search_all_projects`, `min_similarity`, `recent_activity.depth`) and the ones only a program
+    uses (`output_format` on the write / index / directory tools, `read_note`'s `page`,
+    `page_size`, `include_frontmatter`) are **no longer listed but still accepted** — the list is
+    `UNLISTED_ARGS`; an explicit null, a string `depth`, `tags: "a,b"` and a list for
+    `recent_activity.type` are accepted as before;
+  - the listed schemas no longer say `additionalProperties: false` (the server never rejected an
+    unknown argument; a client that validates lets the unlisted ones through);
+  - shorter descriptions, no description where the name says it, no `default: false`;
+  - the levers' own `memglow_fresh`, `memglow_section`, `memglow_queries` descriptions shortened.
+  No tool was hidden: a client such as Claude Code can only call the tools it is listed, so
+  "hidden but callable" would have removed `move_note` / `list_directory` / `memory_index_level`
+  for it.
+- **`memory_core` digest**: the "no project hub matched" line no longer carries the proxy
+  accounting sentence ("memglow: proxy accounting, last 7 days — …", ≈70 tokens of numbers for the
+  owner at every session start; they stay in the Memory cost panel, `accountingSummary()` is
+  unchanged); shorter "Expand:" footer; the structure-issue count is said once when the
+  "À regarder" line already gives it by rule. On the production digest, as the model receives
+  it: ≈349 → ≈271 tokens (≈263 with lean answers).
+- **Server `instructions`**: ≈174 → ≈155 tokens (edit_note's operations are in its enum).
+
+#### Measured, not changed
+
+- **`--lean-answers` stays opt-in in this release, recommended for production**
+  (`MEMGLOW_MEMORY_LEAN_ANSWERS=1`). `bench/core-perf.js`, 521-note synthetic memory, tokens as
+  Claude Code hands them to the model: search_notes −14 to −20 %, read_note −2 to −6 %,
+  build_context −58 %, recent_activity −45 %, list_directory −17 %, write_note −6 %, edit_note −8 %,
+  memory_core −12 %; −17 % over the whole call mix, and `tools/list` −330 tokens more (no
+  `outputSchema`). Lost: the `- score:` and `*project:*` lines of a search, internal ids no tool
+  takes, `structuredContent.result` (a copy of the text). Nothing the model uses.
+
+#### Tests
+
+- `test/token-diet-071.test.js`: the `tools/list` budget (≤ 2600 tokens, ≤ 2350 lean, ≤ 480 per
+  tool), what the listing must keep, every unlisted argument still accepted on a real call, the
+  instructions and the digest.
+
 ## 0.7.0 — 2026-11-21
 
 Three lines in one release: the structure-guardian fixes and leaner `tools/list` (from 0.6.4), the control panel and core efficiency.

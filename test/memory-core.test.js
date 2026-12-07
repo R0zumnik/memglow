@@ -359,7 +359,7 @@ test("accountingSummary: proxy-savings.json wins outright over activity-counts.j
   assert.ok(!summary.includes("99"), "the old file is never even consulted once the new one has data");
 });
 
-test("buildMemoryCore: no match, no top-read hubs, but proxy-savings.json has real data → a savings summary, never the old 'no accounting data' wording", () => {
+test("buildMemoryCore: no match, no top-read hubs, proxy-savings.json has real data → one short line, no accounting numbers in the digest (0.7.1)", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "memglow-acct-core-"));
   const today = new Date().toISOString().slice(0, 10);
   // Real savings, but note ids topReadHubs would never surface a "most read" hub from this file
@@ -373,12 +373,13 @@ test("buildMemoryCore: no match, no top-read hubs, but proxy-savings.json has re
   assert.strictEqual(built.meta.usedTopRead, false, "proxy-savings.json alone never resolves a hub id to show in full");
   assert.match(built.text, /No project hub matched for this folder/);
   assert.ok(!built.text.includes("no accounting data is available yet"), "there plainly IS accounting data — just not of the per-note kind");
-  assert.match(built.text, /memglow: proxy accounting, last 7 days — stateView ≈450t\/2/);
+  assert.ok(!/proxy accounting|stateView|Session start/.test(built.text), "0.7.1: the owner's accounting numbers are not paid for at every session start");
+  assert.match(MC.accountingSummary({ dataDir: dir }), /memglow: proxy accounting, last 7 days — stateView ≈450t\/2/, "the summary itself still exists for other callers");
 });
 
-test("buildMemoryCore: no match and a dataDir with truly nothing in either file → the honest 'no accounting data' wording, unchanged", () => {
+test("buildMemoryCore: no match and a dataDir with truly nothing in either file → the same short line", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "memglow-acct-core-empty-"));
   const { tree, entries, notesById } = fixture();
   const built = MC.buildMemoryCore({ cwd: "/nowhere/zzz", tree, entries, notesById, coreMap: {}, dataDir: dir });
-  assert.match(built.text, /no accounting data is available yet/);
+  assert.match(built.text, /^## No project hub matched for this folder$/m);
 });
