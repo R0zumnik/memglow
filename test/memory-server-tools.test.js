@@ -29,7 +29,9 @@ test("tools/list mirrors basic-memory's 21 tool names plus memglow's own memory_
     assert.ok(t.description && t.annotations && typeof t.annotations.readOnlyHint === "boolean", t.name);
   }
   const sn = TOOLS.find((t) => t.name === "search_notes").inputSchema.properties;
-  for (const k of ["query", "page", "page_size", "search_type", "output_format", "note_types", "entity_types", "categories", "after_date", "metadata_filters", "tags", "status"]) assert.ok(sn[k], "search_notes." + k);
+  for (const k of ["query", "page", "page_size", "search_type", "output_format", "entity_types", "categories", "after_date", "metadata_filters"]) assert.ok(sn[k], "search_notes." + k);
+  // tags / status / note_types: accepted, no longer listed — `metadata_filters` says the same (test/token-diet-071.test.js).
+  for (const k of ["note_types", "tags", "status"]) assert.ok(!sn[k], "search_notes." + k + " is unlisted");
   // 0.7.1: the ignored compatibility arguments are still accepted, no longer listed (test/token-diet-071.test.js).
   for (const k of ["project", "project_id", "search_all_projects", "min_similarity"]) assert.ok(!sn[k], "search_notes." + k + " is not listed");
   assert.deepStrictEqual(TOOLS.find((t) => t.name === "write_note").inputSchema.required, ["title", "content", "directory"]);

@@ -165,11 +165,11 @@
     },
     "sessionStart": {
       "memoryCore": 154,
-      "toolsList": 2391,
-      "total": 2545,
-      "toolsListServed": 2505,
+      "toolsList": 2334,
+      "total": 2488,
+      "toolsListServed": 2448,
       "tools": 11,
-      "toolsListFull": 4111,
+      "toolsListFull": 4053,
       "toolsFull": 23
     }
   },
