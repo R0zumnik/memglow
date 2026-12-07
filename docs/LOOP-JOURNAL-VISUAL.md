@@ -1,0 +1,77 @@
+# Visual improvement loop — journal
+
+An overnight loop on the *visuals* of the viewer (`memglow serve`: `server.js` + `public/`): the
+graph, the first-run wizard, the Night Shift panel. One change per round, measured with the same
+rubric before and after, kept only if the targeted score improves and nothing objective regresses.
+
+Owner's constraints: genuinely beautiful, readable, fast — and **no stars or starfield anywhere**.
+
+## The fixed rubric
+
+Measured with headless Chromium (Playwright, software WebGL) against a copy of the real knowledge
+base: 543 notes, 874 links, five themes (family, work, home, tech, archive), wizard done.
+
+Objective:
+
+| Metric | How |
+|---|---|
+| First graph paint | ms from navigation to the first frame with ≥ 20 WebGL draw calls |
+| Interactive | ms from navigation to `memglow:pret` (graph data in, controls live) |
+| Frame cost | WebGL draw calls per frame (median) while idle, panning, zooming — deterministic; frame time (rAF sampling) is recorded too but the test machine is a shared 2-core NAS rendering in software (≈1 fps, load 5–6), so frame time only counts when it moves by more than 25 % |
+| Bytes | raw and transferred (gzip) size of the page's JS, CSS and graph JSON |
+| Console errors | count, all pages |
+| Contrast | WCAG ratio of every visible DOM text node (4.5, or 3 for large text); canvas labels judged on the screenshot |
+| Layout | horizontal overflow at 1280 px and 390 px |
+| Keyboard focus | focusable elements reached by Tab without a visible indicator |
+| Stars | none drawn (owner's rule) |
+
+Subjective, 1–5, from the screenshots, one sentence each: **hierarchy**, **readability** (labels
+and density), **coherence/beauty**, **next step** (clarity of what to do next).
+
+A regression is: a console error, a new contrast or overflow failure, +10 % draw calls per frame,
++10 % bytes transferred, or a subjective score going down.
+
+Known measurement artefacts (not counted): the headless machine has no `system-ui` font, so the
+screenshots fall back to a monospace face; the Night Shift panel's "contrast failures" on its hero
+(ratio 1.02) are text over a gradient the script cannot read; the "Themes" chip shows its focus
+ring on the inner chip, which the script does not see.
+
+## Baseline (0.7.1 + eval tooling)
+
+| | Value |
+|---|---|
+| Interactive / first graph paint | 7.1 s / 16.0 s (software GL, loaded machine) |
+| Draw calls per frame | idle 1920 · pan 1991 · zoom 1743 |
+| Frame time (median) | idle 1617 ms · pan 2517 ms · zoom 2100 ms |
+| Bytes, raw | own JS 269 kB · graph bundle 1416 kB · CSS 38 kB · graph JSON 220 kB — **no compression at all** |
+| Console errors | 0 |
+| Contrast (DOM) | viewer 0 / 626 failing (min 5.34) · wizard 0 / 630 · panel: 2 real (danger buttons 2.41 light, 2.83 dark) |
+| Overflow | 0 px at 1280 and 390, viewer, wizard and panel |
+| Focus | visible everywhere (22 / 22 viewer) |
+| Stars | **drawn** on the default "Deep" and on "Night blue" backgrounds |
+
+| Subjective | Score | Why |
+|---|---|---|
+| Hierarchy | 3 | The graph dominates once set-up is done, but the counters and the legend sit straight on the bubbles with no backing, and the first run stacks a full-width tile that pushes the graph under the fold. |
+| Readability | 2 | Not one name is readable: note names are off by default and the sub-theme names render as 3-pixel marks at the opening zoom, so the clusters are anonymous. |
+| Coherence / beauty | 3 | Theme colours and glow work well together; the star dust breaks the owner's rule and the graph is cropped by the stage on three sides. |
+| Next step | 3 | Search and Settings are visible; the zones tile says "Nothing protected yet" while every box is ticked. |
+
+## Rounds
+
+### Round 1 — no star dust on any background — KEPT
+
+- **Why**: the default "Deep" background and "Night blue" drew seeded star dust; the owner asked
+  for no stars anywhere. A rule broken is worth more than any polish.
+- **Change**: `dessinerFond()` draws the gradient, the vignette and the anti-banding dither, and
+  nothing else; the `etoiles` / `teinteEtoile` preset fields are gone; a test asserts it.
+- **Measured**: stars drawn → none. Draw calls per frame 1920 / 1991 / 1743 → 2014 / 2039 / 1979
+  (a background texture cannot add a draw call: this is the run-to-run spread, ≈ ±7 %, since the
+  camera turns and the layout settles differently — noted for later rounds). app.js −864 bytes.
+  Errors 0, contrast 0 failing, overflow 0.
+- **Subjective**: coherence 3 → 3.5 (the background is now a calm, clean gradient that lets the
+  theme colours carry the picture). Others unchanged.
+- **Lesson**: read the drawing code before trusting a screenshot — the dust was too faint to spot
+  at 1× in a screenshot, but it was there on every load; a rule like "no stars" needs a test, not
+  an eyeball.
+

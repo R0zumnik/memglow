@@ -636,22 +636,22 @@ function creerCollision(rayonDe, margeCourante) {
   return force;
 }
 
-/* Scene background presets ("Background" setting): deep (default: radial gradient, vignette,
-   faint fixed star dust), plain (#04120F, the former background), night blue, light. Every DARK
+/* Scene background presets ("Background" setting): deep (default: radial gradient and vignette —
+   no stars, no star dust, on any preset: the owner asked for none), plain (#04120F, the former background), night blue, light. Every DARK
    tint stays very dark (luminance < 0.03, far below the glow threshold 0.58): the glow never
    spreads over the background. "clair" (Light) is the one deliberate exception — a near-white,
    faintly mint-tinted gradient (luminance up to ≈0.93) in the spirit of the project's own light
-   charte — so for it alone: no star dust (etoiles: 0), the glow is raised to a threshold above the
+   charte — so for it alone: the glow is raised to a threshold above the
    background itself and cut almost to nothing (seuilLueur, coefLueur — see the Glow slider wiring
    below), and `clair: true` flags every other place in this file that must darken a colour to stay
    readable on white (teinteLisible, CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX). Data only; the page
    draws it on a canvas. */
 var FONDS = {
-  profond: { uni: "#04120F", centre: "#0B2B25", milieu: "#05160F", bord: "#010504", etoiles: 1, teinteEtoile: [205, 255, 232] },
+  profond: { uni: "#04120F", centre: "#0B2B25", milieu: "#05160F", bord: "#010504" },
   uni: { uni: "#04120F" },
-  nuit: { uni: "#050B18", centre: "#122447", milieu: "#07102A", bord: "#010208", etoiles: 1.4, teinteEtoile: [210, 225, 255] },
+  nuit: { uni: "#050B18", centre: "#122447", milieu: "#07102A", bord: "#010208" },
   clair: {
-    uni: "#EEF6F1", centre: "#F3F9F6", milieu: "#E3F0E8", bord: "#D4E6DA", etoiles: 0, teinteEtoile: [255, 255, 255],
+    uni: "#EEF6F1", centre: "#F3F9F6", milieu: "#E3F0E8", bord: "#D4E6DA",
     clair: true, seuilLueur: 0.97, coefLueur: 0.12
   }
 };
@@ -2237,7 +2237,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   }
   // ---- Scene background ("Background" setting, FONDS presets at the top of the file) ----
   // Deep / night blue: a canvas the size of the stage (radial gradient + vignette, light dithering
-  // against gradient banding, fixed star dust drawn from a seed: the same sky every time), redrawn
+  // against gradient banding — and nothing else: no stars), redrawn
   // only when the size or the preset changes. Always a SCENE background — a plain colour, or a
   // texture declared sRGB — never only the renderer's clear colour (see the note below).
   var texFond = null, cleFond = "", minuterieFond = null;
@@ -2287,22 +2287,6 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       }
     }
     ctx.putImageData(img, 0, 0);
-    // Star dust: rare, tiny, pale; denser towards the edges (the vignette keeps the centre clear).
-    var nb = Math.round(w * h / (dpr * dpr) / 5200 * p.etoiles), te = p.teinteEtoile;
-    for (var s = 0; s < nb; s++) {
-      var x = alea() * w, y = alea() * h;
-      var bord = Math.min(1, Math.hypot(x - cx, y - cy) / (R * 0.8));
-      var a = (0.05 + 0.22 * alea() * alea()) * (0.45 + 0.55 * bord);
-      var r = (0.35 + 0.6 * alea() * alea()) * dpr;
-      if (alea() < 0.03) {
-        a = Math.min(0.5, a * 2.2);
-        r *= 1.6;
-      }
-      ctx.fillStyle = "rgba(" + te[0] + "," + te[1] + "," + te[2] + "," + a.toFixed(3) + ")";
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
     var tex = new THREE.CanvasTexture(c);
     tex.colorSpace = "srgb";
     tex.minFilter = THREE.LinearFilter;

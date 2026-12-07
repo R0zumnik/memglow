@@ -89,7 +89,9 @@ test("background Light: a bright, flagged exception — glow raised above it and
   const c = M.FONDS.clair;
   assert.strictEqual(c.clair, true);
   ["uni", "centre", "milieu", "bord"].forEach((k) => assert.ok(lum(c[k]) > 0.7, k + " is a light tint"));
-  assert.strictEqual(c.etoiles, 0, "no star dust against a bright sky");
+  // No preset draws stars or star dust (owner's request): the data has no such field at all.
+  Object.values(M.FONDS).forEach((f) => { assert.ok(!("etoiles" in f) && !("teinteEtoile" in f)); });
+  assert.ok(!/etoile|star dust:|\.arc\(x, y, r/i.test(require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function dessinerFond()")[1].split("function planifierFond()")[0]), "the background draws no stars");
   assert.ok(c.seuilLueur > Math.max(lum(c.uni), lum(c.centre), lum(c.milieu), lum(c.bord)), "bloom threshold stays above the background's own luminance");
   assert.ok(c.coefLueur < 0.5, "glow cut to a trace");
   // Every other preset is untouched.
