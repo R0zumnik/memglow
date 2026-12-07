@@ -186,12 +186,13 @@ button, select, input { font: inherit; color: inherit; }
 /* ---- weekly ledger ---- */
 .card--gap { margin-top: 16px; }
 .ledger { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 44px; }
-.ledger li { display: grid; grid-template-columns: minmax(0, 1fr) auto 88px; gap: 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.ledger li { display: grid; grid-template-columns: minmax(0, 1fr) auto 88px; gap: 14px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
 .ledger li:first-child, .ledger li:nth-child(2) { border-top: 0; }
 .ledger li:last-child:nth-child(odd) { grid-column: 1; }
 .ledger__l { display: flex; gap: 10px; align-items: baseline; min-width: 0; }
 .ledger__l .gl { transform: translateY(-1px); }
 .ledger__sub { display: block; color: var(--ink-3); font-size: .8rem; overflow-wrap: anywhere; }
+.ledger .mini { margin-top: 6px; }
 .ledger__n { font-family: var(--f-display); font-weight: 600; font-size: 1.3rem; letter-spacing: -.02em; text-align: right; }
 .ledger__n--crit { color: var(--crit); }
 .mini { display: block; width: 88px; height: 24px; }
@@ -207,6 +208,16 @@ button, select, input { font: inherit; color: inherit; }
 .issue p { font-size: .87rem; color: var(--ink-2); margin-top: 2px; overflow-wrap: anywhere; }
 .issue p b { color: var(--ink); font-weight: 600; }
 .issue__acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+.issue h4 .tag { margin-left: 4px; vertical-align: 1px; font-weight: 600; }
+.issue__do { margin-top: 6px; }
+.issue--auto .issue__bar { background: var(--line-2); }
+.count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 7px; margin-left: 6px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); font: 700 .78rem/1 var(--f-body); vertical-align: 2px; }
+[data-state="needs"] .count { background: var(--crit-soft); color: var(--crit); }
+.card__head--first { margin-top: 0; }
+.aftergap { margin-top: 30px; }
+.ledger__rules { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font-size: .82rem; color: var(--ink-2); }
+.ledger__rules b { color: var(--ink); font-weight: 600; margin-right: 2px; }
+.ledger__rules .tag { font-size: .68rem; padding: 0 5px; }
 .more { margin-top: 10px; }
 .more summary, .adv summary { cursor: pointer; padding: 10px 0; font-weight: 600; color: var(--ink-2); width: fit-content; }
 .more[open] summary { margin-bottom: 4px; }
@@ -221,6 +232,7 @@ button, select, input { font: inherit; color: inherit; }
 .btn--danger-solid { background: var(--crit); color: var(--surface); border-color: var(--crit); }
 .btn--danger-solid:hover { background: color-mix(in srgb, var(--crit) 86%, var(--ink)); }
 .btn--quiet { border-color: transparent; background: transparent; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
+.btn--small { min-height: 32px; padding: 4px 12px; font-size: .82rem; }
 .btn--tiny { min-height: 0; padding: 0 4px; font-size: .78rem; font-weight: 500; }
 
 /* ---- workers ---- */
@@ -365,6 +377,7 @@ button, select, input { font: inherit; color: inherit; }
   .card { padding: 18px 16px; border-radius: 18px; }
   .issue { grid-template-columns: 5px minmax(0, 1fr); }
   .issue__acts { grid-column: 2; justify-content: flex-start; }
+  .issue__acts .btn--small { min-height: 40px; }
   .rank li { grid-template-columns: minmax(0, 1fr) auto; }
   .rank__track { grid-column: 1 / -1; order: 3; }
   .ledger { grid-template-columns: minmax(0, 1fr); }
