@@ -2,7 +2,8 @@
 // core-perf — lean answers (--lean-answers / MEMGLOW_MEMORY_LEAN_ANSWERS / memoryServer.leanAnswers),
 // OFF by default: with it every answer is sent once (no structuredContent copy, no outputSchema
 // declared for those tools), search_notes drops its project and score lines, recent_activity and
-// list_directory drop the internal ids, build_context answers Markdown unless JSON is asked.
+// list_directory drop the internal ids, build_context answers Markdown unless JSON is asked, a hit
+// whose title repeats its file name is one line, a write is acknowledged in three lines.
 // Without it nothing changes.
 const test = require("node:test");
 const assert = require("node:assert");
@@ -106,14 +107,32 @@ test("lean answers: each answer is sent once, and tools/list declares no outputS
   } finally { close(); }
 });
 
-test("lean answers: search_notes keeps every hit and permalink, without the project and score lines", () => {
+/** The lean shape of a plain search answer: no project line, no score lines, no echo of the query,
+ * and a hit whose title is only its file name again on one line ("### permalink: …"). */
+function leanSearchText(plainText) {
+  const { slugify } = require("../lib/store/text");
+  const L = plainText.split("\n").filter((l) => !/^- score: /.test(l) && !/^\*project: /.test(l));
+  const out = [];
+  for (let i = 0; i < L.length; i++) {
+    if (i === 0 && L[i].startsWith("# Search Results")) { out.push("# Search Results"); continue; }
+    const t = /^### (.*)$/.exec(L[i]), p = /^- permalink: (\S+)$/.exec(L[i + 1] || "");
+    if (t && p && slugify(t[1], { keepSlashes: false }) === p[1].split("/").pop()) { out.push("### permalink: " + p[1]); i++; continue; }
+    out.push(L[i]);
+  }
+  return out.join("\n");
+}
+
+test("lean answers: search_notes keeps every hit and permalink, without the project and score lines, the query echo or a title that repeats the file name", () => {
   const { plain, lean, close } = pair();
   try {
     for (const q of [{ query: "alice" }, { query: "garden project", page_size: 3 }, { query: "rugby OR tea" }, { tags: "family" }]) {
       const a = text(plain.tools.call("search_notes", q)), r = lean.tools.call("search_notes", q), b = text(r);
-      assert.strictEqual(b, a.split("\n").filter((l) => !/^- score: /.test(l) && !/^\*project: /.test(l)).join("\n"), JSON.stringify(q));
+      assert.strictEqual(b, leanSearchText(a), JSON.stringify(q));
       assert.ok(!/score|\*project/.test(b));
-      assert.deepStrictEqual(b.match(/^- permalink: .*$/gm), a.match(/^- permalink: .*$/gm));
+      const permalinks = (t) => [...t.matchAll(/^(?:- |### )permalink: (\S+)$/gm)].map((m) => m[1]);
+      assert.deepStrictEqual(permalinks(b), permalinks(a));
+      // A real title (not the file name again) keeps its line.
+      for (const m of a.matchAll(/^### (.*)\n- permalink: (\S+)$/gm)) if (require("../lib/store/text").slugify(m[1], { keepSlashes: false }) !== m[2].split("/").pop()) assert.ok(b.includes("### " + m[1] + "\n- permalink: " + m[2]));
       // The blocks handed to the levers out of band are exactly this text's blocks.
       const m = searchMeta.get(r);
       assert.ok(m && m.chunks.length >= 2, "search metadata still attached");
@@ -210,6 +229,6 @@ test("lean answers through the levers and both protocol generations: still once,
     assert.ok(text(again).length < text(first).length && /unchanged since you read it/.test(text(again)), "dedupe answered the second read");
     const mq = await rpc("tools/call", { name: "search_notes", arguments: { query: "alice", memglow_queries: ["garden", "rugby"] } });
     assert.ok(!("structuredContent" in mq) && !mq.isError);
-    assert.ok((text(mq).match(/^- permalink: /gm) || []).length >= 2 && !/- score:/.test(text(mq)), text(mq));
+    assert.ok((text(mq).match(/^(?:- |### )permalink: /gm) || []).length >= 2 && !/- score:/.test(text(mq)), text(mq));
   } finally { srv.close(); k.cleanup(); fs.rmSync(home, { recursive: true, force: true }); }
 });
