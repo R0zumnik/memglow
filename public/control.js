@@ -1191,6 +1191,7 @@ if (typeof module !== "undefined" && module.exports) {
   var model = null;
   var typed = {};       // { proxy, maint, restart }
   var REFRESH_MS = 60000;
+  var copiedUntil = 0;
 
   function get(url) {
     return fetch(url, { credentials: "same-origin" }).then(function (r) {
@@ -1250,6 +1251,11 @@ if (typeof module !== "undefined" && module.exports) {
   function render() {
     var open = {};
     Array.prototype.forEach.call(body.querySelectorAll("details[data-keep]"), function (d) { open[d.getAttribute("data-keep")] = d.open; });
+    // A redraw replaces every node: keyboard focus is put back on the same control afterwards,
+    // or a quiet refresh would throw a keyboard user back to the top of the page every minute.
+    var FOCUSABLE = "a[href], button, summary, input, select, textarea, [tabindex]";
+    var act = document.activeElement, at = -1, tag = "";
+    if (act && act !== body && body.contains(act)) { at = Array.prototype.indexOf.call(body.querySelectorAll(FOCUSABLE), act); tag = act.tagName; }
     model = controlModel(last);
     body.innerHTML = controlRender(last, T, typed, model.now, controlLang());
     Array.prototype.forEach.call(body.querySelectorAll("details[data-keep]"), function (d) { if (open[d.getAttribute("data-keep")]) d.open = true; });
@@ -1260,6 +1266,10 @@ if (typeof module !== "undefined" && module.exports) {
     top.badge.setAttribute("aria-label", T("panel.navBadge", { n: model.waiting }));
     document.documentElement.setAttribute("data-state", model.kind);
     drawCharts();
+    if (at >= 0) {
+      var again = body.querySelectorAll(FOCUSABLE)[at];
+      if (again && again.tagName === tag) { try { again.focus({ preventScroll: true }); } catch (e) { again.focus(); } }
+    }
     hideTip();
   }
   function load(quiet) {
@@ -1273,6 +1283,7 @@ if (typeof module !== "undefined" && module.exports) {
   function busy() {
     var a = document.activeElement;
     if (a && body.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== "checkbox") return true;
+    if (Date.now() < copiedUntil) return true; // "Copied" stays readable
     return !!body.querySelector(".confirm:not([hidden])");
   }
 
@@ -1329,6 +1340,7 @@ if (typeof module !== "undefined" && module.exports) {
     btn.setAttribute("data-label", label);
     var done = function (ok) {
       btn.textContent = T(ok ? "panel.issueCopied" : "panel.issueCopyFailed");
+      copiedUntil = Date.now() + 2300;
       live.textContent = btn.textContent;
       clearTimeout(btn._t);
       btn._t = setTimeout(function () { btn.textContent = label; }, 2200);
