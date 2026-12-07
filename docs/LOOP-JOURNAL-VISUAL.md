@@ -136,3 +136,23 @@ Two changes tried together under one aim, "text over the graph stays readable"; 
   probe returned 0 for two rounds because `waitForFunction` is refused by `script-src 'self'`;
   an instrument that fails silently is worse than none — it now polls with `evaluate`.
 
+### Round 5 — i18n.js gets a real cache fingerprint — KEPT
+
+- **Why**: the resource timeline of the page (taken to find where the 6 s before "interactive"
+  go) showed `/i18n.js?v={{v:i18n.js}}`: the placeholder pattern accepted letters only, "i18n"
+  has digits, so the URL kept the literal placeholder — and any URL with `?v=` is served
+  `immutable` for a year. After an upgrade a browser would keep the old i18n.js: missing strings,
+  wrong language list.
+- **Change**: the pattern accepts digits (as the panel's already did); a test asserts every asset
+  URL of the page ends with a 10-hex fingerprint. (The one-line server fix went out in the
+  round 4 commit by mistake; this round's commit carries its test.)
+- **Measured**: asset URLs with a placeholder 1 → 0. Nothing else moves.
+- **Lesson**: a timeline read for speed surfaced a correctness bug — when a measurement shows
+  something odd that is not what you were looking for, stop and read it. Also: stage files by
+  name (`git add <file>`), never `-A`, when two rounds overlap in the working tree.
+- Same timeline, on speed: the scripts arrive in 0.45 s and the graph JSON in 0.5 s; the 4.3 s
+  from "graph received" to "interactive" and the 4 s more to first paint are frames of the software
+  renderer (≈ 1 s each), not downloads. An experiment that switched off bloom and MSAA gave
+  1550 → 750 ms per frame once, 1050 ms the next minute with *fewer* objects: with a load of 4–6
+  on two cores the frame time here cannot rank renderer changes. Left for a machine with a GPU.
+
