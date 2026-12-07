@@ -1,0 +1,127 @@
+# The feedback loop: `memglow eval`
+
+memglow changes are decided on numbers measured on real usage, not on impressions:
+
+```
+propose  →  measure  →  challenge  →  keep or revert
+```
+
+`memglow eval` is the measuring instrument. It replays what the assistant really searched for
+against a frozen copy of the notes, with the code as it is now, and prints a scorecard. A saved
+scorecard is the **baseline**; a change is kept only if it beats the baseline somewhere and makes
+nothing else worse.
+
+Everything is local and read-only: no AI is called, nothing is written into the notes, nothing
+leaves the machine.
+
+## 1. The eval set: real usage, no labelling
+
+```
+memglow eval extract            # reads ~/.claude/projects, writes ~/.memglow/eval/episodes.jsonl
+memglow eval extract --transcripts <dir> --since 2026-11-01 --out <file>
+```
+
+Each memory search found in the Claude Code transcripts becomes an **episode**: the query (and
+its `memglow_queries` phrasings), and what the assistant did next.
+
+| label | what happened | used as |
+|---|---|---|
+| `clicked` | a note listed by the search was read or edited right after | the positive |
+| `blind` | a note was read right after, but the search had not listed it | a hard positive: the search failed to surface it |
+| `reformulated` | another search followed with no read in between, and that one led to a read | a hard positive for the first phrasing |
+| `none` | nothing usable followed | counted, sized, never scored |
+
+Parallel searches of one turn are not treated as reformulations of each other. Failed tool calls
+are skipped.
+
+The file holds query texts (secret-looking lines masked), note slugs and sizes: never a note body,
+never a tool answer. It is private. Keep it out of any repository (`~/.memglow/eval/` by default,
+`MEMGLOW_EVAL_DIR` to move it; `.eval/` and `eval-private/` are git-ignored here). The repository
+only holds an invented fixture (`test/fixtures/eval-kb.js`, `test/fixtures/eval/`).
+
+Known biases, to keep in mind when reading a score:
+
+- `clicked` notes can only be notes the engine of the day showed, in the order it showed them.
+  This favours the status quo: a change that wins anyway has earned it.
+- `blind` and `reformulated` are noisy (the assistant may have read that note for another reason).
+  They are reported apart, as "hard cases".
+- The notes are today's, the queries are older. A hub split since has moved its text into parts,
+  so the scorecard also gives a "family" score (the note used, or one of its parts).
+
+## 2. The scorecard
+
+```
+memglow eval --kb <copy of the notes> [--prod-data <copy of the data folder>]
+```
+
+Take a copy of the notes first (the point is a frozen snapshot; the command never writes to it):
+
+```
+tar czf - -C /path/to/knowledge --exclude=.git --exclude=.trash . | tar xzf - -C ~/.memglow/eval/kb-YYYY-MM-DD
+```
+
+| block | scores |
+|---|---|
+| search | hit@1, hit@3, hit@10, MRR, miss rate (not in the first page of 10); the same for the hub family, with the extra phrasings merged as the lever merges them, and for the hard cases; why the note was not first (words only in the body, missing words, a sister part first, no shared word) |
+| usage boost | the episodes replayed in the order they happened, each scored only with what earlier ones taught: boost off vs on, and separately for notes never read before, the cases a popularity boost can only hurt |
+| tokens | search answer + `read_note` of the note used, per resolved lookup (and what the transcripts show was really paid); session start = `memory_core` + `tools/list` |
+| latency | `search_notes` p50 / p95, start-up time |
+| maintenance | dry-run on the copy of split, archive and structure. The AI is replaced by a deterministic stand-in (or `--verdicts <file>` with recorded plans). Zero loss is re-checked line by line, independently of the engine; runaway slugs; part sizes; parts still over the threshold. `splitStress` runs the split at half the threshold for a larger sample. With `--prod-data`, the event logs as failure rates, and how many failures were the same note failing the same way again |
+
+`--json` prints the scorecard as JSON, `--out <file>` saves it, `--details <file>` writes one row
+per episode (rank, first three results, diagnosis). The details file holds query texts: private.
+
+## 3. Baseline and gate
+
+```
+memglow eval --kb <copy> --save-baseline                 # ~/.memglow/eval/baseline.json
+memglow eval --kb <copy> --baseline ~/.memglow/eval/baseline.json
+```
+
+With `--baseline`, every gated score is compared and the command exits with code 1 on a
+regression. The policy is one table, `GATES` in `lib/eval/scorecard.js`: which scores count, which
+way is better, how much noise each is allowed (0.02 on a search rate, about 3 episodes out of 170;
+5% on tokens per lookup; nothing at all on lost lines or runaway slugs). `--tolerance 0` makes it
+strict. Latency is reported but not gated unless `--gate-latency` (same machine only).
+
+Compare only runs made on the **same copy and the same eval set**. After refreshing either, save
+a new baseline before proposing anything.
+
+The same gate runs in the test suite on the invented fixture
+(`node --test test/eval-loop.test.js`). It fails when a change drops a gated score below
+`test/fixtures/eval/baseline.json`.
+
+## 4. One turn of the loop
+
+1. **Propose.** Start from the scorecard: the worst block, or the most frequent "not first
+   because" cause. State what should move and by how much before touching the code.
+2. **Measure.** `memglow eval --kb <copy> --baseline <baseline> --details after.json`.
+3. **Challenge.** Try to break your own change before anyone else does:
+   - diff `--details` before and after and list the episodes that got worse, not just the average;
+   - check the subsets a change can hide behind: hard cases, notes never read before, the main
+     query alone when the change touches phrasings;
+   - count: with under 200 episodes, 3 episodes are noise. Better / worse counts say more than a
+     third decimal;
+   - if a constant was tuned, check its neighbours. A gain that exists for one value only is luck.
+4. **Keep or revert.** Keep if at least one gated score improved beyond its tolerance and none
+   regressed. Then save the new private baseline, and, if the fixture's scores moved on purpose,
+   `node test/fixtures/eval-kb.js --save-baseline`. Otherwise revert. A measured "no" is a result:
+   write it down so nobody tries it again blind.
+
+Tried and rejected so far (0.7.1, 170 real episodes): changing the BM25 field weights, K1, B, the
+coverage curve or the prefix length moves MRR by ±0.005 at most. Ranking constants are on a
+plateau; the gains are elsewhere.
+
+## 5. Refreshing from new usage
+
+Every few weeks, or before a release:
+
+```
+memglow eval extract                                     # new episodes from new transcripts
+tar … > ~/.memglow/eval/kb-YYYY-MM-DD                    # a fresh copy of the notes
+memglow eval --kb ~/.memglow/eval/kb-YYYY-MM-DD --prod-data <copy of the data folder> --save-baseline
+```
+
+Transcripts of other machines can be added with more `--transcripts <dir>`. Keep the previous
+episodes file and copy if you want to re-run an old comparison: a baseline is only meaningful with
+the set and the copy it was measured on.
