@@ -57,3 +57,22 @@ Held-out: strict 33.3 / 52.9 / 74.5 / 0.462, family 49.0 / 64.7 / 84.3 / 0.596.
 - **Lesson.** The boost's losses did not come from its size but from what it fires on. Fix the
   trigger before turning the knob: the weighting removed every train loss, the cap then only
   decided how much of the gain to take.
+
+## Round 3 — at most N results of one hub family per page: REJECTED
+
+- **Hypothesis.** Parts of one hub crowd a page (the 20-point gap between the strict and the
+  family score); letting at most N results of a family through, the rest moved after, frees
+  places for other notes and raises hit@3 / hit@10.
+- **Change (reverted).** After the sort, the (N+1)th and later results of the same root hub were
+  moved behind everything else. Tried N = 1, 2, 3.
+- **Scores.** Held-out strict hit@10 78.4 → 49.0 / 58.8 / 66.7 for N = 1 / 2 / 3 (worse on
+  16 / 11 / 6 episodes, better on 2 / 2 / 0); held-out family MRR 0.636 → 0.589 / 0.607 / 0.615.
+  With phrasings: hit@10 91.3 → 56.3 / 78.8 / 88.8 on the whole set. Nothing improved anywhere.
+- **Self-critique.** The family score fell too, which a pure "crowding" story cannot explain:
+  the note used is very often the 3rd to 6th result of its own family, and sub-hubs of one root
+  (the HA climate project, the Zigbee firmware log) are separate targets that the cap threw out
+  together.
+- **Lesson.** In this memory a handful of large hubs own most questions: several siblings on a
+  page are the candidates, not noise. The strict/family gap is mostly a labelling effect (the
+  text moved from the hub into its parts after the search was recorded), not a ranking fault.
+  Do not collapse or cap siblings; pick better among them (round 4).
