@@ -208,7 +208,7 @@ separate model turns, every time: a real usage log showed 20 of 40 searches were
 followed by ANOTHER search, before any read. `multiQuery` (lever 9, `lib/proxy-levers.js`) lets a
 client send all of them in ONE call (`memglow_queries`, advertised on search tools in
 `tools/list`), sends one upstream search per phrasing sequentially, merges the hits (deduped by
-note id — a note found by several phrasings ranks higher — capped to the upstream's usual result
+note id — ranked by reciprocal-rank fusion: found by several phrasings ranks higher — capped to the upstream's usual result
 count), and returns ONE result. Modelled here by `mergeSearchBursts()`: a run of consecutive
 searches by the same session, no read in between, within 2 minutes, becomes one call carrying
 `memglow_queries` before the replay loop runs — so `calls` below counts client-facing round
