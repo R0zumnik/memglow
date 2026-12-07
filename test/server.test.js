@@ -66,6 +66,12 @@ test("viewer: page, config JSON, graph, note, static files", async () => {
     assert.strictEqual((await fetch(base + "/api/note/zzz")).status, 404);
     for (const f of ["/app.js", "/app.css", "/cost.js", "/vendor/memglow-graph.js"]) assert.strictEqual((await fetch(base + f)).status, 200, f);
     assert.strictEqual((await fetch(base + "/nope")).status, 404);
+    // Every asset URL of the page carries a real fingerprint — i18n.js included (its name has
+    // digits, which the placeholder pattern once refused: the URL kept a literal "{{v:i18n.js}}"
+    // and was cached for a year whatever the file became).
+    const urls = page.match(/(?:src|href)="\/[^"]+\?v=[^"]*"/g) || [];
+    assert.ok(urls.length >= 6 && urls.some((u) => u.includes("/i18n.js?v=")), "asset URLs found");
+    urls.forEach((u) => assert.match(u, /\?v=[0-9a-f]{10}"$/, u));
     const r = await fetch(base + "/");
     assert.match(r.headers.get("content-security-policy"), /script-src 'self'/);
   } finally { server.close(); }
