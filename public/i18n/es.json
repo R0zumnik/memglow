@@ -337,7 +337,7 @@
   "setup.hookInstalled": "Hook instalado por memglow init: reinicie {name} y sus lecturas y escrituras se iluminarán en vivo.",
   "setup.hookRun": "Ejecute esto en un terminal y luego reinicie {name}:",
   "setup.hookDocker": "Los hooks se ejecutan junto a {name}, en su ordenador, no en este contenedor. Ejecute esto en ese ordenador y luego dé al hook la dirección y el token de este memglow (MEMGLOW_URL y MEMGLOW_TOKEN, el valor de su .env):",
-  "setup.noToken": "La actividad en vivo está desactivada: memglow no tiene MEMGLOW_TOKEN. Defina uno (al menos 32 caracteres) y reinicie memglow. Lo más sencillo: ejecuta `memglow init`, que crea uno.",
+  "setup.noToken": "La actividad en vivo está desactivada: memglow no tiene MEMGLOW_TOKEN. Defina uno (al menos 32 caracteres) y reinicie memglow. Lo más sencillo: ejecute `memglow init`, que crea uno.",
   "setup.chatgptHelp": "ChatGPT no tiene hooks. memglow muestra igualmente los cambios que hace en sus notas en el disco. Si ChatGPT accede a sus notas a través de un servidor MCP, ponga el proxy MCP de memglow delante de ese servidor y apunte ChatGPT al proxy:",
   "setup.mcpHelp": "Ponga el proxy MCP de memglow delante de su servidor MCP de memoria (en los ajustes MCP del cliente, reemplace el comando del servidor por este). O informe usted mismo de la actividad con POST /api/activity (README → Activity API).",
   "setup.step2": "Asistente (opcional)",

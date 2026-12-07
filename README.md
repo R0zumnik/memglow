@@ -26,8 +26,8 @@
 </p>
 
 <p align="center">
-  <a href="#five-minute-start">5-minute start</a> ·
   <a href="#quick-start">Quick start</a> ·
+  <a href="#five-minute-start">5-minute start</a> ·
   <a href="#works-with">Works with</a> ·
   <a href="#memory-cost">Memory cost</a> ·
   <a href="#assistant">Assistant</a> ·
@@ -43,6 +43,17 @@
 </p>
 
 ---
+
+<a id="quick-start"></a>
+## 🚀 Quick start
+
+```bash
+npx memglow init      # finds your notes, sets up your AI tools, then checks everything
+npx memglow           # starts the viewer: open http://127.0.0.1:4747
+npx memglow doctor    # something off? it says exactly what failed and what to change
+```
+
+Node 18+, nothing else to install. Undo with `npx memglow uninstall`. No notes yet? [Try the demo](#demo).
 
 <a id="five-minute-start"></a>
 ## ⏱️ 5-minute start
@@ -624,17 +635,10 @@ memglow does two things: it **polls a folder of Markdown notes** (read-only) and
 activity** — from a hook in your AI tool, from the MCP proxy, or from any script through the
 [activity API](#activity-api). Both reach the browser over a server-sent events stream. That's it.
 
-<a id="quick-start"></a>
-## 🚀 Quick start
+<a id="demo"></a>
+## 🎬 Try the demo
 
-One command sets everything up — notes folder, token, and the hooks of the AI tools it finds:
-
-```bash
-npx memglow init   # interactive; add --yes to accept everything
-npx memglow        # start the viewer, then open http://127.0.0.1:4747
-```
-
-Just want to look at the demo?
+The [quick start](#quick-start) sets memglow up on your own notes. Just want to look first?
 
 ```bash
 git clone https://github.com/R0zumnik/memglow && cd memglow
@@ -702,7 +706,16 @@ It:
    (several are fine; the detected ones are proposed), whether to turn the optional assistant on,
    and with which provider(s) and model. An API key can be typed there **without echo** (it goes to
    `~/.memglow/assistant-api-key-<provider>`, mode 600) — or skipped, to set the variable or use
-   the page later. `--yes` asks nothing and keeps the previous behaviour.
+   the page later. `--yes` asks nothing and keeps the previous behaviour;
+7. **checks the result** — notes folder, data folder, token — and, when you turned the assistant
+   on, offers to send its AI provider one short test request (never with `--yes`). Anything wrong
+   is printed with what to change.
+
+**`memglow doctor`** runs the same checks at any time, plus the viewer, the optional memory server
+(`MEMGLOW_MEMORY_URL`: reachable, token accepted, which maintenance workers run) and the AI provider.
+One line per check — `✓` fine, `!` optional and off, `✗` to fix — each problem followed by an arrow
+with the exact thing to change. It exits 1 only when something is broken; `--no-ai` skips the test
+request to the provider.
 
 | Option | Meaning |
 |---|---|
@@ -1835,10 +1848,14 @@ while nobody was using the memory, what does it need from you, and what does it 
   as a strip with the night hours shaded. Three cards under it: tokens saved over 7 days, the
   state of the workers, the AI provider.
 - **Maintenance** — needs `MEMGLOW_MEMORY_URL` pointing at a [memglow memory server](#memory-server).
+  While it is not set up (or the server does not answer), a three-step card says what is done and
+  what to change next: connect the server, turn the workers on, choose their AI. *Needs your eye*
+  comes first: what waits for your decision, each with its rule in plain words (the code R1–R7 or
+  D1 beside it), what to do, and **Copy for your assistant** (a ready request to paste); what
+  memglow fixes by itself on its next pass is folded underneath, apart.
   *Who worked when*: one lane per worker (auto-split, structure guardian, auto-archive) over 7
   days, a dot per action, a crossed red ring for an error. *This week*: the weekly report as a
-  ledger with one bar per day. *Needs your eye*: what the structure audit reports and never fixes
-  alone (rules R1–R7, possible duplicates D1), what needs a decision first. One card per worker:
+  ledger with one bar per day, structure fixes named rule by rule. One card per worker:
   running / paused / off, its AI, last and next pass, queue, last events, and its error in plain
   words.
 - **Token savings** — the 7-day total, one bar per day over 30 days, a ranking per lever and per
