@@ -152,3 +152,26 @@ every field. Over two months that is ≈42k tokens, a third of everything `searc
 
 Lesson: count calls before optimising a call. The lookup was the brief; the edit acknowledgement
 is paid three times as often and nobody had looked at it.
+
+## Round 5: lean search hits without what they say twice (kept, lean only)
+
+A search answer is 557 tokens: titles 95, permalinks 178, match lines 224, the rest 62. In this
+memory a title is almost always the file name again (77 tokens a search), and the heading echoes
+the query the assistant has just written. Lean answers now print such a hit as one line,
+`### permalink: …`, keep a real title on its own line, and head the answer `# Search Results`.
+
+| lean answers | search | per lookup, served | effective | answer reachable |
+|---|---|---|---|---|
+| before | 523 | 2834 (dev 2889, held-out 2658) | 2957 | 42 of 45 |
+| after | 428 | 2731 (dev 2786, held-out 2556) | 2854 | 42 of 45 |
+
+Every hit and permalink is still there, in the same order (the test compares them with the plain
+answer); the multi-query merge and the levers read the new blocks unchanged; default answers are
+byte-identical. Worst case looked for: a title that says more than its file name. It keeps its
+line; only case and accents of a title equal to its slug are lost.
+
+Not done: dropping the match line of hits 6 to 10 (≈75 tokens a search). 14 of the 145 clicks
+were on a hit ranked 6 or lower: the excerpt is what lets the assistant pick them.
+
+Lesson: the cheapest tokens are the ones that repeat a neighbour. Look at the composition of an
+answer line by line before touching what it says.
