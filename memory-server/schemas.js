@@ -168,7 +168,7 @@ const TOOLS = [
     }, null, RO("List Directory")),
 
   tool("edit_note", "Edit Note",
-    "Edit a note: append, prepend, find_replace (exactly expected_replacements, default 1), replace_section (by heading; replace_subsections=false keeps sub-headings), insert_before_section / insert_after_section. append/prepend create a missing note. metadata merges frontmatter keys; the rest of the file is kept byte for byte.",
+    "Edit a note: append, prepend, find_replace (exactly expected_replacements, default 1), replace_section (by heading; replace_subsections=false keeps sub-headings), insert_before_section / insert_after_section. append/prepend create a missing note; append on a hub ending with its `## Parts` list inserts just before that list. metadata merges frontmatter keys; the rest of the file is kept byte for byte.",
     {
       identifier: { type: "string", description: "Title, permalink or memory:// URL." },
       operation: { type: "string", enum: ["append", "prepend", "find_replace", "replace_section", "insert_before_section", "insert_after_section"], description: "The edit to make." },

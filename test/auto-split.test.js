@@ -24,10 +24,13 @@ function makeSrv(notes, autoSplit) {
   return { root, srv, cleanup: () => { srv.close(); fs.rmSync(root, { recursive: true, force: true }); } };
 }
 
-const BODY_SECTIONS = ["## Alpha", "Alpha text.", "", "## Beta", "Beta text.", ""].join("\n");
+// 0.7.1: the padding is spread over both sections — a plan whose biggest part holds over 80% of the
+// note is now (rightly) refused as "cannot split", so the fixture must be genuinely divisible.
+const BODY_SECTIONS = ["## Alpha", "Alpha text. " + "padding ".repeat(200), "", "## Beta", "Beta text. " + "padding ".repeat(200), ""].join("\n");
 function bigNote(extra = "") {
-  return ["---", "title: big", "theme: knowledge", "---", "", "Intro.", "", BODY_SECTIONS, "padding ".repeat(400) + extra].join("\n");
+  return ["---", "title: big", "theme: knowledge", "---", "", "Intro.", "", BODY_SECTIONS, extra].join("\n");
 }
+const TWO_PARTS = [{ slug: "big-alpha", description: "Alpha", sections: ["Alpha"] }, { slug: "big-beta", description: "Beta", sections: ["Beta"] }];
 
 test("autoSplitSettings: off by default, env MEMGLOW_AUTO_SPLIT=1 turns it on, bad values fall back to defaults", () => {
   const off = auto.autoSplitSettings({}, {});
@@ -75,7 +78,7 @@ test("worker: debounce — a note just written is not split until idleMinutes ha
       store: srv.store, writer: srv.writer, now: () => now,
       config: { enabled: true, thresholdTokens: 200, idleMinutes: 30, provider: "anthropic", apiKeyEnv: "FAKE" },
       env: { FAKE: "k" },
-      aiRun: async () => { aiCalls++; return { ok: true, text: JSON.stringify({ parts: [{ slug: "big-alpha", description: "Alpha", sections: ["Alpha"] }] }) }; },
+      aiRun: async () => { aiCalls++; return { ok: true, text: JSON.stringify({ parts: TWO_PARTS }) }; },
     });
     w.noteWritten(["memory/big.md"]);
     assert.strictEqual(w.pendingCount(), 1);
@@ -100,7 +103,7 @@ test("worker (0.5.6 bug fix): idleMinutes 0 is 'always idle' even when now() lan
       store: srv.store, writer: srv.writer, now: () => now,
       config: { enabled: true, thresholdTokens: 200, idleMinutes: 0, provider: "anthropic", apiKeyEnv: "FAKE" },
       env: { FAKE: "k" },
-      aiRun: async () => { aiCalls++; return { ok: true, text: JSON.stringify({ parts: [{ slug: "big-alpha", description: "Alpha", sections: ["Alpha"] }] }) }; },
+      aiRun: async () => { aiCalls++; return { ok: true, text: JSON.stringify({ parts: TWO_PARTS }) }; },
     });
     w.noteWritten(["memory/big.md"]); // pending.set(rel, now()) at `now`
     now -= 1; // 0.5.6: a later now() call lands a fraction of a ms BEFORE the recorded moment
@@ -124,7 +127,7 @@ test("worker (0.5.4 bug fix): a note found by the periodic SCAN waits idleMinute
       const w = auto.createAutoSplitWorker({
         store: srv.store, writer: srv.writer, now: () => now,
         config: { enabled: true, thresholdTokens: 200, idleMinutes: 30, provider: "anthropic", apiKeyEnv: "FAKE" }, env: { FAKE: "k" },
-        aiRun: async () => { aiCalls++; return { ok: true, text: JSON.stringify({ parts: [{ slug: "big-alpha", description: "d", sections: ["Alpha"] }] }) }; },
+        aiRun: async () => { aiCalls++; return { ok: true, text: JSON.stringify({ parts: TWO_PARTS }) }; },
       });
       await w.runScan();
       assert.strictEqual(w.pendingCount(), 1);
@@ -151,7 +154,7 @@ test("worker (0.5.4 bug fix): a note found by the periodic SCAN waits idleMinute
       const w = auto.createAutoSplitWorker({
         store: srv.store, writer: srv.writer, now: () => now0,
         config: { enabled: true, thresholdTokens: 200, idleMinutes: 30, provider: "anthropic", apiKeyEnv: "FAKE" }, env: { FAKE: "k" },
-        aiRun: async () => { aiCalls++; return { ok: true, text: JSON.stringify({ parts: [{ slug: "big-alpha", description: "d", sections: ["Alpha"] }] }) }; },
+        aiRun: async () => { aiCalls++; return { ok: true, text: JSON.stringify({ parts: TWO_PARTS }) }; },
       });
       await w.runScan();
       await w.tick();
@@ -169,7 +172,7 @@ test("worker (0.5.4): runScan() re-seeing an already-pending note (a recent writ
     const w = auto.createAutoSplitWorker({
       store: srv.store, writer: srv.writer, now: () => now,
       config: { enabled: true, thresholdTokens: 200, idleMinutes: 30, provider: "anthropic", apiKeyEnv: "FAKE" }, env: { FAKE: "k" },
-      aiRun: async () => { aiCalls++; return { ok: true, text: JSON.stringify({ parts: [{ slug: "big-alpha", description: "d", sections: ["Alpha"] }] }) }; },
+      aiRun: async () => { aiCalls++; return { ok: true, text: JSON.stringify({ parts: TWO_PARTS }) }; },
     });
     // A write just registered it (since = now, very fresh) — but the file's mtime on disk is
     // from HOURS ago (a write that predates this worker's own clock reference, or a filesystem
@@ -223,7 +226,7 @@ test("worker: a refused plan is retried once with the engine's errors, then give
     const w = auto.createAutoSplitWorker({
       store: srv.store, writer: srv.writer, now: () => now,
       config: { enabled: true, thresholdTokens: 200, idleMinutes: 0, provider: "anthropic", apiKeyEnv: "FAKE" }, env: { FAKE: "k" },
-      aiRun: async (prompt) => { prompts.push(prompt); return { ok: true, text: JSON.stringify({ parts: [{ slug: "big-nope", description: "d", sections: ["Does not exist"] }] }) }; },
+      aiRun: async (prompt) => { prompts.push(prompt); return { ok: true, text: JSON.stringify({ parts: [TWO_PARTS[0], { slug: "big-nope", description: "d", sections: ["Does not exist"] }] }) }; },
     });
     w.noteWritten(["memory/big.md"]);
     await w.tick();
@@ -247,7 +250,7 @@ test("worker: change-detection abort — the note changing between AI call and a
         // The note changes WHILE the AI is "thinking" (simulated by writing here).
         fs.writeFileSync(path.join(srv.store.root, "memory/big.md"), bigNote("extra line written mid-flight"));
         srv.store.refreshNote("memory/big.md");
-        return { ok: true, text: JSON.stringify({ parts: [{ slug: "big-alpha", description: "d", sections: ["Alpha"] }] }) };
+        return { ok: true, text: JSON.stringify({ parts: TWO_PARTS }) };
       },
     });
     w.noteWritten(["memory/big.md"]);
