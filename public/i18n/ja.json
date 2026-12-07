@@ -337,7 +337,7 @@
   "setup.hookInstalled": "memglow init がフックをインストールしました: {name} を再起動すると、読み取りと書き込みがリアルタイムで光ります。",
   "setup.hookRun": "ターミナルでこれを実行してから、{name} を再起動してください:",
   "setup.hookDocker": "フックはこのコンテナではなく、{name} と同じお使いのコンピューターで動きます。そのコンピューターでこれを実行し、フックにこの memglow のアドレスとトークンを渡してください(MEMGLOW_URL と MEMGLOW_TOKEN、.env にある値):",
-  "setup.noToken": "ライブアクティビティはオフです: memglow に MEMGLOW_TOKEN がありません。32 文字以上の値を設定して memglow を再起動してください。",
+  "setup.noToken": "ライブアクティビティはオフです: memglow に MEMGLOW_TOKEN がありません。32 文字以上の値を設定して memglow を再起動してください。いちばん簡単な方法: `memglow init` を実行すると作成されます。",
   "setup.chatgptHelp": "ChatGPT にはフックがありません。それでも memglow は、ChatGPT がディスク上のノートに加えた変更を表示します。ChatGPT が MCP サーバー経由でノートにアクセスする場合は、そのサーバーの前に memglow の MCP プロキシを置き、ChatGPT をプロキシに向けてください:",
   "setup.mcpHelp": "メモリ用 MCP サーバーの前に memglow の MCP プロキシを置いてください(クライアントの MCP 設定で、サーバーのコマンドをこれに置き換えます)。または POST /api/activity で自分でアクティビティを送信します(README → Activity API)。",
   "setup.step2": "アシスタント(任意)",

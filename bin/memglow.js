@@ -5,6 +5,7 @@
  *
  *   memglow                       start the viewer (same as `memglow serve`)
  *   memglow init [options]        set memglow up for your notes and your AI tools
+ *   memglow doctor [--no-ai]      check the set-up and say exactly what is wrong (lib/doctor.js)
  *   memglow uninstall [options]   remove what `init` added
  *   memglow memory-server [opts]  the memglow memory server (preview; writes with --read-write) — see
  *                                 memory-server/memglow-memory-server.js
@@ -21,6 +22,8 @@ const HELP = `memglow — a live 3D view of your AI assistant's Markdown memory
 usage:
   memglow [serve]                start the viewer (http://127.0.0.1:4747 by default)
   memglow init [options]         configure memglow and the hooks of your AI tools
+  memglow doctor [--no-ai]       check notes folder, viewer, memory server and AI provider,
+                                 and say what to change for each thing that is wrong
   memglow uninstall [options]    remove the hooks and MCP wrappings added by init
   memglow memory-server [opts]   MCP memory server over your notes (preview; read-only unless --read-write):
                                  --root DIR --listen HOST:PORT | --stdio  (see --help);
@@ -41,6 +44,10 @@ init options:
   --docker            also write ~/.memglow/docker-compose.yml and .env
   --home <folder>     home folder to configure (default: yours)
 
+doctor options:
+  --no-ai             do not send the one short test request to the AI provider
+  --home <folder>
+
 uninstall options:
   --restore-backups   put the original config files back instead of removing only our entries
   --purge             also delete ~/.memglow (token, config)
@@ -57,6 +64,7 @@ function parse(argv) {
     else if (a === "--docker") o.docker = true;
     else if (a === "--restore-backups") o.restoreBackups = true;
     else if (a === "--purge") o.purge = true;
+    else if (a === "--no-ai") o.noAi = true;
     else if (a === "-h" || a === "--help") o.help = true;
     else if (["--dir", "--port", "--agents", "--home", "--clients"].includes(a)) o[a.slice(2)] = argv[++i];
     else o._.push(a);
@@ -194,13 +202,33 @@ async function cmdInit(o, io) {
     if (r.assistant) console.log(`  assistant: ${r.assistant.enabled ? "on, " + Object.keys(r.assistant.providers).join(", ") : "off"} (Settings → AI settings)`);
     for (const id of r.secrets) console.log(`  key for ${id}: saved in ${path.join(home, ".memglow")} (mode 600), never shown again`);
     if (r.docker) console.log(`  docker: docker compose -f ${path.join(home, ".memglow", "docker-compose.yml")} up -d`);
-    console.log("\nStart the viewer with `memglow` (or `npx github:R0zumnik/memglow`), then restart your AI tools.");
-    console.log("Undo everything with `memglow uninstall`.");
+    // Last step: check what was just set up, and say what is wrong in plain words. The AI
+    // provider gets one short test request only when someone is there to say yes (never with
+    // --yes, never for Docker: the key lives in the container's .env, not here).
+    const hasAi = !!(r.assistant && r.assistant.enabled) && !o.docker;
+    const testAi = hasAi && interactive && (await io.yesNo("\nTest the AI provider now (one short request, no note content)?", true));
+    if (testAi) console.log("Testing… (a Claude Code subscription can take up to a minute)");
+    const doctor = require("../lib/doctor");
+    const checked = await doctor.runChecks({ env: { ...process.env, MEMGLOW_HOME: path.join(home, ".memglow"), MEMGLOW_CONFIG: path.join(home, ".memglow", "memglow.config.json") }, home: path.join(home, ".memglow"), ai: testAi, viewer: false, fetchImpl: o.fetchImpl, testConnection: o.testConnection });
+    console.log("\nChecks:");
+    for (const line of doctor.format(checked, { verbose: false })) console.log(line);
+    console.log("Next: start the viewer with `memglow` and open http://127.0.0.1:" + (o.port || 4747) + ", then restart your AI tools.");
+    console.log("Check again any time with `memglow doctor`. Undo everything with `memglow uninstall`.");
     return 0;
   } catch (e) {
     console.error(`memglow init: ${e.message}`);
+    if (/no notes folder/.test(String(e.message))) console.error("  memglow looked for a basic-memory project and an Obsidian vault and found neither.\n  Example: memglow init --dir ~/notes");
     return 1;
   } finally { confirm.close && confirm.close(); }
+}
+
+async function cmdDoctor(o) {
+  const doctor = require("../lib/doctor");
+  const home = o.home ? path.join(path.resolve(o.home), ".memglow") : undefined;
+  console.log("memglow doctor" + (o.noAi ? "" : " (the AI provider gets one short test request; --no-ai to skip)") + "\n");
+  const r = await doctor.runChecks({ home, ai: !o.noAi, fetchImpl: o.fetchImpl, testConnection: o.testConnection });
+  for (const line of doctor.format(r)) console.log(line);
+  return r.failed ? 1 : 0;
 }
 
 function cmdUninstall(o) {
@@ -221,12 +249,13 @@ async function run(argv = process.argv.slice(2)) {
   if (o.help || cmd === "help") { process.stdout.write(HELP); return 0; }
   if (cmd === "serve") { require("../server").main(); return null; }
   if (cmd === "init") return cmdInit(o);
+  if (cmd === "doctor") return cmdDoctor(o);
   if (cmd === "uninstall") return cmdUninstall(o);
-  process.stderr.write(`memglow: unknown command "${cmd}"\n\n${HELP}`);
+  process.stderr.write(`memglow: unknown command "${cmd}". Commands: serve, init, doctor, uninstall, memory-server.\nRun \`memglow --help\` for the options.\n`);
   return 2;
 }
 
 if (require.main === module) run().then((code) => { if (code != null) process.exitCode = code; });
 
 // 0.4.12.3: askChoices is only ever called from inside this file — de-exported, not deleted.
-module.exports = { run, parse, cmdInit };
+module.exports = { run, parse, cmdInit, cmdDoctor };

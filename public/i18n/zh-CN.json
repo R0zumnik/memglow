@@ -337,7 +337,7 @@
   "setup.hookInstalled": "钩子已由 memglow init 安装:重启 {name},它的读取和写入会实时亮起。",
   "setup.hookRun": "在终端中运行以下命令,然后重启 {name}:",
   "setup.hookDocker": "钩子运行在 {name} 所在的电脑上,而不是这个容器里。请在那台电脑上运行以下命令,然后把此 memglow 的地址和令牌告诉钩子(MEMGLOW_URL 和 MEMGLOW_TOKEN,即 .env 中的值):",
-  "setup.noToken": "实时活动已关闭:memglow 没有 MEMGLOW_TOKEN。请设置一个(至少 32 个字符)并重启 memglow。",
+  "setup.noToken": "实时活动已关闭:memglow 没有 MEMGLOW_TOKEN。请设置一个(至少 32 个字符)并重启 memglow。最简单的方法：运行 `memglow init`，它会创建一个。",
   "setup.chatgptHelp": "ChatGPT 没有钩子。memglow 仍会显示它对磁盘上笔记所做的更改。如果 ChatGPT 通过 MCP 服务器访问您的笔记,请在该服务器前放置 memglow MCP 代理,并让 ChatGPT 指向代理:",
   "setup.mcpHelp": "在它的记忆 MCP 服务器前放置 memglow MCP 代理(在客户端的 MCP 设置中,用这条命令替换服务器的命令)。或者用 POST /api/activity 自行上报活动(README → Activity API)。",
   "setup.step2": "助手(可选)",
