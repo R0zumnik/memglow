@@ -146,12 +146,12 @@
     },
     "lookup": {
       "n": 24,
-      "search": 134,
-      "read": 182,
+      "search": 142,
+      "read": 190,
       "fullNote": 182,
-      "served": 316,
-      "toAnswer": 316,
-      "effective": 316,
+      "served": 332,
+      "toAnswer": 332,
+      "effective": 332,
       "followUps": 0,
       "reach": {
         "n": 0,
@@ -167,6 +167,7 @@
       "memoryCore": 154,
       "toolsList": 2391,
       "total": 2545,
+      "toolsListServed": 2505,
       "tools": 11,
       "toolsListFull": 4111,
       "toolsFull": 23
