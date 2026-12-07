@@ -222,7 +222,9 @@ test("forces: lib/view.js accepts the same bounds the page's sliders declare", (
 });
 
 test("sub-theme names: a floor on their on-screen height, bigger for a bigger group", () => {
-  assert.strictEqual(M.pxNomRelais(0), 11);
+  assert.strictEqual(M.pxNomRelais(0), 0, "a group of one or two notes: no floor, its name shows close up only");
+  assert.strictEqual(M.pxNomRelais(2), 0);
+  assert.ok(M.pxNomRelais(3) > 11 && M.pxNomRelais(3) < 12);
   assert.ok(M.pxNomRelais(25) > M.pxNomRelais(4));
   assert.strictEqual(M.pxNomRelais(5000), 16);
   // Close up: unchanged. From afar: exactly the world height that makes minPx pixels.
