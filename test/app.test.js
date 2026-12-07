@@ -244,3 +244,17 @@ test("sub-theme names: the heaviest wins, overlapping names are dropped, empty b
   assert.deepStrictEqual(M.desencombrer([b(0, 0, 3), b(10, 0, 3)]), [true, false]);
   assert.deepStrictEqual(M.desencombrer([]), []);
 });
+
+test("first-visit framing: centre, a sphere holding 95 % of the notes, distance from the smaller side", () => {
+  assert.strictEqual(M.cadrage([], 50, 2), null);
+  const pts = [];
+  for (let i = 0; i < 99; i++) pts.push({ x: 100 + 10 * Math.cos(i), y: 10 * Math.sin(i), z: 0 });
+  pts.push({ x: 100, y: 5000, z: 0 }, { x: NaN, y: 0, z: 0 }); // one straggler, one unplaced note
+  const c = M.cadrage(pts, 50, 2);
+  assert.ok(Math.abs(c.centre[0] - 100) < 1 && c.centre[1] > 40 && c.centre[1] < 60, "mean of the placed points");
+  assert.ok(c.rayon < 80, "the straggler does not set the radius");
+  assert.ok(Math.abs(c.distance - c.rayon / Math.tan(25 * Math.PI / 180) * 1.08) < 1e-9, "wide stage: the height decides");
+  // A portrait phone (aspect 0.5): the width decides, so the camera stands twice as far.
+  assert.ok(Math.abs(M.cadrage(pts, 50, 0.5).distance / c.distance - 2) < 1e-9);
+  assert.ok(M.cadrage([{ x: 1, y: 2, z: 3 }], 50, 1).distance > 0, "a single note still frames");
+});
