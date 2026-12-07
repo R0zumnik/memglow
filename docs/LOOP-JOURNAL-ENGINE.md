@@ -76,3 +76,55 @@ Held-out: strict 33.3 / 52.9 / 74.5 / 0.462, family 49.0 / 64.7 / 84.3 / 0.596.
   page are the candidates, not noise. The strict/family gap is mostly a labelling effect (the
   text moved from the hub into its parts after the search was recorded), not a ranking fault.
   Do not collapse or cap siblings; pick better among them (round 4).
+
+## Round 4 — best-passage (proximity) bonus: REJECTED
+
+- **Hypothesis.** "Words only in the body" is the first cause of a note not being first (28 of
+  78). A note where the query's words sit close together in one passage should beat a long note
+  that holds them scattered: multiply the score of the first 40 candidates by
+  `1 + a × (idf of the query words found in the best window of W body words / idf of all)`.
+- **Scores (train, the deciding part; nothing was confirmed on held-out).** a = 0.5, W = 30:
+  strict MRR 0.496 → 0.498 (+13 −5) but hit@1 36.1 → 34.5 and family MRR 0.664 → 0.655.
+  a = 1, W = 30: 0.488, family 0.647. a = 1, W = 12: 0.483, family 0.641 (+6 −10).
+- **Self-critique.** The gains are ranks 6 → 4, the losses are ranks 1 → 2: it moves the middle
+  of the page and breaks the top. It also scans the body of 40 notes per search.
+- **Lesson.** Passage proximity rewards operational logs that pack many keywords in one line
+  over the note that is *about* the subject. Reverted.
+
+## Round 5 — title specificity (share of the title the query covers): REJECTED
+
+- **Hypothesis.** The title field has no length normalisation: for "energy dashboard", the hub
+  `…-energy-dashboard` and its part `…-energy-dashboard-state` get the same title credit.
+  Multiply by `1 + b × (query words in title / title words)`.
+- **Scores (train).** Only when every query word is in the title, b = 0.5: strict MRR 0.496 →
+  0.502 (+1 −0), family unchanged, with phrasings 0.439 → 0.417 (+0 −3); b = 1: 0.495, phrasings
+  0.392. For any title word, b = 0.5: strict 0.511 (+12 −7) but family 0.664 → 0.649 (+4 −9) and
+  phrasings 0.408.
+- **Self-critique.** The strict gain is the labelling effect of round 3 (the hub was read back
+  when it still held the text); the family score, which is blind to it, goes down.
+- **Lesson.** A change that lifts the strict score and lowers the family score is promoting
+  hubs over the parts that now hold the answer. Judge ranking changes on the family score first.
+
+## Round 6 — coverage weighted by word rarity: REJECTED
+
+- **Hypothesis.** Coverage counts every query word alike; missing "automation" should cost less
+  than missing an identifier. Mix the plain share with the idf-weighted share.
+- **Scores (train).** Mix 0.5: strict MRR 0.496 → 0.496 (+0 −2), phrasings hit@10 91.8 → 87.8.
+  Mix 1: 0.486 (+0 −4), family 0.664 → 0.653.
+- **Lesson.** Third lexical formula in a row inside ±0.01, as docs/EVAL.md warned for field
+  weights, K1, B and the coverage curve: the BM25 formula is on a plateau for this memory. Stop
+  spending rounds on scoring formulas.
+
+## Round 7 — popularity prior (notes read often, whatever the words): REJECTED
+
+- **Hypothesis.** After round 2, add a query-independent boost for notes read often and
+  recently: `g × min(1, log2(1 + decayed reads) / 5)`.
+- **Scores (time-ordered replay, round 2 = train 0.538 / held-out 0.520).** g = 0.5: 0.545 /
+  0.523, novel notes 0.548 → 0.536. g = 1: 0.548 / 0.523, novel 0.528. g = 2: 0.561 / 0.511,
+  held-out novel 0.385 → 0.324. g = 4: 0.549 / 0.551 with 12 and 6 episodes worse.
+- **Self-critique.** Train goes up and held-out does not follow until the prior is large enough
+  to flip many episodes both ways: the signature of overfitting to which notes are popular in
+  one set of sessions. The replay also flatters popularity (clicks come from an engine that
+  showed those notes first).
+- **Lesson.** The usage signal is worth something only when tied to the words of the query.
+  Unconditional popularity pays on notes already found and charges it to new ones.
