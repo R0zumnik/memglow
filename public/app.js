@@ -731,6 +731,24 @@ function desencombrer(boites, marge) {
   }
   return out;
 }
+/* Framing the whole graph: the centre (mean of the points) and the camera distance at which a
+   sphere holding `part` of the points (default 0.95 — a few stragglers may touch the edge, they
+   must not shrink everyone else) fills the smaller side of the stage. Tighter than the library's
+   zoomToFit, which frames the bounding box of everything and left the graph in the middle third.
+   Pure: points are { x, y, z }; fovDeg is the vertical field of view; aspect = width / height. */
+function cadrage(points, fovDeg, aspect, part) {
+  var pts = (points || []).filter(function(p) { return p && isFinite(p.x) && isFinite(p.y) && isFinite(p.z); });
+  if (!pts.length) return null;
+  var cx = 0, cy = 0, cz = 0;
+  pts.forEach(function(p) { cx += p.x; cy += p.y; cz += p.z; });
+  cx /= pts.length; cy /= pts.length; cz /= pts.length;
+  var d = pts.map(function(p) { return Math.hypot(p.x - cx, p.y - cy, p.z - cz); }).sort(function(a, b) { return a - b; });
+  var k = part > 0 && part <= 1 ? part : 0.95;
+  var rayon = Math.max(1, d[Math.min(d.length - 1, Math.ceil(k * d.length) - 1)]);
+  var tanV = Math.tan((fovDeg > 0 && fovDeg < 180 ? fovDeg : 50) * Math.PI / 360);
+  var tan = Math.min(tanV, tanV * (aspect > 0 ? aspect : 1));
+  return { centre: [cx, cy, cz], rayon: rayon, distance: rayon / tan * 1.08 };
+}
 function masquesValides(masques, themes) {
   var out = {};
   Object.keys(masques || {}).forEach(function(k) {
@@ -1066,7 +1084,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, dureeComete, niveauLien, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, opaciteNom, masquesValides, RAYON_INDEX,
-  pxNomRelais, hauteurNom, desencombrer,
+  pxNomRelais, hauteurNom, desencombrer, cadrage,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
   JOURNAL_ACTION_KEYS, SOURCE_LABELS, SOURCE_TRANSLATED_KEYS, CHANNEL_LABELS, CHANNEL_TRANSLATED_KEYS, formatJournalLine, VIEW_SETTINGS, settingsToLocal, settingsFromLocal,
   offsetFor, seedPositions, layoutOf, EN_APP, resolveTextApp, defaultT, appNum, appTime, appDateTime,
@@ -2027,6 +2045,21 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     n.fx = n.fy = n.fz = void 0;
     if (graphe) graphe.d3ReheatSimulation();
   }
+  // First visit (no camera saved on this instance yet): the library opens at a distance guessed
+  // from the number of notes, and the graph was cut by the stage on three sides. Until the person
+  // touches the view, it is framed whole: twice while the layout spreads, once when it settles
+  // (then saved, like any camera). A saved camera, or any gesture, switches this off for good.
+  var cadrageAuto = !(dispoDepart && dispoDepart.camera), CADRAGE_TICS = [40, 120];
+  function cadrer(ms) {
+    if (!graphe || !camera || !controles || !controles.target) return;
+    var c = cadrage(donnees.nodes.filter(function(n) { return visible(themeDe(n)); }), camera.fov, (el.clientWidth || 1) / (el.clientHeight || 1));
+    if (!c) return;
+    // Same viewing direction as now (the view keeps turning), new centre and distance.
+    var p = camera.position, t = controles.target, dx = p.x - t.x, dy = p.y - t.y, dz = p.z - t.z, n = Math.hypot(dx, dy, dz) || 1;
+    if (!(n > 1)) { dx = 0; dy = 0; dz = 1; n = 1; }
+    var q = c.distance / n;
+    graphe.cameraPosition({ x: c.centre[0] + dx * q, y: c.centre[1] + dy * q, z: c.centre[2] + dz * q }, { x: c.centre[0], y: c.centre[1], z: c.centre[2] }, reduit ? 0 : ms);
+  }
   var graphe;
   try {
     graphe = MG.ForceGraph3D({ controlType: "orbit" })(el).backgroundColor("#04120F").showNavInfo(false).nodeId("id").nodeThreeObject(objetNoeud).nodeLabel(function(n) {
@@ -2057,6 +2090,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       planifierDisposition(); // saved view: the bubble stays where it was put, on every device
     }).onEngineTick(function() {
       if (++tics % 8 === 0) placerNomsThemes();
+      if (cadrageAuto && (tics === CADRAGE_TICS[0] || tics === CADRAGE_TICS[1])) cadrer(600);
     }).onEngineStop(function() {
       placerNomsThemes();
       if (reduit) majLiens(performance.now());
@@ -2529,6 +2563,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   }) : null;
   if (suivi) suivi.activer(suivre);
   if (controles && controles.addEventListener) controles.addEventListener("start", function() {
+    cadrageAuto = false;
     if (suivi) suivi.interaction();
   });
   if (caseSuivre) {
@@ -2729,6 +2764,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (restaurationEnCours) {
       restaurationEnCours = false;
       graphe.d3AlphaDecay(DECROISSANCE_ALPHA).warmupTicks(0).cooldownTicks(Infinity);
+    }
+    if (cadrageAuto) {
+      cadrageAuto = false;
+      cadrer(900);
     }
     if (apresReorganiser) {
       apresReorganiser = false;

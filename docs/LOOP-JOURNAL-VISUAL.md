@@ -156,3 +156,25 @@ Two changes tried together under one aim, "text over the graph stays readable"; 
   1550 → 750 ms per frame once, 1050 ms the next minute with *fewer* objects: with a load of 4–6
   on two cores the frame time here cannot rank renderer changes. Left for a machine with a GPU.
 
+### Round 6 — the first visit frames the whole graph — KEPT (second attempt)
+
+- **Why**: on a first visit (no camera saved yet) the library opens at a distance guessed from the
+  number of notes; with 543 notes the graph was cut by the stage at the top and the bottom, and
+  stayed so until the person found "Recenter".
+- **Attempt 1 — the library's `zoomToFit` — rejected**: it frames the bounding box of everything,
+  stragglers included: the graph shrank to the middle third of the stage (≈ 330 × 390 px of
+  1246 × 576), names piled up, readability 4 → 3.
+- **Attempt 2 — kept; what differs**: own framing (`cadrage`, pure, tested): centre = mean of the
+  visible notes, radius = the sphere holding 95 % of them, distance so that sphere fills the
+  smaller side of the stage; the viewing direction is kept. Applied twice while the layout spreads
+  and once when it settles — only until the person touches the view, never when a camera is saved.
+- **Measured** (fresh instance, stage screenshot 100 s after load, same moment before/after):
+  cropped on two sides → whole graph in view, filling the height, clear of the counters and
+  search. No console error. Tests 19 / 19.
+- **Subjective**: coherence 3.5 → 4 (the picture is composed instead of cut); hierarchy 3.5 → 4
+  (counters and legend no longer sit on bubbles at the opening view); readability stays 4.
+- **Lesson**: "fit to view" is not one thing — fitting the box of *everything* lets five stragglers
+  decide the size of five hundred notes. Frame the mass, tolerate the outliers. And a first
+  attempt that makes the target worse is information: it said the padding was the problem, not
+  the idea.
+
