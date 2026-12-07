@@ -3,3 +3,7 @@ node_modules/
 .env
 memglow.config.json
 demo/apercu.html
+# memglow eval: real-usage eval sets and private scorecards never go in the repository
+.eval/
+eval-private/
+*.episodes.jsonl
