@@ -107,6 +107,38 @@ related maintenance bugs. Automatic maintenance stays zero-loss and add-only.
   tool), what the listing must keep, every unlisted argument still accepted on a real call, the
   instructions and the digest.
 
+### User experience pass
+
+#### Added
+
+- **`memglow doctor`** (`lib/doctor.js`): checks the notes folder, memglow's data folder, the live
+  activity token, the viewer, the optional memory server (reachable, token accepted, which
+  maintenance workers run, a worker stopped on a refused key) and the AI provider of the assistant
+  (one short test request, `--no-ai` to skip). One line per check, and for each problem what to
+  change. Exits 1 only when something is broken.
+- **`memglow init` ends with the same checks** and, when the assistant was turned on, offers to
+  test its AI provider (never with `--yes`, never for `--docker`). "No notes folder found" now
+  says where it looked and gives an example.
+- **Control panel: three set-up steps** when maintenance is not set up or the memory server does
+  not answer: connect the server, turn the workers on, choose their AI — each marked done or to do,
+  with the exact setting. A read-only memory server is called out.
+- **Control panel: "Copy for your assistant"** on every item that waits for a decision: the note,
+  the problem and what to do, as a request ready to paste.
+
+#### Changed
+
+- **Control panel: "Needs your eye" opens the Maintenance section** and no longer mixes two kinds
+  of items: what waits for your decision (with a "What to do" line per rule), then, folded, what
+  memglow fixes by itself on its next pass. The heading shows how many decisions wait.
+- **Structure rules are named in plain words wherever a code was shown alone**: the weekly ledger
+  ("4 A part has lost the link up to its hub R2" instead of "by rule: R2 4") and the workers'
+  last events.
+- **A memory server out of reach is explained in a sentence** (no answer, token refused, not a
+  memglow memory server, bad address) instead of "Answer received: unreachable".
+- An unknown command lists the commands instead of printing the whole help; the first-run screen
+  says how to get the missing token (`memglow init`).
+- **README**: a three-command quick start at the top; the old one became "Try the demo".
+
 ## 0.7.0 — 2026-11-21
 
 Three lines in one release: the structure-guardian fixes and leaner `tools/list` (from 0.6.4), the control panel and core efficiency.

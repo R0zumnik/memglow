@@ -126,7 +126,24 @@ var EN_CONTROL = {
   "panel.verdictNeedsLink": "Check the AI provider",
   "panel.verdictSetupText": "Your memory is safe as it is. Turn the workers on in the memory server and memglow tidies it at night.",
   "panel.verdictSetupLink": "See what is missing",
-  "panel.verdictUnreachableText": "The workers may still be running; this page cannot see them. Answer received: {error}.",
+  "panel.verdictUnreachableText": "The workers may still be running; this page cannot see them. {error}",
+  "panel.stepsTitle": "Set up maintenance in three steps",
+  "panel.stepsHint": "Done where memglow runs, not from this page",
+  "panel.step1": "Connect this page to your memory server",
+  "panel.step1Text": "Where the viewer runs, set MEMGLOW_MEMORY_URL to the memory server's address (and MEMGLOW_MEMORY_TOKEN if it asks for a token), then restart the viewer.",
+  "panel.step2": "Turn the workers on",
+  "panel.step2Text": "On the memory server, started with --read-write, set MEMGLOW_AUTO_STRUCTURE=1 (needs no AI), MEMGLOW_AUTO_SPLIT=1 and MEMGLOW_AUTO_ARCHIVE=1, then restart it.",
+  "panel.step2ReadOnly": "This memory server is read-only, so the workers cannot write. Start it with --read-write.",
+  "panel.step3": "Choose the AI the workers ask",
+  "panel.step3Text": "On the memory server, set MEMGLOW_AI_PROVIDER, MEMGLOW_AI_MODEL and its key. Auto-split and auto-archive need it; the structure guardian works without.",
+  "panel.stepDone": "Done",
+  "panel.stepTodo": "To do",
+  "panel.stepsCheck": "To check each step from a terminal: memglow doctor",
+  "panel.reach.unreachable": "No answer at that address. Check that the memory server is running and that MEMGLOW_MEMORY_URL is right.",
+  "panel.reach.auth": "The memory server refused the token. Set MEMGLOW_MEMORY_TOKEN to its token, then restart the viewer.",
+  "panel.reach.notFound": "That address answers, but not as a memglow memory server (or it is older than 0.5.4).",
+  "panel.reach.badUrl": "MEMGLOW_MEMORY_URL is not a valid http or https address.",
+  "panel.reach.other": "The memory server gave an unexpected answer ({error}).",
   "panel.stripAria": "Last 24 hours of maintenance, night hours shaded",
   "panel.legendNight": "Night, 22:00 to 07:00",
   "panel.legendError": "Stopped on an error",
@@ -163,7 +180,6 @@ var EN_CONTROL = {
   "panel.ledgerSplitSub": "long notes cut into linked parts",
   "panel.ledgerFixes": "Structure fixes",
   "panel.ledgerFixesSub": "links and lists put back in place",
-  "panel.ledgerFixesByRule": "by rule: {list}",
   "panel.ledgerArchived": "Sections archived",
   "panel.ledgerArchivedSub": "long unread, still searchable",
   "panel.ledgerDuplicates": "Possible duplicates",
@@ -187,11 +203,17 @@ var EN_CONTROL = {
   "panel.ev.error": "Stopped on an error",
   "panel.ev.other": "Checked",
   "panel.issuesTitle": "Needs your eye",
-  "panel.issuesHint": "memglow reports these and never fixes them alone",
+  "panel.issuesHint": "What memglow will not decide for you",
   "panel.issuesEmpty": "Nothing needs you. Anything memglow is not allowed to fix alone will be listed here.",
   "panel.issuesMore": { one: "Show {n} more", other: "Show {n} more" },
   "panel.issueFixable": "memglow fixes this on its next pass",
   "panel.issueReview": "Yours to decide",
+  "panel.issuesAuto": { one: "{n} more that memglow fixes by itself on its next pass", other: "{n} more that memglow fixes by itself on its next pass" },
+  "panel.issueDo": "What to do:",
+  "panel.issueCopy": "Copy for your assistant",
+  "panel.issueCopied": "Copied",
+  "panel.issueCopyFailed": "Could not copy",
+  "panel.issuePrompt": "In my memory, about the note “{note}”: {title} ({rule}{detail}). {todo}",
   "panel.issueAuthTitle": { one: "AI key refused, {n} worker paused", other: "AI key refused, {n} workers paused" },
   "panel.issueSuggestions": { one: "{n} tidy-up suggestion is waiting on the memory page", other: "{n} tidy-up suggestions are waiting on the memory page" },
   "panel.issueSuggestionsLink": "Open the memory page",
@@ -204,6 +226,15 @@ var EN_CONTROL = {
   "panel.rule.R7": "Theme not in your list",
   "panel.rule.D1": "Possible duplicate",
   "panel.rule.other": "Structure issue",
+  "panel.ruleDo.R1": "Ask your assistant to move this line from the index to the hub the part belongs to.",
+  "panel.ruleDo.R2": "Ask your assistant to add the “Up:” link to the right hub, or to detach the note if it is no longer a part.",
+  "panel.ruleDo.R3": "Ask your assistant to check this hub's list of parts: add the missing part, or remove the line of a note that is not one.",
+  "panel.ruleDo.R4": "Ask your assistant to remove the sibling links from this part; the hub already lists them.",
+  "panel.ruleDo.R5": "Ask your assistant to list it in the index or under a hub. If it is no longer useful, archive or delete it.",
+  "panel.ruleDo.R6": "Ask your assistant to move its line to the index section that matches its theme, or to correct the note's theme.",
+  "panel.ruleDo.R7": "Change the note's theme to one of yours, or add this theme to your list.",
+  "panel.ruleDo.D1": "Read both notes. Ask your assistant to merge them if they say the same thing; otherwise leave them, memglow never merges.",
+  "panel.ruleDo.other": "Ask your assistant to look at this note's links to the index and to its hub.",
   "panel.workerSplitDesc": "Cuts a note that has grown too long into smaller linked notes, once it has been quiet for a while.",
   "panel.workerStructureDesc": "Keeps every note reachable from the index and every part linked to its hub. It only adds lines.",
   "panel.workerArchiveDesc": "Moves sections nobody has read for a long time into the archive. They stay searchable.",
@@ -523,7 +554,9 @@ function cTipAttrs(title, body) {
 }
 function cEventText(e, T) {
   var k = e.cls === "err" ? "panel.ev.error" : e.kind === "split" ? "panel.ev.split" : e.kind === "fix" ? "panel.ev.fix" : e.kind === "archived" ? "panel.ev.archived" : "panel.ev.other";
-  var rest = [e.note, e.detail].filter(Boolean).join(", ");
+  var detail = e.detail, rm = /^(R[1-9]|D1)\b\s*(?:[\u2014\u2013:-]\s*.*)?$/.exec(String(detail || ""));
+  if (rm) detail = cRuleName(rm[1], T) + " (" + rm[1] + ")";
+  var rest = [e.note, detail].filter(Boolean).join(", ");
   return T(k) + (rest ? ": " + rest : "");
 }
 
@@ -686,11 +719,11 @@ function controlRenderHero(m, T, lang) {
   } else if (m.kind === "setup") {
     title = T("panel.heroSetup");
     when = T("panel.whenSetup");
-    verdict = '<div class="verdict__state">' + cEsc(T("panel.verdictSetup")) + '</div><p>' + cEsc(T("panel.verdictSetupText")) + '</p>' + link("#provider", T("panel.verdictSetupLink"));
+    verdict = '<div class="verdict__state">' + cEsc(T("panel.verdictSetup")) + '</div><p>' + cEsc(T("panel.verdictSetupText")) + '</p>' + link("#setup-steps", T("panel.verdictSetupLink"));
   } else if (m.kind === "unreachable") {
     title = T("panel.heroUnreachable");
     when = T("panel.whenSetup");
-    verdict = '<div class="verdict__state verdict__state--crit">' + cIcon("alert") + cEsc(T("panel.verdictNeeds")) + '</div><p>' + cEsc(T("panel.verdictUnreachableText", { error: m.mm.error || "?" })) + '</p>' + link("#settings", T("panel.serverTitle"));
+    verdict = '<div class="verdict__state verdict__state--crit">' + cIcon("alert") + cEsc(T("panel.verdictNeeds")) + '</div><p>' + cEsc(T("panel.verdictUnreachableText", { error: cReach(m.mm.error, T) })) + '</p>' + link("#setup-steps", T("panel.verdictSetupLink"));
   } else {
     title = m.tidied > 0 ? T("panel.heroTidied", { n: m.tidied }) : T("panel.heroQuiet");
     when = m.lastPass != null ? T("panel.whenWeek", { when: cWhen(m.lastPass, m.now, lang) }) : T("panel.whenWeekNoScan");
@@ -751,7 +784,10 @@ function controlRenderLedger(m, T, lang) {
   var rules = Object.keys(wk.structureFixesByKind || {}).sort();
   var rows = [
     { w: "split", n: wk.notesSplit, l: "panel.ledgerSplit", sub: T("panel.ledgerSplitSub"), d: series("notesSplit") },
-    { w: "structure", n: wk.structureFixes, l: "panel.ledgerFixes", sub: rules.length ? T("panel.ledgerFixesByRule", { list: rules.map(function (r) { return r + " " + wk.structureFixesByKind[r]; }).join(", ") }) : T("panel.ledgerFixesSub"), d: series("structureFixes") },
+    { w: "structure", n: wk.structureFixes, l: "panel.ledgerFixes", sub: T("panel.ledgerFixesSub"), d: series("structureFixes"),
+      extra: rules.length ? '<span class="ledger__rules">' + rules.map(function (r) {
+        return '<span><b class="num">' + cEsc(cNum(wk.structureFixesByKind[r], lang)) + '</b> ' + cEsc(cRuleName(r, T)) + ' <span class="tag">' + cEsc(r) + '</span></span>';
+      }).join("") + '</span>' : "" },
     { w: "archive", n: wk.sectionsArchived, l: "panel.ledgerArchived", sub: T("panel.ledgerArchivedSub"), d: series("sectionsArchived") },
     { n: wk.duplicatesFound, l: "panel.ledgerDuplicates", sub: T("panel.ledgerDuplicatesSub"), d: null },
     { n: wk.aiCalls, l: "panel.ledgerAi", sub: T("panel.ledgerAiSub"), d: series("aiCalls"), c: "var(--ink-3)" },
@@ -760,34 +796,58 @@ function controlRenderLedger(m, T, lang) {
   ];
   return '<ul class="ledger">' + rows.map(function (r) {
     var bars = r.d && r.d.length ? controlMiniBars(r.d, r.c || "var(--w-" + r.w + ")", T("panel.ledgerBarsAria", { list: r.d.join(", ") })) : '<span class="mini" aria-hidden="true"></span>';
-    return '<li><span class="ledger__l">' + (r.w ? cDot(r.w) : '<i class="gl gl--none" aria-hidden="true"></i>') + '<span>' + cEsc(T(r.l)) + '<span class="ledger__sub">' + cEsc(r.sub) + '</span></span></span>' +
+    return '<li><span class="ledger__l">' + (r.w ? cDot(r.w) : '<i class="gl gl--none" aria-hidden="true"></i>') + '<span>' + cEsc(T(r.l)) + '<span class="ledger__sub">' + cEsc(r.sub) + '</span>' + (r.extra || "") + '</span></span>' +
       '<span class="ledger__n num' + (r.crit ? " ledger__n--crit" : "") + '">' + cEsc(cNum(r.n || 0, lang)) + '</span>' + bars + '</li>';
   }).join("") + '</ul>';
 }
 
 var ISSUES_SHOWN = 6;
-/** "Needs your eye": a refused key first, then what the structure audit will not fix alone. */
+/** A structure rule in plain words ("Orphan note, nothing leads to it"); an unknown code still gets a title. */
+function cRuleName(rule, T) {
+  var k = "panel.rule." + rule, v = T(k);
+  return v === k ? T("panel.rule.other") : v;
+}
+/** What the owner can do about an issue memglow will not fix alone, by rule. */
+function cRuleDo(rule, T) {
+  var k = "panel.ruleDo." + rule, v = T(k);
+  return v === k ? T("panel.ruleDo.other") : v;
+}
+/** The sentence "Copy for your assistant" puts in the clipboard: the note, the problem, what to do. */
+function controlIssuePrompt(it, T) {
+  T = T || defaultControlT;
+  return T("panel.issuePrompt", { note: it.note || "?", title: cRuleName(it.rule, T), rule: it.rule || "?", detail: it.detail ? ", " + it.detail : "", todo: cRuleDo(it.rule, T) });
+}
+/**
+ * "Needs your eye", two groups that are never mixed: what waits for a decision (a refused key
+ * first, then what the structure audit will not fix alone, each with what to do and a request
+ * ready to paste to an assistant), then, folded, what memglow fixes by itself on its next pass.
+ */
 function controlRenderIssues(m, T, lang) {
   T = T || defaultControlT;
-  var items = [];
+  var items = [], auto = [];
   if (m.auth) {
     items.push('<li class="issue issue--crit"><span class="issue__bar" aria-hidden="true"></span><div><h4>' + cEsc(T("panel.issueAuthTitle", { n: m.paused.length })) + '</h4><p>' +
       cEsc(cSentence(m.auth.message)) + '</p></div><div class="issue__acts"><a class="btn btn--danger-solid" href="#provider">' + cEsc(T("panel.bannerAuthBtn")) + '</a></div></li>');
   }
   m.issues.forEach(function (it) {
-    var k = "panel.rule." + it.rule, title = T(k);
-    if (title === k) title = T("panel.rule.other");
-    items.push('<li class="issue issue--' + (it.fixable ? "auto" : "warn") + '"><span class="issue__bar" aria-hidden="true"></span><div><h4>' + cEsc(title) + '</h4><p><b>' + cEsc(it.note) + '</b>' + (it.detail ? " " + cEsc(it.detail) : "") + '</p></div>' +
-      '<div class="issue__acts"><span class="tag">' + cEsc(it.rule || "?") + '</span>' + cChip(it.fixable ? "" : "warn", cEsc(T(it.fixable ? "panel.issueFixable" : "panel.issueReview"))) + '</div></li>');
+    var head = '<span class="issue__bar" aria-hidden="true"></span><div><h4>' + cEsc(cRuleName(it.rule, T)) + ' <span class="tag">' + cEsc(it.rule || "?") + '</span></h4><p><b>' + cEsc(it.note) + '</b>' + (it.detail ? " " + cEsc(it.detail) : "") + '</p>';
+    if (it.fixable) {
+      auto.push('<li class="issue issue--auto">' + head + '</div><div class="issue__acts">' + cChip("", cEsc(T("panel.issueFixable"))) + '</div></li>');
+    } else {
+      items.push('<li class="issue issue--warn">' + head + '<p class="issue__do"><b>' + cEsc(T("panel.issueDo")) + '</b> ' + cEsc(cRuleDo(it.rule, T)) + '</p></div>' +
+        '<div class="issue__acts">' + cChip("warn", cEsc(T("panel.issueReview"))) +
+        '<button type="button" class="btn btn--small" data-copy="' + cEsc(controlIssuePrompt(it, T)) + '">' + cEsc(T("panel.issueCopy")) + '</button></div></li>');
+    }
   });
   if (m.suggestions) {
     items.push('<li class="issue issue--auto"><span class="issue__bar" aria-hidden="true"></span><div><h4>' + cEsc(T("panel.issueSuggestions", { n: m.suggestions })) + '</h4></div>' +
       '<div class="issue__acts"><a class="btn" href="/">' + cEsc(T("panel.issueSuggestionsLink")) + '</a></div></li>');
   }
-  if (!items.length) return '<p class="empty">' + cIcon("check", 18, 2.4) + '<span>' + cEsc(T("panel.issuesEmpty")) + '</span></p>';
+  var folded = auto.length ? '<details class="more" data-keep="issues-auto"><summary>' + cEsc(T("panel.issuesAuto", { n: auto.length })) + '</summary><ul class="issues">' + auto.join("") + '</ul></details>' : "";
+  if (!items.length) return '<p class="empty">' + cIcon("check", 18, 2.4) + '<span>' + cEsc(T("panel.issuesEmpty")) + '</span></p>' + folded;
   var head = items.slice(0, ISSUES_SHOWN), rest = items.slice(ISSUES_SHOWN);
   return '<ul class="issues">' + head.join("") + '</ul>' +
-    (rest.length ? '<details class="more" data-keep="issues-more"><summary>' + cEsc(T("panel.issuesMore", { n: rest.length })) + '</summary><ul class="issues">' + rest.join("") + '</ul></details>' : "");
+    (rest.length ? '<details class="more" data-keep="issues-more"><summary>' + cEsc(T("panel.issuesMore", { n: rest.length })) + '</summary><ul class="issues">' + rest.join("") + '</ul></details>' : "") + folded;
 }
 
 /** One card per worker: state, the error in plain words, its AI, last and next pass, queue, last events. */
@@ -815,6 +875,39 @@ function controlRenderWorkers(m, T, lang) {
   }).join("") + '</div>';
 }
 
+/** Why the memory server did not answer, in a sentence that says what to change. */
+function cReach(code, T) {
+  var c = String(code || "");
+  if (c === "unreachable") return T("panel.reach.unreachable");
+  if (c === "http-401" || c === "http-403") return T("panel.reach.auth");
+  if (c === "http-404" || c === "bad-answer") return T("panel.reach.notFound");
+  if (c === "bad-url") return T("panel.reach.badUrl");
+  return T("panel.reach.other", { error: c || "?" });
+}
+/** A sentence with MEMGLOW_… names and --flags set as code. Escaped first. */
+function cCode(text) {
+  return cEsc(text).replace(/(MEMGLOW_[A-Z_]+(?:=1)?|--[a-z][a-z-]+|memglow doctor)/g, "<code>$1</code>");
+}
+/**
+ * "Not set up yet" or "cannot reach": the three steps that turn maintenance on, each marked done
+ * or to do from what the page can see, with the exact setting to change. Nothing when all runs.
+ */
+function controlRenderSteps(m, T) {
+  T = T || defaultControlT;
+  if (m.kind !== "setup" && m.kind !== "unreachable") return "";
+  var connected = !!m.up;
+  var steps = [
+    { done: connected, t: "panel.step1", x: T("panel.step1Text"), bad: m.kind === "unreachable" ? cReach(m.mm.error, T) : "" },
+    { done: connected && m.anyOn, t: "panel.step2", x: T("panel.step2Text"), bad: connected && m.ms && m.ms.readOnly === true ? T("panel.step2ReadOnly") : "" },
+    { done: connected && m.anyOn && (m.provState === "ok"), t: "panel.step3", x: T("panel.step3Text"), bad: "" },
+  ];
+  return '<div class="card steps" id="setup-steps"><div class="card__head"><h3>' + cEsc(T("panel.stepsTitle")) + '</h3><span class="hint">' + cEsc(T("panel.stepsHint")) + '</span></div><ol class="steps__list">' +
+    steps.map(function (s, i) {
+      return '<li class="step' + (s.done ? " step--done" : "") + '"><span class="step__n" aria-hidden="true">' + (s.done ? cIcon("check", 16, 2.8) : String(i + 1)) + '</span><div><h4>' + cEsc(T(s.t)) + ' ' + cChip(s.done ? "ok" : "", cEsc(T(s.done ? "panel.stepDone" : "panel.stepTodo"))) + '</h4>' +
+        (s.bad ? '<p class="step__bad">' + cCode(s.bad) + '</p>' : "") + (s.done ? "" : '<p>' + cCode(s.x) + '</p>') + '</div></li>';
+    }).join("") + '</ol><p class="how">' + cCode(T("panel.stepsCheck")) + '</p></div>';
+}
+
 function controlRenderMaintenance(m, T, lang) {
   T = T || defaultControlT;
   var lanes = !m.up ? "" : !m.hasEvents
@@ -826,9 +919,9 @@ function controlRenderMaintenance(m, T, lang) {
     ? '<div class="card"><div class="card__head"><h3>' + cEsc(T("panel.lanesTitle")) + '</h3><span class="hint">' + cEsc(T("panel.lanesHint")) + '</span></div>' + lanes + '</div>' +
       '<div class="card card--gap"><div class="card__head"><h3>' + cEsc(T("panel.ledgerTitle")) + '</h3></div>' + controlRenderLedger(m, T, lang) + '</div>'
     : "";
-  return '<section class="block" id="maintenance" aria-labelledby="mTitle"><div class="block__head"><h2 id="mTitle">' + cEsc(T("panel.maintTitle")) + '</h2><p>' + cEsc(T("panel.maintIntro")) + '</p></div>' + top +
-    '<div class="card__head card__head--loose" id="issues"><h3>' + cEsc(T("panel.issuesTitle")) + '</h3><span class="hint">' + cEsc(T("panel.issuesHint")) + '</span></div>' + controlRenderIssues(m, T, lang) +
-    controlRenderWorkers(m, T, lang) + '</section>';
+  return '<section class="block" id="maintenance" aria-labelledby="mTitle"><div class="block__head"><h2 id="mTitle">' + cEsc(T("panel.maintTitle")) + '</h2><p>' + cEsc(T("panel.maintIntro")) + '</p></div>' + controlRenderSteps(m, T) +
+    (m.up ? '<div class="card__head card__head--loose card__head--first" id="issues"><h3>' + cEsc(T("panel.issuesTitle")) + (m.waiting ? ' <span class="count">' + cEsc(cNum(m.waiting, lang)) + '</span>' : "") + '</h3><span class="hint">' + cEsc(T("panel.issuesHint")) + '</span></div>' + controlRenderIssues(m, T, lang) : "") +
+    (top ? '<div class="aftergap">' + top + '</div>' : "") + controlRenderWorkers(m, T, lang) + '</section>';
 }
 
 function cRank(rows, T, lang, neutral) {
@@ -1074,7 +1167,7 @@ if (typeof module !== "undefined" && module.exports) {
     controlAgo: controlAgo, controlSourceText: controlSourceText, controlEventClass: controlEventClass, controlModel: controlModel,
     controlLanesSvg: controlLanesSvg, controlSparkSvg: controlSparkSvg, controlMiniBars: controlMiniBars, controlBarsSvg: controlBarsSvg,
     controlRenderBanner: controlRenderBanner, controlRenderHero: controlRenderHero, controlRenderVitals: controlRenderVitals,
-    controlRenderLedger: controlRenderLedger, controlRenderIssues: controlRenderIssues, controlRenderWorkers: controlRenderWorkers,
+    controlRenderLedger: controlRenderLedger, controlRenderIssues: controlRenderIssues, controlIssuePrompt: controlIssuePrompt, controlRenderSteps: controlRenderSteps, controlRenderWorkers: controlRenderWorkers,
     controlRenderMaintenance: controlRenderMaintenance, controlRenderSavings: controlRenderSavings, controlRenderProvider: controlRenderProvider,
     controlLeverRow: controlLeverRow, controlRenderLevers: controlRenderLevers, controlCollectProxy: controlCollectProxy,
     controlRenderSchedule: controlRenderSchedule, controlCollectMaintTuning: controlCollectMaintTuning,
@@ -1093,10 +1186,12 @@ if (typeof module !== "undefined" && module.exports) {
   var top = { server: document.getElementById("ns-server"), badge: document.getElementById("ns-badge"), lang: document.getElementById("ns-lang"), theme: document.getElementById("ns-theme") };
   var errBox = document.getElementById("ns-error"), errMsg = document.getElementById("ns-error-msg"), errBtn = document.getElementById("ns-error-btn");
   var tip = document.getElementById("ns-tip");
+  var live = document.getElementById("ns-live") || document.createElement("div");
   var last = null;      // { setup, maintenance, cost, events }
   var model = null;
   var typed = {};       // { proxy, maint, restart }
   var REFRESH_MS = 60000;
+  var copiedUntil = 0;
 
   function get(url) {
     return fetch(url, { credentials: "same-origin" }).then(function (r) {
@@ -1156,6 +1251,11 @@ if (typeof module !== "undefined" && module.exports) {
   function render() {
     var open = {};
     Array.prototype.forEach.call(body.querySelectorAll("details[data-keep]"), function (d) { open[d.getAttribute("data-keep")] = d.open; });
+    // A redraw replaces every node: keyboard focus is put back on the same control afterwards,
+    // or a quiet refresh would throw a keyboard user back to the top of the page every minute.
+    var FOCUSABLE = "a[href], button, summary, input, select, textarea, [tabindex]";
+    var act = document.activeElement, at = -1, tag = "";
+    if (act && act !== body && body.contains(act)) { at = Array.prototype.indexOf.call(body.querySelectorAll(FOCUSABLE), act); tag = act.tagName; }
     model = controlModel(last);
     body.innerHTML = controlRender(last, T, typed, model.now, controlLang());
     Array.prototype.forEach.call(body.querySelectorAll("details[data-keep]"), function (d) { if (open[d.getAttribute("data-keep")]) d.open = true; });
@@ -1166,6 +1266,10 @@ if (typeof module !== "undefined" && module.exports) {
     top.badge.setAttribute("aria-label", T("panel.navBadge", { n: model.waiting }));
     document.documentElement.setAttribute("data-state", model.kind);
     drawCharts();
+    if (at >= 0) {
+      var again = body.querySelectorAll(FOCUSABLE)[at];
+      if (again && again.tagName === tag) { try { again.focus({ preventScroll: true }); } catch (e) { again.focus(); } }
+    }
     hideTip();
   }
   function load(quiet) {
@@ -1179,6 +1283,7 @@ if (typeof module !== "undefined" && module.exports) {
   function busy() {
     var a = document.activeElement;
     if (a && body.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== "checkbox") return true;
+    if (Date.now() < copiedUntil) return true; // "Copied" stays readable
     return !!body.querySelector(".confirm:not([hidden])");
   }
 
@@ -1229,6 +1334,28 @@ if (typeof module !== "undefined" && module.exports) {
       sayAt("mg-control-maint-status", T("setup.saved"), false);
     }).catch(function (err) { sayAt("mg-control-maint-status", failText(err), true); });
   });
+  /** Clipboard: the async API on a secure origin, a hidden field elsewhere (plain http on a LAN). The button says what happened. */
+  function copyText(text, btn) {
+    var label = btn.getAttribute("data-label") || btn.textContent;
+    btn.setAttribute("data-label", label);
+    var done = function (ok) {
+      btn.textContent = T(ok ? "panel.issueCopied" : "panel.issueCopyFailed");
+      copiedUntil = Date.now() + 2300;
+      live.textContent = btn.textContent;
+      clearTimeout(btn._t);
+      btn._t = setTimeout(function () { btn.textContent = label; }, 2200);
+    };
+    var legacy = function () {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+      document.body.appendChild(ta); ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(ta); btn.focus(); done(ok);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, legacy);
+    else legacy();
+  }
   body.addEventListener("click", function (e) {
     var b = e.target && e.target.closest ? e.target.closest("button, a[href^='#']") : null;
     if (!b) return;
@@ -1236,6 +1363,8 @@ if (typeof module !== "undefined" && module.exports) {
       // In-page links: the sticky bar would hide the target's heading without scroll-margin (CSS).
       return;
     }
+    var copy = b.getAttribute("data-copy");
+    if (copy != null) { copyText(copy, b); return; }
     var key = b.getAttribute("data-reset-lever");
     if (key) { var d = {}; d[key] = null; saveProxy(d); return; }
     if (b.id === "mg-control-run-now") {
