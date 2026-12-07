@@ -26,6 +26,7 @@ const { createHttpServer } = require("./http");
 const { createAllInOne } = require("./all-in-one");
 const memoryCore = require("../lib/memory-core");
 const { createAutoSplitWorker, autoSplitSettings } = require("../lib/auto-split");
+const { journalFor } = require("../lib/write-journal");
 const { createStructureWorker, structureSettings } = require("../lib/star-audit");
 const { createArchiveWorker, archiveSettings } = require("../lib/auto-archive");
 const { ignoredDuplicatesNote } = require("../lib/duplicate-candidates");
@@ -304,6 +305,10 @@ function createMemoryServer({ root, project = "main", readOnly = true, pollMs = 
   let autoSplitWorker = null;
   const onWrote = readOnly ? null : (rels) => { if (autoSplitWorker) autoSplitWorker.noteWritten(rels); };
   const writer = readOnly ? null : createWriter({ store, fsync, fsyncMode, fileMode, onWrite, onWriteDelayMs, log, hooks: writerHooks, onWrote, ...(maxFileBytes ? { maxFileBytes } : {}), ...(chownToParent != null ? { chownToParent } : {}) });
+  // 0.7.1: the write journal of automatic maintenance (lib/write-journal.js) — made here, with the
+  // data folder, before the workers (they and splitNote() pick up this same one by its writer).
+  const journal = writer ? journalFor({ store, writer, dataDir, log }) : null;
+  let recovery = Promise.resolve([]);
   autoSplitWorker = createAutoSplitWorker({ store, writer, project, config: autoSplit || {}, dataDir, log, indexNote });
   const structureWorker = createStructureWorker({ store, writer, config: structure || {}, dataDir, log, indexNote });
   // 0.5.5 (A, B — PRUNE STALE → ARCHIVE, DUPLICATES): same shape as the two workers above —
@@ -313,6 +318,9 @@ function createMemoryServer({ root, project = "main", readOnly = true, pollMs = 
     if (!writer) return;
     try { const w = ownershipWarning(require("fs").statSync(root)); if (w) log(w); } catch { /* no root: nothing to warn about */ }
     writer.cleanupTemps(cleanupTempsMinAgeMs);
+    // 0.7.1: a maintenance change a crash interrupted is completed or undone now — queued in the
+    // writer before any request's write, and before the workers start (below).
+    if (journal && journal.pending().length) recovery = journal.recover().catch((e) => { log(`memglow memory server: write-journal recovery failed: ${e.message}`); return []; });
     const twins = sameFileTwins(store.notes());
     const col = store.collisions();
     if (twins.length || col.length) log(`memglow memory server: ${twins.length + col.length} note(s) present under several paths or permalinks (an interrupted move?) — see basic_memory_diagnostics`);
@@ -333,7 +341,7 @@ function createMemoryServer({ root, project = "main", readOnly = true, pollMs = 
       .catch(() => { /* a request still gets the plain scan / a lazy index */ })
       .then(() => { isReady = true; });
   }
-  ready.then(() => {
+  ready.then(() => recovery).then(() => {
     try { autoSplitWorker.start(); } catch { /* inert is the safe default */ }
     try { structureWorker.start(); } catch { /* inert is the safe default */ }
     try { archiveWorker.start(); } catch { /* inert is the safe default */ }
@@ -348,8 +356,8 @@ function createMemoryServer({ root, project = "main", readOnly = true, pollMs = 
     handleAny: (m, ctx) => (isReady ? inner.handleAny(m, ctx) : ready.then(() => inner.handleAny(m, ctx))),
   } : inner;
   return {
-    store, tools, rpc, rawRpc, aio, writer, ready, isReady: () => isReady, autoSplit: autoSplitWorker, structure: structureWorker, archive: archiveWorker,
-    close: () => { if (warmTimer) { clearImmediate(warmTimer); warmTimer = null; } autoSplitWorker.stop(); structureWorker.stop(); archiveWorker.stop(); store.stop(); if (writer) writer.flushHook(); if (aio) aio.close(); },
+    store, tools, rpc, rawRpc, aio, writer, journal, recovery: () => recovery, ready, isReady: () => isReady, autoSplit: autoSplitWorker, structure: structureWorker, archive: archiveWorker,
+    close: () => { if (warmTimer) { clearImmediate(warmTimer); warmTimer = null; } autoSplitWorker.stop(); structureWorker.stop(); archiveWorker.stop(); if (journal) journal.flush(); store.stop(); if (writer) writer.flushHook(); if (aio) aio.close(); },
   };
 }
 
