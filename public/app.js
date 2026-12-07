@@ -699,6 +699,35 @@ function opaciteNom(d, seuil) {
 }
 
 /* Saved hidden themes: keep only the themes that exist in this configuration. */
+/* Sub-theme names stay readable at every zoom. A name sprite of world height h, at distance d from
+   the camera, is h · (H/2) / (d · tan(fov/2)) pixels tall: from afar that fell to 3 px and the
+   clusters were anonymous. hauteurNom gives the world height that keeps it at least minPx tall
+   (close up nothing changes); pxNomRelais is that floor, bigger for a bigger group (11 to 16 px). */
+var NOM_RELAIS_PX_MIN = 11, NOM_RELAIS_PX_MAX = 16;
+function pxNomRelais(nb) {
+  return Math.min(NOM_RELAIS_PX_MAX, NOM_RELAIS_PX_MIN + 0.5 * Math.sqrt(Math.max(0, nb || 0)));
+}
+function hauteurNom(h, minPx, d, tanDemiFov, hauteurPx) {
+  if (!(d > 0) || !(hauteurPx > 0) || !(tanDemiFov > 0)) return h;
+  return Math.max(h, minPx * d * tanDemiFov / (hauteurPx / 2));
+}
+/* Names never pile up: given screen boxes { x, y, w, h, poids } (centre, size in px), keep the
+   heaviest first and drop every box that would touch one already kept (marge px of air around).
+   Returns an array of booleans, same order as the input. Pure; ≈50 boxes, so n² is nothing. */
+function desencombrer(boites, marge) {
+  var m = marge == null ? 3 : marge, garde = [], out = [];
+  var ordre = boites.map(function(_, i) { return i; }).sort(function(a, b) { return (boites[b].poids || 0) - (boites[a].poids || 0) || a - b; });
+  for (var i = 0; i < boites.length; i++) out.push(false);
+  for (var k = 0; k < ordre.length; k++) {
+    var b = boites[ordre[k]], libre = !!b && b.w > 0 && b.h > 0;
+    for (var j = 0; libre && j < garde.length; j++) {
+      var g = garde[j];
+      if (Math.abs(b.x - g.x) * 2 < b.w + g.w + 2 * m && Math.abs(b.y - g.y) * 2 < b.h + g.h + 2 * m) libre = false;
+    }
+    if (libre) { garde.push(b); out[ordre[k]] = true; }
+  }
+  return out;
+}
 function masquesValides(masques, themes) {
   var out = {};
   Object.keys(masques || {}).forEach(function(k) {
@@ -1034,6 +1063,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, dureeComete, niveauLien, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, opaciteNom, masquesValides, RAYON_INDEX,
+  pxNomRelais, hauteurNom, desencombrer,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
   JOURNAL_ACTION_KEYS, SOURCE_LABELS, SOURCE_TRANSLATED_KEYS, CHANNEL_LABELS, CHANNEL_TRANSLATED_KEYS, formatJournalLine, VIEW_SETTINGS, settingsToLocal, settingsFromLocal,
   offsetFor, seedPositions, layoutOf, EN_APP, resolveTextApp, defaultT, appNum, appTime, appDateTime,
@@ -1329,8 +1359,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     g.add(m);
     var s = spriteTexte(n.label, COULEUR[n.theme] || COULEUR.autre, 30, 700, 4.4);
     s.position.y = r + 3.6;
+    s.userData.ratio = s.scale.x / s.scale.y;
+    s.userData.h = 4.4;
     g.add(s);
     n.__nomRelais = s;
+    if (n.__nomK === void 0) n.__nomK = 1; // declutter level (0 hidden → 1 shown), see trierNomsRelais
     return g;
   }
   var ADDITIF = 2; // THREE.AdditiveBlending (the constant is not exported by the bundle)
@@ -1518,6 +1551,28 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   var dernierPas = performance.now();
   var suivi = null;
   var cometes = null;
+  // Which sub-theme names to show: every 200 ms, the names' boxes on screen (projected through the
+  // camera), heaviest group first; a name that would touch a kept one is faded out. Hidden themes
+  // and names behind the camera take no room.
+  var dernierTriNoms = 0, pointNom = new THREE.Vector3();
+  function trierNomsRelais() {
+    if (!camera || !listeRelais.length) return;
+    var W = el.clientWidth || 800, H = el.clientHeight || 600, boites = [];
+    for (var i = 0; i < listeRelais.length; i++) {
+      var r = listeRelais[i], s = r.__nomRelais, b = null;
+      if (s && typeof r.x === "number" && visible(r.theme)) {
+        pointNom.set(r.x, r.y + s.position.y, r.z).project(camera);
+        if (pointNom.z < 1 && Math.abs(pointNom.x) < 1.1 && Math.abs(pointNom.y) < 1.1) {
+          var d = Math.hypot(r.x - camera.position.x, r.y - camera.position.y, r.z - camera.position.z);
+          var px = s.userData.h * (H / 2) / (d * Math.tan((camera.fov || 50) * Math.PI / 360));
+          b = { x: (pointNom.x + 1) * W / 2, y: (1 - pointNom.y) * H / 2, w: px * s.userData.ratio, h: px, poids: r.nb };
+        }
+      }
+      boites.push(b || { x: 0, y: 0, w: 0, h: 0, poids: -1 });
+    }
+    var vus = desencombrer(boites, 3);
+    for (var j = 0; j < listeRelais.length; j++) listeRelais[j].__nomVu = vus[j];
+  }
   function vivre(t) {
     var dt = Math.min(100, t - dernierPas);
     dernierPas = t;
@@ -1551,13 +1606,29 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         if (n.__halo) n.__halo.material.opacity = 0.36 + 0.06 * Math.sin(t * 7e-4) + 0.2 * act;
         if (n.__nom && modeNoms === "actifs") n.__nom.visible = act > 0.06;
         var nom = n.__nom || n.__nomRelais;
+        if (n.__nomRelais) {
+          // Readable from afar: at least 11-16 px tall on screen, lifted so it clears the bubble.
+          var hNom = hauteurNom(4.4, pxNomRelais(n.nb), dist, tanDemi, H);
+          if (nom.userData.h !== hNom) {
+            nom.userData.h = hNom;
+            nom.scale.set(hNom * nom.userData.ratio, hNom, 1);
+          }
+          nom.position.y = m.scale.x + hNom * 0.5 + 1.2;
+          // Names that would overlap a bigger group's name fade out (trierNomsRelais).
+          var kNom = n.__nomVu === false ? 0 : 1;
+          n.__nomK = reduit ? kNom : n.__nomK + (kNom - n.__nomK) * Math.min(1, dt / 180);
+        }
         if (nom && nom.visible) {
-          var op = opaciteNom(dist, seuilNoms);
+          var op = opaciteNom(dist, seuilNoms) * (n.__nomRelais ? n.__nomK : 1);
           if (nom.material.opacity !== op) nom.material.opacity = op;
         }
       }
     }
     if (!document.hidden) {
+      if (sousCats && t - dernierTriNoms > 200) {
+        dernierTriNoms = t;
+        trierNomsRelais();
+      }
       majLiens(t);
       majCibles(t);
     }

@@ -90,3 +90,22 @@ ring on the inner chip, which the script does not see.
   a browser pass on this machine costs fifteen minutes: pick the cheapest instrument that can see
   the change.
 
+### Round 3 — sub-theme names readable at every zoom, never overlapping — KEPT
+
+- **Why**: readability was the lowest score (2). The 51 sub-theme names were drawn at a fixed
+  world size: 3 px tall at the opening zoom, so no cluster could be told from another.
+- **Change**: each sub-theme name keeps a minimum on-screen height (11 px, up to 16 px for the
+  biggest groups) and is lifted above its bubble; every 200 ms the names' screen boxes are sorted
+  by group size and a name that would touch a kept one fades out (`hauteurNom`, `pxNomRelais`,
+  `desencombrer` — pure, tested). No new draw call: the sprites already existed.
+- **Measured**: draw calls per frame 2014 / 2039 / 1979 → 1983 / 2029 / 1962 (within the spread);
+  frame time 2533 / 2783 / 3250 ms → 1633 / 2350 / 1733 ms (machine load, not the change); errors
+  0; contrast 0 failing; overflow 0; app.js +4.1 kB raw (+1.2 kB gzipped).
+- **Subjective**: readability 2 → 3.5 (about thirty cluster names can be read at the opening zoom:
+  Housing, Heating climate, Mac, Ca savings…); hierarchy 3 → 3.5 (group names now sit above the
+  dots as a second level). Still weak: a name over a dense hub ("Mac") is washed out by the glow,
+  and one-note groups ("Raz", "Second") add noise.
+- **Lesson**: the labels existed all along — the fault was a world-space size on a view that opens
+  zoomed out. Check what size a thing is *on screen* at the default camera before adding anything
+  new; a screen-space floor fixed it with zero extra geometry.
+
