@@ -334,6 +334,9 @@ function createHttpServer({ rpc, store, path: mcpPath = "/mcp", log = () => {}, 
   }
   server.keepAliveTimeout = 65000;
   server.headersTimeout = 66000;
+  // Slowloris: a client trickling a body (<= MAX_BODY) must not hold a socket for Node's 5 min
+  // default; 2 min is ample for a LAN/Tailscale MCP request.
+  server.requestTimeout = 120000;
   server.sessions = sessions;
   return server;
 }
