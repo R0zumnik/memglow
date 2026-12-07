@@ -126,7 +126,24 @@ var EN_CONTROL = {
   "panel.verdictNeedsLink": "Check the AI provider",
   "panel.verdictSetupText": "Your memory is safe as it is. Turn the workers on in the memory server and memglow tidies it at night.",
   "panel.verdictSetupLink": "See what is missing",
-  "panel.verdictUnreachableText": "The workers may still be running; this page cannot see them. Answer received: {error}.",
+  "panel.verdictUnreachableText": "The workers may still be running; this page cannot see them. {error}",
+  "panel.stepsTitle": "Set up maintenance in three steps",
+  "panel.stepsHint": "Done where memglow runs, not from this page",
+  "panel.step1": "Connect this page to your memory server",
+  "panel.step1Text": "Where the viewer runs, set MEMGLOW_MEMORY_URL to the memory server's address (and MEMGLOW_MEMORY_TOKEN if it asks for a token), then restart the viewer.",
+  "panel.step2": "Turn the workers on",
+  "panel.step2Text": "On the memory server, started with --read-write, set MEMGLOW_AUTO_STRUCTURE=1 (needs no AI), MEMGLOW_AUTO_SPLIT=1 and MEMGLOW_AUTO_ARCHIVE=1, then restart it.",
+  "panel.step2ReadOnly": "This memory server is read-only, so the workers cannot write. Start it with --read-write.",
+  "panel.step3": "Choose the AI the workers ask",
+  "panel.step3Text": "On the memory server, set MEMGLOW_AI_PROVIDER, MEMGLOW_AI_MODEL and its key. Auto-split and auto-archive need it; the structure guardian works without.",
+  "panel.stepDone": "Done",
+  "panel.stepTodo": "To do",
+  "panel.stepsCheck": "To check each step from a terminal: memglow doctor",
+  "panel.reach.unreachable": "No answer at that address. Check that the memory server is running and that MEMGLOW_MEMORY_URL is right.",
+  "panel.reach.auth": "The memory server refused the token. Set MEMGLOW_MEMORY_TOKEN to its token, then restart the viewer.",
+  "panel.reach.notFound": "That address answers, but not as a memglow memory server (or it is older than 0.5.4).",
+  "panel.reach.badUrl": "MEMGLOW_MEMORY_URL is not a valid http or https address.",
+  "panel.reach.other": "The memory server gave an unexpected answer ({error}).",
   "panel.stripAria": "Last 24 hours of maintenance, night hours shaded",
   "panel.legendNight": "Night, 22:00 to 07:00",
   "panel.legendError": "Stopped on an error",
@@ -702,11 +719,11 @@ function controlRenderHero(m, T, lang) {
   } else if (m.kind === "setup") {
     title = T("panel.heroSetup");
     when = T("panel.whenSetup");
-    verdict = '<div class="verdict__state">' + cEsc(T("panel.verdictSetup")) + '</div><p>' + cEsc(T("panel.verdictSetupText")) + '</p>' + link("#provider", T("panel.verdictSetupLink"));
+    verdict = '<div class="verdict__state">' + cEsc(T("panel.verdictSetup")) + '</div><p>' + cEsc(T("panel.verdictSetupText")) + '</p>' + link("#setup-steps", T("panel.verdictSetupLink"));
   } else if (m.kind === "unreachable") {
     title = T("panel.heroUnreachable");
     when = T("panel.whenSetup");
-    verdict = '<div class="verdict__state verdict__state--crit">' + cIcon("alert") + cEsc(T("panel.verdictNeeds")) + '</div><p>' + cEsc(T("panel.verdictUnreachableText", { error: m.mm.error || "?" })) + '</p>' + link("#settings", T("panel.serverTitle"));
+    verdict = '<div class="verdict__state verdict__state--crit">' + cIcon("alert") + cEsc(T("panel.verdictNeeds")) + '</div><p>' + cEsc(T("panel.verdictUnreachableText", { error: cReach(m.mm.error, T) })) + '</p>' + link("#setup-steps", T("panel.verdictSetupLink"));
   } else {
     title = m.tidied > 0 ? T("panel.heroTidied", { n: m.tidied }) : T("panel.heroQuiet");
     when = m.lastPass != null ? T("panel.whenWeek", { when: cWhen(m.lastPass, m.now, lang) }) : T("panel.whenWeekNoScan");
@@ -858,6 +875,39 @@ function controlRenderWorkers(m, T, lang) {
   }).join("") + '</div>';
 }
 
+/** Why the memory server did not answer, in a sentence that says what to change. */
+function cReach(code, T) {
+  var c = String(code || "");
+  if (c === "unreachable") return T("panel.reach.unreachable");
+  if (c === "http-401" || c === "http-403") return T("panel.reach.auth");
+  if (c === "http-404" || c === "bad-answer") return T("panel.reach.notFound");
+  if (c === "bad-url") return T("panel.reach.badUrl");
+  return T("panel.reach.other", { error: c || "?" });
+}
+/** A sentence with MEMGLOW_… names and --flags set as code. Escaped first. */
+function cCode(text) {
+  return cEsc(text).replace(/(MEMGLOW_[A-Z_]+(?:=1)?|--[a-z][a-z-]+|memglow doctor)/g, "<code>$1</code>");
+}
+/**
+ * "Not set up yet" or "cannot reach": the three steps that turn maintenance on, each marked done
+ * or to do from what the page can see, with the exact setting to change. Nothing when all runs.
+ */
+function controlRenderSteps(m, T) {
+  T = T || defaultControlT;
+  if (m.kind !== "setup" && m.kind !== "unreachable") return "";
+  var connected = !!m.up;
+  var steps = [
+    { done: connected, t: "panel.step1", x: T("panel.step1Text"), bad: m.kind === "unreachable" ? cReach(m.mm.error, T) : "" },
+    { done: connected && m.anyOn, t: "panel.step2", x: T("panel.step2Text"), bad: connected && m.ms && m.ms.readOnly === true ? T("panel.step2ReadOnly") : "" },
+    { done: connected && m.anyOn && (m.provState === "ok"), t: "panel.step3", x: T("panel.step3Text"), bad: "" },
+  ];
+  return '<div class="card steps" id="setup-steps"><div class="card__head"><h3>' + cEsc(T("panel.stepsTitle")) + '</h3><span class="hint">' + cEsc(T("panel.stepsHint")) + '</span></div><ol class="steps__list">' +
+    steps.map(function (s, i) {
+      return '<li class="step' + (s.done ? " step--done" : "") + '"><span class="step__n" aria-hidden="true">' + (s.done ? cIcon("check", 16, 2.8) : String(i + 1)) + '</span><div><h4>' + cEsc(T(s.t)) + ' ' + cChip(s.done ? "ok" : "", cEsc(T(s.done ? "panel.stepDone" : "panel.stepTodo"))) + '</h4>' +
+        (s.bad ? '<p class="step__bad">' + cCode(s.bad) + '</p>' : "") + (s.done ? "" : '<p>' + cCode(s.x) + '</p>') + '</div></li>';
+    }).join("") + '</ol><p class="how">' + cCode(T("panel.stepsCheck")) + '</p></div>';
+}
+
 function controlRenderMaintenance(m, T, lang) {
   T = T || defaultControlT;
   var lanes = !m.up ? "" : !m.hasEvents
@@ -869,8 +919,8 @@ function controlRenderMaintenance(m, T, lang) {
     ? '<div class="card"><div class="card__head"><h3>' + cEsc(T("panel.lanesTitle")) + '</h3><span class="hint">' + cEsc(T("panel.lanesHint")) + '</span></div>' + lanes + '</div>' +
       '<div class="card card--gap"><div class="card__head"><h3>' + cEsc(T("panel.ledgerTitle")) + '</h3></div>' + controlRenderLedger(m, T, lang) + '</div>'
     : "";
-  return '<section class="block" id="maintenance" aria-labelledby="mTitle"><div class="block__head"><h2 id="mTitle">' + cEsc(T("panel.maintTitle")) + '</h2><p>' + cEsc(T("panel.maintIntro")) + '</p></div>' +
-    '<div class="card__head card__head--loose card__head--first" id="issues"><h3>' + cEsc(T("panel.issuesTitle")) + (m.waiting ? ' <span class="count">' + cEsc(cNum(m.waiting, lang)) + '</span>' : "") + '</h3><span class="hint">' + cEsc(T("panel.issuesHint")) + '</span></div>' + controlRenderIssues(m, T, lang) +
+  return '<section class="block" id="maintenance" aria-labelledby="mTitle"><div class="block__head"><h2 id="mTitle">' + cEsc(T("panel.maintTitle")) + '</h2><p>' + cEsc(T("panel.maintIntro")) + '</p></div>' + controlRenderSteps(m, T) +
+    (m.up ? '<div class="card__head card__head--loose card__head--first" id="issues"><h3>' + cEsc(T("panel.issuesTitle")) + (m.waiting ? ' <span class="count">' + cEsc(cNum(m.waiting, lang)) + '</span>' : "") + '</h3><span class="hint">' + cEsc(T("panel.issuesHint")) + '</span></div>' + controlRenderIssues(m, T, lang) : "") +
     (top ? '<div class="aftergap">' + top + '</div>' : "") + controlRenderWorkers(m, T, lang) + '</section>';
 }
 
@@ -1117,7 +1167,7 @@ if (typeof module !== "undefined" && module.exports) {
     controlAgo: controlAgo, controlSourceText: controlSourceText, controlEventClass: controlEventClass, controlModel: controlModel,
     controlLanesSvg: controlLanesSvg, controlSparkSvg: controlSparkSvg, controlMiniBars: controlMiniBars, controlBarsSvg: controlBarsSvg,
     controlRenderBanner: controlRenderBanner, controlRenderHero: controlRenderHero, controlRenderVitals: controlRenderVitals,
-    controlRenderLedger: controlRenderLedger, controlRenderIssues: controlRenderIssues, controlIssuePrompt: controlIssuePrompt, controlRenderWorkers: controlRenderWorkers,
+    controlRenderLedger: controlRenderLedger, controlRenderIssues: controlRenderIssues, controlIssuePrompt: controlIssuePrompt, controlRenderSteps: controlRenderSteps, controlRenderWorkers: controlRenderWorkers,
     controlRenderMaintenance: controlRenderMaintenance, controlRenderSavings: controlRenderSavings, controlRenderProvider: controlRenderProvider,
     controlLeverRow: controlLeverRow, controlRenderLevers: controlRenderLevers, controlCollectProxy: controlCollectProxy,
     controlRenderSchedule: controlRenderSchedule, controlCollectMaintTuning: controlCollectMaintTuning,

@@ -251,7 +251,21 @@ test("control.js: first screen — one sentence, the tally, the verdict, three s
   assert.doesNotMatch(off, /statusline--crit|role="alert"/);
   const down = controlPage.controlRender(nsData({ state: "down" }), T, {}, NS_NOW, "en");
   assert.match(down, /cannot reach the memory server/);
-  assert.match(down, /unreachable/);
+  assert.match(down, /No answer at that address\. Check that the memory server is running/, "the reason in a sentence, never a bare code");
+  assert.doesNotMatch(down, /Answer received/);
+  // Not set up / out of reach: the three steps, each done or to do, with the exact setting.
+  assert.match(down, /id="setup-steps"[\s\S]*<code>MEMGLOW_MEMORY_URL<\/code>[\s\S]*<code>MEMGLOW_AUTO_STRUCTURE=1<\/code>[\s\S]*<code>MEMGLOW_AI_PROVIDER<\/code>/);
+  assert.match(down, /class="step__bad">No answer at that address/);
+  assert.strictEqual((down.match(/class="step"/g) || []).length, 3);
+  assert.doesNotMatch(down, /id="issues"/, "nothing to list while the memory server cannot be seen");
+  assert.strictEqual((off.match(/class="step step--done"/g) || []).length, 1, "connected: step 1 is done, the workers and the AI are to do");
+  assert.match(off, /href="#setup-steps">See what is missing/);
+  assert.doesNotMatch(off, /<code>MEMGLOW_MEMORY_URL<\/code>/, "a finished step no longer shows its instructions");
+  assert.doesNotMatch(ok, /id="setup-steps"/);
+  const ro = nsData({ state: "off" }); ro.setup.control.memoryServer.readOnly = true;
+  assert.match(controlPage.controlRender(ro, T, {}, NS_NOW, "en"), /class="step__bad">This memory server is read-only/);
+  const denied = nsData({ state: "down" }); denied.setup.control.memoryMaintenance.error = "http-401";
+  assert.match(controlPage.controlRender(denied, T, {}, NS_NOW, "en"), /refused the token\. Set <code>MEMGLOW_MEMORY_TOKEN<\/code>/);
 });
 
 test("control.js: a refused key changes the whole page — banner with the time, verdict, paused worker, provider card, never a secret", () => {
