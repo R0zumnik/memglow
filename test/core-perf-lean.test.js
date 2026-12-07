@@ -163,6 +163,27 @@ test("lean answers: write tools answer once too, and what they write is identica
   } finally { close(); }
 });
 
+test("lean answers: a write or an edit is acknowledged with what was done and to which note, and a link that points nowhere, nothing else", async () => {
+  const { plain, lean, close } = pair({ readOnly: false, fsync: false });
+  try {
+    const body = "- [fact] likes tea\n- knows [[Alice Martin]]\n- see [[A Note That Does Not Exist]]\n";
+    const a = text(await plain.tools.call("write_note", { title: "Ack Plain", directory: "memory/lean", content: body, tags: ["x"] }));
+    const b = text(await lean.tools.call("write_note", { title: "Ack Lean", directory: "memory/lean", content: body, tags: ["x"] }));
+    assert.match(a, /^# Created note\nproject: main\nfile_path: .*\npermalink: .*\nchecksum: /);
+    assert.match(a, /\[Session: Using project 'main'\]$/);
+    assert.strictEqual(b, "# Created note\npermalink: main/memory/lean/ack-lean\nunresolved links: A Note That Does Not Exist");
+    const ea = await plain.tools.call("edit_note", { identifier: "Ack Plain", operation: "append", content: "one more line\n" });
+    const eb = await lean.tools.call("edit_note", { identifier: "Ack Lean", operation: "append", content: "one more line\n" });
+    assert.strictEqual(text(eb), "# Edited note (append)\npermalink: main/memory/lean/ack-lean\noperation: Added 2 lines to end of note\nunresolved links: A Note That Does Not Exist");
+    assert.ok(estimateTokens(modelSees(eb)) < 0.5 * estimateTokens(modelSees(ea)), "less than half of the plain acknowledgement");
+    const ok = text(await lean.tools.call("edit_note", { identifier: "Ack Lean", operation: "find_replace", find_text: "- see [[A Note That Does Not Exist]]\n", content: "" }));
+    assert.strictEqual(ok, "# Edited note (find_replace)\npermalink: main/memory/lean/ack-lean\noperation: Find and replace operation completed");
+    // JSON on request keeps every field.
+    const j = JSON.parse(text(await lean.tools.call("edit_note", { identifier: "Ack Lean", operation: "append", content: "x\n", output_format: "json" })));
+    assert.ok(j.file_path && j.checksum && j.permalink);
+  } finally { close(); }
+});
+
 test("lean answers through the levers and both protocol generations: still once, stateView and dedupe still apply", async () => {
   const k = makeKb();
   const home = tmp("memglow-lean-aio-");

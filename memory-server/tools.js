@@ -150,7 +150,7 @@ function createTools({ store, project = store.project, readOnly = true, startedA
   // core-perf — lean answers: every answer once (no structuredContent copy of the text), and the
   // text itself without what the model cannot use (see README "Lean answers").
   const lean = leanAnswers === true;
-  const writes = !readOnly && writer ? createWriteTools({ store, writer, project, ...writeOptions }) : null;
+  const writes = !readOnly && writer ? createWriteTools({ store, writer, project, ...writeOptions, lean }) : null;
   const projectId = stableId("memglow-project:" + project);
 
   // ---- search_notes ----

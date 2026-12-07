@@ -119,3 +119,36 @@ on today's notes (they have been split since it shipped), and the proxy overstat
 Lesson: a partial view costs a second call about one time in three. That is the number every
 future "serve less" idea has to beat, and it is why the remaining rounds only remove what carries
 no information.
+
+## Lean answers: where the remaining rounds land
+
+Production does not run with lean answers (`--lean-answers`, off by default: it changes the shape
+of answers). Measured as the model receives them, on the same set:
+
+| | default | lean (0.7.1) |
+|---|---|---|
+| per lookup, served | 2905 | 2834 |
+| session start | 2638 | 2309 |
+
+Rounds 4 and later change shapes, so they go under that switch: the default answers stay
+byte-identical. Their gain reaches production the day lean answers are turned on there
+(`MEMGLOW_MEMORY_LEAN_ANSWERS=1`, or `"memoryServer": { "leanAnswers": true }`).
+
+## Round 4: lean acknowledgement of a write or an edit (kept, lean only)
+
+The transcripts hold 745 writes and edits against 257 searches. Each is acknowledged with the
+project, the file path, the permalink, a checksum, counts of observations and resolved links and
+a session footer: ≈100 tokens, of which the assistant acts on three lines. Lean answers now give
+the heading (what was done), the permalink, the operation line, and the links that point nowhere
+(by name, which the counts never gave).
+
+| real acknowledgements, re-shaped | n | today | lean | |
+|---|---|---|---|---|
+| dev | 445 | 101 | 45 | -56% |
+| held-out | 114 | 99 | 42 | -58% |
+
+No note text is involved, so there is nothing to make unreachable; `output_format: "json"` keeps
+every field. Over two months that is ≈42k tokens, a third of everything `search_notes` answered.
+
+Lesson: count calls before optimising a call. The lookup was the brief; the edit acknowledgement
+is paid three times as often and nobody had looked at it.
