@@ -30,3 +30,21 @@ test("round 1 — a title search with no full match lists the titles holding som
     assert.deepStrictEqual(s.ids({ query: "zzzunknown", search_type: "title" }), [], "a single word is never relaxed");
   } finally { s.done(); }
 });
+
+test("round 2 — the usage boost is scaled by the share of the query's words learned for the note; default cap 4", () => {
+  const { computeUsageBoosts, usageBoostSettings } = require("../lib/learned-aliases");
+  const now = Date.UTC(2026, 11, 1);
+  const entries = [
+    { word: "firmware", note: "zigbee-firmware", count: 9, last: now },
+    { word: "zigbee", note: "zigbee-firmware", count: 9, last: now },
+    { word: "firmware", note: "router-firmware", count: 9, last: now },
+  ];
+  assert.strictEqual(usageBoostSettings({}, {}).cap, 4);
+  const cap = usageBoostSettings({}, {}).cap;
+  const two = computeUsageBoosts(entries, { words: ["zigbee", "firmware"], now, cap });
+  assert.strictEqual(two.get("zigbee-firmware"), 4, "every word of the query was learned for it: the whole cap");
+  assert.strictEqual(two.get("router-firmware"), 2, "one word of two: half of it");
+  const four = computeUsageBoosts(entries, { words: ["zigbee", "firmware", "thread", "border"], now, cap });
+  assert.strictEqual(four.get("router-firmware"), 1, "one common word in a four-word query: a quarter");
+  assert.strictEqual(computeUsageBoosts(entries, { words: ["firmware"], now, cap: 1 }).get("router-firmware"), 1, "a one-word query is unchanged");
+});

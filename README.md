@@ -1441,9 +1441,10 @@ accepted and ignored, with one log line. `test/duplicate-candidates.test.js`.
 Search ranking gets a small, capped nudge from the SAME learned (word → note) log lever 10
 (`aliases`) already keeps privately and locally (`lib/learned-aliases.js`) — a note the owner
 actually opened right after a similar past search scores a little higher next time, decayed over
-`halfLifeDays` (default 30). The nudge only ever settles a near-tie among notes the text search
-already matched (it can never invent a new result, and it is capped well under a single
-title-word match), so it cannot outrank a genuinely better text match. `search.usageBoost: {
+`halfLifeDays` (default 30). The nudge only ever reorders notes the text search already matched
+(it can never invent a new result). It is capped (`cap`, default 4: about half a title-word
+match) and scaled by the share of the query's words that were learned for the note, so one
+common word shared with an old search does not carry a note to the top of a different question. `search.usageBoost: {
 enabled, halfLifeDays, cap }` in `memglow.config.json` (`MEMGLOW_SEARCH_USAGE_BOOST=0/1`) —
 enabled by default, since it is a true no-op until there is actual usage data to learn from; the
 memory server only ever *reads* `learned-aliases.json` for this (the MCP proxy stays its one
