@@ -136,7 +136,7 @@ Held-out: strict 33.3 / 52.9 / 74.5 / 0.462, family 49.0 / 64.7 / 84.3 / 0.596.
   Verified on the copy: 0 results, while each phrase alone finds 1, 6 and 3 notes.
 - **Change (reverted).** `parseQuery` grouped the clauses joined by `OR`; a note had to hold one
   alternative of each group, and a phrase counted only where it was present. The query above
-  went from 0 to 9 results; the existing search tests passed unchanged (47 of 47).
+  went from 0 to 9 results; the existing search tests passed unchanged (25 of 25).
 - **Scores.** Train and held-out identical to the digit, no episode moved: the set holds two
   such queries, one asked for observations only (a path that never enforced phrases), the other
   already found its note.
@@ -146,3 +146,23 @@ Held-out: strict 33.3 / 52.9 / 74.5 / 0.462, family 49.0 / 64.7 / 84.3 / 0.596.
   ordinary bug fix with its own test, decided by a person, not by this score.
 - **Lesson.** The eval measures what was asked often. A correctness bug on a rare syntax needs
   a unit test, not a scorecard; the loop must not be the only door a fix can come through.
+
+## Where the loop stopped (8 rounds, 2 kept)
+
+Whole set, against the starting point: strict 33.5 / 55.3 / 77.1 / 0.468 → 36.5 / 58.2 / 80.0 /
+0.497; family hit@1 54.1 → 57.1, MRR 0.626 → 0.655; hard cases hit@10 24% → 44%; usage replay
+MRR 0.492 → 0.533 with the boost on. Tokens per resolved lookup 3360 → 3402 (within tolerance:
+five more lookups resolve, on a large note). Zero loss unchanged. The loop's baseline is saved
+apart from the shared one, as `baseline-engine-loop.json` in the private eval folder.
+
+Stopped because four scoring formulas in a row landed inside the noise. What is left to try,
+best first:
+
+1. Apply round 8's patch as a plain bug fix (with a unit test).
+2. Snippets of parts: the line chosen is often the "Up: [[hub]] — split on …" breadcrumb,
+   because the hub's name holds the query's words. It tells the assistant nothing about which
+   sibling to open, and choosing among siblings is where the remaining misses are. Needs a
+   measure the eval does not have yet (does the snippet hold a query word that is not in the
+   title?).
+3. Carry a learned (word → hub) pair over to the parts created when that hub is split, so the
+   usage boost survives a split instead of pointing at an emptied hub.
