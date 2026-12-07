@@ -23,8 +23,8 @@ const INSTRUCTIONS_BASE = "memglow memory server: the user's long-term Markdown 
   + "Find notes with search_notes (words, \"phrases\", AND/OR/NOT, tag:x; search_type title or permalink for exact lookups), "
   + "read one with read_note (permalink, title or memory:// URL), follow links with build_context, see what changed with recent_activity, browse with list_directory. ";
 const INSTRUCTIONS = INSTRUCTIONS_BASE + "This preview is read-only: write_note, edit_note, move_note and delete_note answer an error.";
-const INSTRUCTIONS_RW = INSTRUCTIONS_BASE + "Write with write_note (new note; overwrite=true to replace one), change a note with edit_note (append, prepend, find_replace, replace_section, insert_before_section, insert_after_section; metadata merges frontmatter keys), "
-  + "move_note to move or rename, delete_note to delete (deleted notes go to a trash folder).";
+const INSTRUCTIONS_RW = INSTRUCTIONS_BASE + "Write with write_note (new note; overwrite=true to replace one), change a note with edit_note (append, prepend, find_replace or a section operation; metadata merges frontmatter keys), "
+  + "move_note to move or rename, delete_note to delete (to a trash folder).";
 
 /** The protocol version a request runs under: header, then params._meta, then the session's. */
 function versionOf(msg, ctx = {}) {

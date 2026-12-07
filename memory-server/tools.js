@@ -813,9 +813,11 @@ function createTools({ store, project = store.project, readOnly = true, startedA
   function cachedTail() {
     const now = Date.now();
     if (now - coreTailCache.at > CORE_TAIL_MAX_AGE_MS) {
-      const ml = maintenanceLine();
+      let ml = maintenanceLine();
       const wl = weeklyLine();
       const al = watchLine();
+      // 0.7.1: the "À regarder" line already gives the same structure-issue count, by rule — say it once.
+      if (/ structure issues? \(/.test(al)) ml = ml.replace(/^maintenance: \d+ structure issues?, /, "maintenance: ");
       coreTailCache = { at: now, text: [ml, wl, al].filter(Boolean).join("\n") };
     }
     return coreTailCache.text;
