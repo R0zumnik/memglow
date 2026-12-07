@@ -56,6 +56,21 @@ related maintenance bugs. Automatic maintenance stays zero-loss and add-only.
   0.451; no other score moved. 26 searches rank the note used higher, 13 lower (mostly by one or
   two places: notes several phrasings agreed on at middling ranks).
 
+### Token loop: what a lookup pays (docs/LOOP-JOURNAL-TOKENS.md)
+
+- **`memglow eval` measures whether the answer is still reachable.** Each read of the transcripts keeps
+  its evidence (hashed terms the assistant went on to write); lookups and reads are replayed through the
+  levers, sized as the model receives them; a missing answer costs real follow-up calls, each priced as a
+  turn. New gates: `tokens.lookup.effective`, `tokens.reads.effective`, `reach.direct`, `reach.lost`.
+  `--lean`, `--lever NAME=VALUE`, `--lookups FILE`.
+- **Lean answers** (still off by default): a write or an edit is acknowledged in three lines (≈100 → ≈45
+  tokens); a search hit whose title is its file name again is one line, and the query is not echoed
+  (search answer 523 → 428 tokens).
+- **`tools/list`**: `tags`, `status` and `note_types` of `search_notes` are accepted but no longer listed
+  (`metadata_filters` says the same): session start 2638 → 2581 tokens.
+- Measured and not kept: serving the matching section after a search, a tolerant `memglow_section`,
+  thresholds on the state view. Each lost the answer too often to pay for the follow-up call.
+
 ### Maintenance write path — zero loss
 
 #### Fixed
