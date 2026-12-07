@@ -144,6 +144,25 @@
       "p50": 720,
       "p95": 720
     },
+    "lookup": {
+      "n": 24,
+      "search": 134,
+      "read": 182,
+      "fullNote": 182,
+      "served": 316,
+      "toAnswer": 316,
+      "effective": 316,
+      "followUps": 0,
+      "reach": {
+        "n": 0,
+        "direct": null,
+        "coverage": null,
+        "lost": 0,
+        "served": null,
+        "effective": null
+      },
+      "turnTokens": 5000
+    },
     "sessionStart": {
       "memoryCore": 154,
       "toolsList": 2391,
