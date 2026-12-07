@@ -75,3 +75,18 @@ ring on the inner chip, which the script does not see.
   at 1× in a screenshot, but it was there on every load; a rule like "no stars" needs a test, not
   an eyeball.
 
+### Round 2 — gzip for the text assets and the graph — KEPT
+
+- **Why**: the server sent everything raw: 1.99 MB for the viewer page (three.js bundle, own
+  scripts, CSS, English strings, graph JSON). On a phone over a tunnel that is the whole wait.
+- **Change**: `server.js` gzips static text assets (compressed once, kept in memory, keyed by
+  size + mtime) and `/api/graph`, only when the client sends `Accept-Encoding: gzip`;
+  `Vary: Accept-Encoding`; fonts (woff2) and the SSE streams untouched; no new dependency (zlib).
+- **Measured** (curl, same server): viewer page transfer 1 989 708 → 520 252 bytes (−74 %);
+  bundle 1416 → 381 kB, app.js 136 → 42 kB, graph JSON 219 → 35 kB; panel's control.js 89 → 26 kB.
+  Inflated bytes identical to the files. Nothing visual changes, so the subjective scores stand.
+- **Lesson**: the biggest "fast" win was not in the renderer at all — measure bytes on the wire
+  before touching draw calls. A browserless measurement (curl) was enough and cost seconds, where
+  a browser pass on this machine costs fifteen minutes: pick the cheapest instrument that can see
+  the change.
+
