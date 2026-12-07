@@ -218,6 +218,18 @@ button, select, input { font: inherit; color: inherit; }
 .ledger__rules { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font-size: .82rem; color: var(--ink-2); }
 .ledger__rules b { color: var(--ink); font-weight: 600; margin-right: 2px; }
 .ledger__rules .tag { font-size: .68rem; padding: 0 5px; }
+/* ---- set-up steps (not set up yet / cannot reach) ---- */
+#setup-steps { scroll-margin-top: 130px; margin-bottom: 30px; }
+.steps__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.step { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.step:first-child { border-top: 0; }
+.step__n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 700 .9rem/1 var(--f-display); background: var(--surface-2); border: 1px solid var(--line-2); color: var(--ink-2); }
+.step--done .step__n { background: var(--glow-soft); border-color: transparent; color: var(--ok); }
+.step h4 { font: 600 .98rem/1.4 var(--f-body); letter-spacing: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.step--done h4 { color: var(--ink-2); }
+.step p { font-size: .88rem; color: var(--ink-2); margin-top: 4px; max-width: 78ch; overflow-wrap: anywhere; }
+.step p code { color: var(--ink); }
+.step__bad { color: var(--crit) !important; font-weight: 550; }
 .more { margin-top: 10px; }
 .more summary, .adv summary { cursor: pointer; padding: 10px 0; font-weight: 600; color: var(--ink-2); width: fit-content; }
 .more[open] summary { margin-bottom: 4px; }
