@@ -34,3 +34,26 @@ Held-out: strict 33.3 / 52.9 / 74.5 / 0.462, family 49.0 / 64.7 / 84.3 / 0.596.
   resolve, on a large note; the search answer itself is +2 tokens.
 - **Lesson.** An empty answer is the most expensive result: it costs a second call or a blind
   read. Look for the empty answers before tuning the order of the full ones.
+
+## Round 2 — usage boost: cap 1 → 4, scaled by query coverage: KEPT
+
+- **Hypothesis.** The eval report said cap 4 lifts MRR on re-read notes. Checked with a replay in
+  time order (162 dated episodes, each scored only with what earlier ones taught; "MRR" below is
+  that replay's, boost off = 0.521 train / 0.506 held-out).
+- **What the data showed first.** Raising the cap alone works on train (cap 1: 0.528, +7 −3;
+  cap 4: 0.545, +12 −4) but barely on held-out (0.513 → 0.518, +3 −3), and whatever the cap the
+  same 3 or 4 episodes get worse: notes never read before, pushed down by a note that shares one
+  common word with an old search (novel train 0.548 → 0.533).
+- **Change.** `computeUsageBoosts`: the capped boost is multiplied by the share of the query's
+  significant words that were learned for the note. Default cap 4.
+- **Scores.** Train 0.521 → 0.538 (+9 −0), novel notes untouched (0.548). Held-out 0.506 → 0.520
+  (+3 −1), against 0.513 (+1 −3) before the change. Scorecard: usageReplay.on 0.523 → 0.533,
+  novelOn 0.496 → 0.505. Main scores are measured with the boost off: unchanged.
+- **Self-critique.** Neighbours: weighted cap 2 / 4 / 8 / 16 = 0.531 / 0.538 / 0.544 / 0.544 on
+  train, 0.516 / 0.520 / 0.533 / 0.533 held-out: monotone, a plateau from 8, no lucky value; 4
+  kept as the smaller step. Tried and dropped: squared coverage (0.535, no better), "at least two
+  learned words" (keeps 3 losses). The clicks come from the engine of the day, which already had
+  a boost: this measure flatters any popularity signal, one more reason for the smaller cap.
+- **Lesson.** The boost's losses did not come from its size but from what it fires on. Fix the
+  trigger before turning the knob: the weighting removed every train loss, the cap then only
+  decided how much of the gain to take.
