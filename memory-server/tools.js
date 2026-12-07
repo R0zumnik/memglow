@@ -745,6 +745,13 @@ function createTools({ store, project = store.project, readOnly = true, startedA
       const e = w && typeof w.status === "function" ? w.status().lastError : null;
       if (e && e.message && (!lastErr || (e.t || 0) > (lastErr.t || 0))) lastErr = e;
     }
+    // 0.7.1: the same note failing the same way scan after scan (split-failed / fix-failed) is stuck, not quiet.
+    const stuck = [];
+    for (const w of [structure, autoSplit]) {
+      const st2 = w && typeof w.status === "function" ? w.status().stuck : null;
+      if (Array.isArray(st2)) for (const x of st2) stuck.push(x);
+    }
+    if (stuck.length) parts.push(`${stuck.length} stuck (same failure 3+ scans): ${stuck.slice(0, 3).map((x) => x.note).join(", ")}${stuck.length > 3 ? ", …" : ""}`);
     if (lastErr) parts.push(`last AI error: ${String(lastErr.message).replace(/\s+/g, " ").slice(0, 120)}`);
     return parts.length ? `À regarder : ${parts.join(" · ")}.` : "";
   }
