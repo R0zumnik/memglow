@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.7.1 (unreleased)
+
+### Maintenance write path — zero loss
+
+#### Fixed
+
+- **Auto-archive could drop the sections it was moving** (`lib/auto-archive.js`): the source note was
+  rewritten WITHOUT its old sections first, the archive note second. A stop between the two (crash,
+  full disk, an archive file name too long for the disk) left the sections in neither note. The archive
+  note is now written first, the source last.
+- **A maintenance rewrite could overwrite a note edited in the meantime** (`lib/split-engine.js`,
+  `lib/auto-archive.js`, `lib/star-audit.js`): the "changed on disk" check compared the file with a stat
+  taken just before the write, not with the text the new version was built from, and these writers did
+  not go through the writer's queue — an `edit_note` landing during a split, or an outside save the
+  store had not seen yet (a hub's parent, an existing archive note, any note a structure fix targets),
+  was replaced by a text built from the old version. Every maintenance write now runs alone in the
+  writer's queue and is refused unless the file on disk still holds exactly the text that was read
+  (sha-256); a refused change writes nothing and is retried from the new text at a later scan.
+- A note starting with a byte-order mark keeps it when maintenance rewrites it.
+
+#### Added
+
+- **Write-ahead journal for multi-file maintenance changes** (`lib/write-journal.js`): a split (parts,
+  the parent's line, the hub), an archive (archive note, source) and a two-file structure fix are each
+  ONE change. Before its first write an intent file is saved in `<data dir>/write-journal/` (or
+  `<notes>/.memglow-journal/` without a data dir) listing the target files, their expected checksums
+  and texts — fsync'd first with `--fsync-mode sync`, in the background with `deferred`, not at all
+  with `none`. It is removed after the last write. A write failing half-way undoes the ones before it;
+  if the process dies, the next start completes the change (every remaining file still as expected) or
+  takes it back (a file changed since: it is left as is, created files go to `.trash`, replaced files
+  get their previous text) — before any request's write and before the workers start. Each recovery is
+  an event (`write-journal-log.json`, kinds `recovered-rolled-forward`, `recovered-rolled-back`,
+  `recovered-completed`, `recovery-skipped`, `recovery-failed`, `journal-pending`) and a log line.
+- A file name maintenance cannot write (over 255 bytes in one segment, a control character) is refused
+  before anything is written.
+
 ## 0.7.0 — 2026-11-21
 
 Three lines in one release: the structure-guardian fixes and leaner `tools/list` (from 0.6.4), the control panel and core efficiency.
