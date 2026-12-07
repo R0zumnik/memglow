@@ -128,3 +128,21 @@ Held-out: strict 33.3 / 52.9 / 74.5 / 0.462, family 49.0 / 64.7 / 84.3 / 0.596.
   showed those notes first).
 - **Lesson.** The usage signal is worth something only when tied to the words of the query.
   Unconditional popularity pays on notes already found and charges it to new ones.
+
+## Round 8 — quoted phrases joined by OR: NOT KEPT (real bug, invisible to the eval)
+
+- **Hypothesis.** Following round 1's lesson (look for empty answers): `"a b" OR "c d" OR "e"`
+  returns nothing, because a quoted phrase is always required and `OR` is ignored between them.
+  Verified on the copy: 0 results, while each phrase alone finds 1, 6 and 3 notes.
+- **Change (reverted).** `parseQuery` grouped the clauses joined by `OR`; a note had to hold one
+  alternative of each group, and a phrase counted only where it was present. The query above
+  went from 0 to 9 results; the existing search tests passed unchanged (47 of 47).
+- **Scores.** Train and held-out identical to the digit, no episode moved: the set holds two
+  such queries, one asked for observations only (a path that never enforced phrases), the other
+  already found its note.
+- **Verdict.** The rule is "kept only if the target improves on the held-out part", and nothing
+  improved: not kept by the loop. The patch is ready to apply
+  (`~/.memglow/eval/engine-loop/round8-or-phrase-groups.patch` on the NAS) and should go in as an
+  ordinary bug fix with its own test, decided by a person, not by this score.
+- **Lesson.** The eval measures what was asked often. A correctness bug on a rare syntax needs
+  a unit test, not a scorecard; the loop must not be the only door a fix can come through.
