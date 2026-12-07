@@ -6,46 +6,116 @@ on the cost of finding something in the memory. Read it before proposing anythin
 
 ## How a round is measured
 
-- Set: 239 real episodes (2026-10-08 to 2026-12-07), re-extracted with evidence
-  (`memglow eval extract --until …`), on a frozen copy of the notes (573 notes). Private files.
-- Split: by session, 70% to decide (dev), 30% to confirm (held-out). 131 resolved lookups
-  (100 dev, 31 held-out); 45 of them carry enough evidence to score reachability (28 + 17).
-- Scores, from the lookup block (`tokens.lookup`, levers on, as a session gets them):
-  `served` (search + first read), `effective` (+ follow-up reads, each extra call priced as a
-  5000-token turn), `reach.direct` (the evidence is in what was served), `lost`.
-- Keep rule: `effective` drops on the held-out split, `reach.direct` does not drop by more than
-  one episode there, `lost` stays 0, no search score moves. Otherwise revert.
+- Set: 239 real search episodes and 450 real reads (2026-10-08 to 2026-12-07), extracted with
+  evidence (`memglow eval extract --until …`), replayed on a frozen copy of the notes (573 notes).
+  Private files, never in the repository.
+- Split: by session, 70% to decide (dev), 30% to confirm (held-out).
+  131 resolved lookups (100 + 31), 45 with enough evidence to score (28 + 17);
+  449 reads (306 + 143), 259 scored (166 + 93).
+- Scores (`tokens.lookup` and `tokens.reads`, levers on, sized as the model receives them):
+  `served`, `effective` (+ follow-up reads, each extra call priced as a 5000-token turn),
+  `reach.direct` (the evidence is in what was served), `lost`.
+- Keep rule: `effective` drops on the held-out split, `reach.direct` does not drop there beyond
+  one or two episodes, `lost` stays 0, no search score moves. Otherwise revert.
 
 ## Starting point (0.7.1 + eval tooling)
 
 | | tokens |
 |---|---|
 | per resolved lookup, full read (the scorecard so far) | 3360 = search 558 + read 2778 |
-| as served, levers on (stateView already shortens journals) | 2872 = search 582 + read 2290 |
-| effective (with follow-up calls) | 2994 |
-| answer reachable in the first read | 93.3% (42 of 45), 0 lost |
-| session start | 2638 = memory_core 247 + tools/list 2391 |
+| per lookup as served and received (levers on) | 2905 = search 596 + read 2309 |
+| per lookup, effective (follow-up calls priced) | 3027 |
+| answer reachable in the first read, lookups | 93.3% (42 of 45), 0 lost |
+| every read, served / effective | 2008 / 2574 |
+| answer reachable, every read | 86.5% (224 of 259), 0 lost |
+| session start | 2638 = memory_core 247 + tools/list 2391 (2505 with the levers' arguments) |
+
+Where the tokens of two months went (answers of the memory tools, from the transcripts):
+`read_note` 958k (454 reads, 81%), `search_notes` 138k (257), `edit_note` answers 72k (713).
+Only 196 of the 454 reads follow a search; 43 of the 145 "clicked" searches are followed by an
+edit and no read at all.
 
 ## Round 0: measure "answer still reachable" first (kept)
 
 The scorecard sized `search_notes` + a full `read_note` and nothing else: any cut would have
 looked like a win, lost content included. Added:
 
-- evidence per episode (`lib/eval/extract.js`): hashed terms of the note read that the assistant
-  wrote next and that were nowhere in the session before the search;
-- the lookup block (`lib/eval/lookup-eval.js`): lookups replayed through the levers, evidence
-  looked for in what was served, real follow-up calls when it is missing;
-- gates on `tokens.lookup.effective`, `reach.direct`, `reach.lost`.
+- evidence per read (`lib/eval/extract.js`): hashed terms of the answer that the assistant wrote
+  next and that were nowhere in the session before;
+- the lookup block and the reads block (`lib/eval/lookup-eval.js`): replayed through the levers,
+  evidence looked for in what was served, real follow-up calls when it is missing;
+- sizes as the model receives them (a non-lean answer reaches it JSON-encoded: +1.5%);
+- gates on `effective`, `reach.direct`, `reach.lost`; `--lean`, `--lever NAME=VALUE`, `--lookups`.
 
-Findings before any change:
+Lesson: build the detector for the damage before the thing that can do damage. The first version
+scored 45 lookups; replaying every read gave 259, enough to see a lever that loses the answer.
 
-- The old figure overstated the cost: the default levers already serve 2872, not 3360.
-- 50 of the 145 "clicked" episodes are a search followed by an edit with no read at all: the
-  search was used to locate a note to write to. For those the read cost in the scorecard was
-  never paid.
-- The evidence is thin: 120 episodes end in a read, 45 resolved ones have 3 or more evidence
-  terms still in today's note. A held-out split of 17 scored lookups cannot see a 5% effect on
-  reachability; it can see a lever that loses the answer one time in four.
+## Round 1: after a search, serve the matching section and an outline (rejected)
 
-Lesson: build the detector for the damage before the thing that can do damage. And the unit is
-small: decisions below lean on the list of worst episodes as much as on the averages.
+Candidate (a). Simulated on the lookups before writing the lever: keep the frontmatter and intro,
+the sections that best match the query words, name the others.
+
+| variant | reads changed | read tokens | answer reachable (dev) | (held-out) |
+|---|---|---|---|---|
+| whole note, as today | 0 | 2343 | 26 of 28 | 16 of 17 |
+| best-matching sections | 56 of 100 | 1373 | 16 of 28 | 10 of 17 |
+| sections within 30% of the best | 22 of 100 | 1975 | 20 of 28 | 13 of 17 |
+| only when one section clearly wins | 20 of 100 | 1996 | 24 of 28 | 16 of 17 (1 read changed) |
+| oracle: the sections that hold any evidence | 6 of 45 | | | |
+
+The query does not say which section will be used: the section holding most of the evidence is
+the best-matching one in 19 of 39 cases. And the oracle row settles it: when the assistant reads
+a note after a search, it uses words from nearly every section. With a follow-up call at 5000
+tokens, losing the answer on 10 lookups to save 970 tokens on 56 is a loss. Not built.
+
+Lesson: these notes are 2000 to 4500 tokens in 4 to 12 sections and they are read whole for a
+reason. The cut has to come from somewhere else than guessing the section.
+
+## Round 2: `memglow_section` that understands what the assistant sends (rejected)
+
+Found in the transcripts: of 60 real `memglow_section` requests, 26 got a section (≈820 tokens)
+and 34 got the whole note, silently (≈2880 tokens), because only an exact heading matches. What
+the assistant sends is a shortened heading, a date, or one word for a topic ("vpn", "docker").
+Built a matcher (heading without case and marks, prefix, words of the heading, words of the text)
+and replayed the 60 requests.
+
+| | served | answer reachable | effective |
+|---|---|---|---|
+| exact heading only (today) | 2060 | 22 of 23 | 2222 |
+| + prefix | 1797 | 15 of 23 | 3012 |
+| + words of the heading | 1597 | 13 of 23 | 3090 |
+| + words of the text | 1276 | 10 of 23 | 3226 |
+
+Held-out alone: 9 of 9 down to 3 of 9. The assistant asked for a part, received the whole note,
+and then used the rest of it (8 of the 28 changed reads are the index note, asked for one theme
+and used across themes). Reverted.
+
+Left as a known defect, not a token matter: asking for a heading that only has sub-headings
+returns its own line (29 tokens for the index note's theme headings).
+
+Lesson: what the assistant asks for is narrower than what it then uses. Serving exactly the
+request is not automatically right; the evidence of what followed is the judge.
+
+## Round 3: is the state view (lever 17) worth its follow-ups? (no change)
+
+The reads block priced something already shipped: stateView shortens 73 of 389 plain reads.
+
+| | lookups: served / effective / reachable | plain reads: served / effective / reachable |
+|---|---|---|
+| stateView off | 3362 / 3362 / 45 of 45 | 2452 / 2452 / 236 of 236 |
+| stateView on (default) | 2872 / 2994 / 42 of 45 | 1981 / 2609 / 202 of 236 |
+
+(Sizes before the JSON-encoding correction, same on both rows.) On the reads it shortens and that
+carry evidence, the evidence is fully served 19 times out of 53. Real usage agrees in kind: 72
+state views in the transcripts, 25 followed by a request for the rest (35%). Tried on dev: apply
+only above a saving of 1000 to 3000 tokens, above a saved share of 40 to 70%, above a note size.
+None beats "on" for lookups and "off" for plain reads on both splits; the more a view drops, the
+more often the rest is asked for.
+
+Not changed: in raw tokens the state view saves 16 to 20%; at 5000 tokens a turn it is break-even
+on today's notes (they have been split since it shipped), and the proxy overstates the need
+(64% predicted, 35% observed). A default is not flipped on a tie.
+
+Lesson: a partial view costs a second call about one time in three. That is the number every
+future "serve less" idea has to beat, and it is why the remaining rounds only remove what carries
+no information.

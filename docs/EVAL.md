@@ -31,7 +31,8 @@ its `memglow_queries` phrasings), and what the assistant did next.
 | `reformulated` | another search followed with no read in between, and that one led to a read | a hard positive for the first phrasing |
 | `none` | nothing usable followed | counted, sized, never scored |
 
-An episode that ends in a read also keeps its **evidence**: the words of the note that the
+Every read of a note is kept too, search before it or not, with what it asked for (`memglow_section`,
+`memglow_fresh`). A read keeps its **evidence**: the words of the note that the
 assistant went on to write itself (its next messages, tool calls, edits) and that were nowhere in
 the session before the search. It stands for "what the read was for", and it is stored as hashes,
 never as words.
@@ -70,7 +71,8 @@ tar czf - -C /path/to/knowledge --exclude=.git --exclude=.trash . | tar xzf - -C
 | search | hit@1, hit@3, hit@10, MRR, miss rate (not in the first page of 10); the same for the hub family, with the extra phrasings merged as the lever merges them, and for the hard cases; why the note was not first (words only in the body, missing words, a sister part first, no shared word) |
 | usage boost | the episodes replayed in the order they happened, each scored only with what earlier ones taught: boost off vs on, and separately for notes never read before, the cases a popularity boost can only hurt |
 | tokens | search answer + `read_note` of the note used, per resolved lookup (and what the transcripts show was really paid); session start = `memory_core` + `tools/list` |
-| tokens, as served | the same lookups replayed through the levers, as a session gets them (`served`), and **answer still reachable**: the share of lookups whose evidence is in what was served by the search and the first read. When it is not, the replay asks for more the way the assistant would have to (`memglow_section`, then `memglow_fresh`), counts those answers (`toAnswer`) and prices each extra call as a model turn (`effective`, 5000 tokens a turn as in `bench/replay.js`). `lost` = evidence still missing after the whole note was asked for |
+| tokens, every read | every `read_note` of the transcripts (most follow no search), replayed as it was asked, `memglow_section` and `memglow_fresh` included: same scores as a lookup, and apart, the reads that asked for a section |
+| tokens, as served | the same lookups replayed through the levers, as a session gets them (`served`, sized as the model receives it: a non-lean answer reaches it JSON-encoded), and **answer still reachable**: the share of lookups whose evidence is in what was served by the search and the first read. When it is not, the replay asks for more the way the assistant would have to (`memglow_section`, then `memglow_fresh`), counts those answers (`toAnswer`) and prices each extra call as a model turn (`effective`, 5000 tokens a turn as in `bench/replay.js`). `lost` = evidence still missing after the whole note was asked for |
 | latency | `search_notes` p50 / p95, start-up time |
 | maintenance | dry-run on the copy of split, archive and structure. The AI is replaced by a deterministic stand-in (or `--verdicts <file>` with recorded plans). Zero loss is re-checked line by line, independently of the engine; runaway slugs; part sizes; parts still over the threshold. `splitStress` runs the split at half the threshold for a larger sample. With `--prod-data`, the event logs as failure rates, and how many failures were the same note failing the same way again |
 
@@ -78,7 +80,7 @@ tar czf - -C /path/to/knowledge --exclude=.git --exclude=.trash . | tar xzf - -C
 per episode (rank, first three results, diagnosis). The details file holds query texts: private.
 `--lookups <file>` writes one row per replayed lookup (sizes, evidence coverage, follow-up calls);
 `--lever NAME=VALUE` (repeatable) sets a lever's environment switch for the replay, to measure a
-lever before changing its default.
+lever before changing its default; `--lean` runs the server with lean answers.
 
 A token cut is judged on `effective` and on `reach.direct` together: fewer tokens served with the
 answer gone, or with a second call on one lookup in three, is a loss. The evidence is a proxy

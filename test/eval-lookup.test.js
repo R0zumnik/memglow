@@ -50,13 +50,13 @@ test("lookup block: every resolved lookup is sized through the levers; an episod
   assert.strictEqual(k.n, card.tokens.perResolvedLookup.n);
   assert.ok(k.served > 0 && k.served <= card.tokens.perResolvedLookup.mean + 60, "the levers never make a lookup dearer than a plain search + read (a size warning apart)");
   assert.strictEqual(k.reach.n, 0, "the committed fixture set carries no evidence: nothing is scored");
-  assert.strictEqual(lookups.length, k.n);
+  assert.strictEqual(lookups.lookups.length, k.n);
   // With evidence taken from one section of the note read: served in full → reachable, no extra call.
   const kb = makeEvalKb();
   try {
     const eps = readEvalSet(EPISODES).episodes.map((e) => (e.id === "fx01" ? { ...e, evidence: { n: 4, note: "project-heating-boiler", terms: ["burner", "ignite", "plumber", "f28", "not-in-the-note"].map(termHash) } } : e));
     const r = runEval({ kb: kb.root, episodes: eps, maintenance: false, env: {} });
-    const row = r.lookups.find((x) => x.id === "fx01");
+    const row = r.lookups.lookups.find((x) => x.id === "fx01");
     assert.strictEqual(row.evidence, 4, "a term the note no longer holds is not asked of any answer");
     assert.deepStrictEqual([row.coverage, row.direct, row.followUps, row.lost], [1, true, 0, false]);
     assert.strictEqual(r.card.tokens.lookup.reach.direct, 1);
@@ -75,4 +75,58 @@ test("lookup block: an extra call is priced as a turn; the summary averages what
   assert.strictEqual(s.reach.lost, 0);
   assert.strictEqual(s.followUps, 0.333);
   assert.strictEqual(s.effective, Math.round((400 + 500 + TURN_TOKENS + 200) / 3));
+});
+
+test("reads: every read of a transcript is kept, with what it asked for and what it was for", () => {
+  const { readsOfCalls } = require("../lib/eval/extract");
+  const stream = [{ said: "", seen: "where is the valve?" }, { said: "{}", seen: "" }, { said: "", seen: "note" }, { said: "The floor circuit valve opens at 35 degrees.", seen: "" }];
+  const calls = [
+    { tool: "read_note", input: { identifier: "main/memory/home/heating-boiler", memglow_section: "Flow temperature" }, t: 1, text: "memglow: section 2/3 of \"heating-boiler\" (≈20 of ≈60 tokens).\n## Flow temperature\nThe mixing valve of the floor circuit opens at 35 degrees.", isError: false, at: 1, resultAt: 2 },
+    { tool: "read_note", input: { identifier: "gone" }, t: 2, text: "Error", isError: true, at: 1, resultAt: 2 },
+    { tool: "search_notes", input: { query: "x" }, t: 3, text: "", isError: false, at: 1, resultAt: 2 },
+  ];
+  const reads = readsOfCalls(calls, { session: "s", stream });
+  assert.strictEqual(reads.length, 1, "failed calls and other tools are not reads");
+  const r = reads[0];
+  assert.deepStrictEqual([r.kind, r.note, r.section, r.prod.section], ["read", "heating-boiler", "Flow temperature", true]);
+  assert.ok(r.evidence.terms.includes(termHash("circuit")) && r.evidence.terms.includes(termHash("degree")));
+  assert.ok(!r.evidence.terms.includes(termHash("valve")), "asked about before the read");
+  assert.ok(!r.evidence.terms.includes(termHash("temperature")), "the section asked for proves nothing");
+});
+
+test("reads block: a read is replayed as it was asked; evidence outside the section served costs a follow-up call, priced as a turn", () => {
+  const kb = makeEvalKb();
+  try {
+    const ev = (...w) => ({ n: w.length, terms: w.map(termHash) });
+    const reads = [
+      { kind: "read", id: "r1", session: "s1", t: 1, note: "project-heating-boiler", evidence: ev("burner", "ignite", "plumber", "mixing") },
+      { kind: "read", id: "r2", session: "s1", t: 2, note: "project-heating-boiler", section: "Error codes", evidence: ev("burner", "ignite", "plumber") },
+      { kind: "read", id: "r3", session: "s2", t: 3, note: "project-heating-boiler", section: "Error codes", evidence: ev("mixing", "valve", "circuit", "capped") },
+      { kind: "read", id: "r4", session: "s2", t: 4, note: "a-note-deleted-since" },
+    ];
+    const r = runEval({ kb: kb.root, episodes: [], reads, maintenance: false, env: {} });
+    const k = r.card.tokens.reads;
+    assert.strictEqual(k.n, 3);
+    assert.strictEqual(k.stale, 1);
+    const [r1, r2, r3] = r.lookups.reads;
+    assert.deepStrictEqual([r1.direct, r1.followUps], [true, 0]);
+    assert.ok(r2.shortened && r2.read < r1.read, "the section asked for, not the note");
+    assert.deepStrictEqual([r2.direct, r2.followUps], [true, 0]);
+    assert.deepStrictEqual([r3.direct, r3.followUps, r3.lost], [false, 1, false], "the whole note was asked for next, and it held the answer");
+    assert.strictEqual(r3.effective, r3.toAnswer + TURN_TOKENS);
+    assert.deepStrictEqual([k.sections.n, k.sections.shortened, k.sections.reach.direct], [2, 1, 0.5]);
+    assert.strictEqual(k.reach.lost, 0);
+    assert.ok(r.card.tokens.sessionStart.toolsListServed > r.card.tokens.sessionStart.toolsList, "the levers add their arguments to the schemas");
+  } finally { kb.cleanup(); }
+});
+
+test("lean answers are measured as the model receives them: no JSON-encoded copy, so fewer tokens for the same lookups", () => {
+  const kb = makeEvalKb();
+  try {
+    const episodes = readEvalSet(EPISODES).episodes;
+    const a = runEval({ kb: kb.root, episodes, maintenance: false, env: {} }).card.tokens;
+    const b = runEval({ kb: kb.root, episodes, maintenance: false, env: {}, lean: true }).card.tokens;
+    assert.ok(b.lookup.served < a.lookup.served);
+    assert.ok(b.sessionStart.toolsList < a.sessionStart.toolsList);
+  } finally { kb.cleanup(); }
 });
