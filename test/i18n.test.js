@@ -290,6 +290,15 @@ test("control.js: \"Needs your eye\" — structure issueList (R1–R7, D1), what
   assert.match(html, /missing &quot;## Parts&quot; line for part &quot;spoke&quot;/);
   assert.match(html, /memglow fixes this on its next pass/);
   assert.match(html, /Yours to decide/);
+  // What waits for a decision says what to do and carries a request ready to paste to an assistant.
+  assert.match(html, /What to do:<\/b> Ask your assistant to list it in the index or under a hub/);
+  assert.match(html, /What to do:<\/b> Read both notes\./);
+  assert.match(html, /<button type="button" class="btn btn--small" data-copy="In my memory, about the note “orphan”: Orphan note, nothing leads to it \(R5, not in the index\)\. Ask your assistant/);
+  assert.strictEqual((html.match(/data-copy=/g) || []).length, 3, "one request per decision, none for what memglow fixes alone");
+  // What memglow fixes alone is folded apart, never mixed with the decisions.
+  assert.match(html, /<details class="more" data-keep="issues-auto"><summary>1 more that memglow fixes by itself on its next pass<\/summary>/);
+  assert.ok(html.indexOf("issues-auto") > html.indexOf("1 tidy-up suggestion"), "the self-fixing group comes last");
+  assert.strictEqual(controlPage.controlIssuePrompt({ rule: "R9", note: "", detail: "" }, T), "In my memory, about the note “?”: Structure issue (R9). Ask your assistant to look at this note's links to the index and to its hub.");
   assert.doesNotMatch(html, /<script>/);
   assert.match(html, /1 tidy-up suggestion is waiting/);
   // More than six: the rest folds under "Show n more".
@@ -300,6 +309,10 @@ test("control.js: \"Needs your eye\" — structure issueList (R1–R7, D1), what
   const empty = controlPage.controlRenderIssues(none, T, "en");
   assert.match(empty, /Nothing needs you/);
   assert.doesNotMatch(empty, /<ul/);
+  // Only self-fixing items: the calm line stays, the folded group follows.
+  const onlyAuto = controlPage.controlModel(Object.assign(nsData({ issueList: [{ rule: "R2", note: "p", detail: "", fixable: true }] }), { maintenance: { items: [] } }), NS_NOW);
+  assert.strictEqual(onlyAuto.waiting, 0);
+  assert.match(controlPage.controlRenderIssues(onlyAuto, T, "en"), /Nothing needs you[\s\S]*issues-auto/);
   // A stale issueList of a structure worker that is off is never shown.
   const d = nsData({ issueList: [{ rule: "R5", note: "x", detail: "y", fixable: false }] });
   d.setup.control.memoryMaintenance.structure.enabled = false;
@@ -310,7 +323,9 @@ test("control.js: weekly ledger, worker cards and lanes — figures, per-day bar
   const T = controlPage.defaultControlT;
   const m = controlPage.controlModel(nsData({ state: "auth" }), NS_NOW);
   const ledger = controlPage.controlRenderLedger(m, T, "en");
-  for (const s of ["Notes split", "Structure fixes", "by rule: R2 3", "Sections archived", "Possible duplicates", "AI calls", "Verdicts reused", "Errors"]) assert.ok(ledger.includes(s), s);
+  for (const s of ["Notes split", "Structure fixes", "Sections archived", "Possible duplicates", "AI calls", "Verdicts reused", "Errors"]) assert.ok(ledger.includes(s), s);
+  assert.match(ledger, /<b class="num">3<\/b> A part has lost the link up to its hub <span class="tag">R2<\/span>/, "a rule is named in plain words, its code beside it");
+  assert.doesNotMatch(ledger, /by rule/);
   assert.match(ledger, /ledger__n--crit">1</);
   assert.match(ledger, /<svg class="mini"/);
   const workers = controlPage.controlRenderWorkers(m, T, "en");
@@ -321,6 +336,7 @@ test("control.js: weekly ledger, worker cards and lanes — figures, per-day bar
   assert.match(workers, /After the key is fixed/);
   assert.match(workers, /Note split: trip&lt;script&gt;, 3 parts/);
   assert.match(workers, /Sections unread for 90 days/);
+  assert.match(workers, /Structure fix: bike, A part has lost the link up to its hub \(R2\)/, "a rule code in a worker's event is spelled out");
   assert.ok(!/<input|<select|<button/.test(workers), "status only: the workers are configured on the memory server");
   const svg = controlPage.controlLanesSvg({ from: NS_NOW - 7 * 86400000, to: NS_NOW, w: 900, workers: m.workers, T, lang: "en", aria: "x" });
   assert.match(svg, /^<svg /);
