@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.1 (unreleased)
+## 0.7.1 — 2026-12-07
 
 Fixes for a runaway recursive auto-split seen in production (chains of 41 and 22 notes, slugs like
 `project-x-parts-details-parts-details-…`, failing daily with ENAMETOOLONG at 2 AI calls a try) and four
