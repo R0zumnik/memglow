@@ -69,12 +69,24 @@ function contentFrontmatter(content) {
   return { block: s.block.replace(/\r\n/g, "\n"), body: s.body };
 }
 
-function createWriteTools({ store, writer, project, overwriteDefault = false, kebabFilenames = false, updatePermalinksOnMove = false }) {
-  const footer = `\n\n[Session: Using project '${project}']`;
+function createWriteTools({ store, writer, project, overwriteDefault = false, kebabFilenames = false, updatePermalinksOnMove = false, lean = false }) {
+  // Lean answers (--lean-answers): a write is acknowledged with what the assistant acts on — what
+  // was done, to which note, and a link that points nowhere. Not the project (there is one), the
+  // file path (the permalink says it), the checksum (no tool takes it), the counts of observations
+  // and resolved links, or the session footer: 713 edits in two months of real use paid ≈60 tokens
+  // each for those (docs/LOOP-JOURNAL-TOKENS.md, round 4).
+  const footer = lean ? "" : `\n\n[Session: Using project '${project}']`;
+  const idLines = (rel, permalink, checksum) => (lean ? [`permalink: ${permalink}`] : [`project: ${project}`, `file_path: ${rel}`, `permalink: ${permalink}`, `checksum: ${checksum.slice(0, 8)}`]);
   const pl = (rel) => `${project}/${generatePermalink(rel)}`;
 
   function semanticSummary(n, { unresolvedNote = false } = {}) {
     const out = [];
+    if (lean) {
+      const g = n.relations.length ? store.graph() : null;
+      const unresolved = g ? [...new Set(n.relations.filter((r) => !g.resolveLink(r.target)).map((r) => r.target))] : [];
+      if (unresolved.length) out.push(`unresolved links: ${unresolved.slice(0, 5).join(", ")}${unresolved.length > 5 ? `, +${unresolved.length - 5}` : ""}`);
+      return out;
+    }
     if (n.observations.length) {
       const cats = new Map();
       for (const o of n.observations) cats.set(o.category, (cats.get(o.category) || 0) + 1);
@@ -251,9 +263,9 @@ function createWriteTools({ store, writer, project, overwriteDefault = false, ke
     const checksum = checksumOf(r.text);
     const action = r.action === "created" ? "Created" : "Updated";
     if (format === "json") return jsonResult({ title: r.note.title, permalink: r.note.permalink, file_path: r.rel, checksum, action: r.action });
-    const lines = [`# ${action} note`, `project: ${project}`, `file_path: ${r.rel}`, `permalink: ${r.note.permalink}`, `checksum: ${checksum.slice(0, 8)}`];
+    const lines = [`# ${action} note`, ...idLines(r.rel, r.note.permalink, checksum)];
     lines.push(...semanticSummary(r.note, { unresolvedNote: true }));
-    if (tags.length) lines.push(`\n## Tags\n- ${tags.join(", ")}`);
+    if (tags.length && !lean) lines.push(`\n## Tags\n- ${tags.join(", ")}`);
     return textResult(lines.join("\n") + footer);
   }
 
@@ -384,13 +396,13 @@ function createWriteTools({ store, writer, project, overwriteDefault = false, ke
       const { res } = r;
       const checksum = checksumOf(res.text);
       if (format === "json") return jsonResult({ title: res.note.title, permalink: res.note.permalink, file_path: res.rel, checksum, operation, fileCreated: true });
-      const out = [`# Created note (${operation})`, `project: ${project}`, `file_path: ${res.rel}`, `permalink: ${res.note.permalink}`, `checksum: ${checksum.slice(0, 8)}`, "fileCreated: true", `operation: Created note with ${lines()} lines`];
+      const out = [`# Created note (${operation})`, ...idLines(res.rel, res.note.permalink, checksum), ...(lean ? [] : ["fileCreated: true"]), `operation: Created note with ${lines()} lines`];
       out.push(...semanticSummary(res.note));
       return textResult(out.join("\n") + footer);
     }
     const checksum = checksumOf(r.text);
     if (format === "json") return jsonResult({ title: r.note.title, permalink: r.note.permalink, file_path: r.rel, checksum, operation, fileCreated: false });
-    const out = [`# Edited note (${operation})`, `project: ${project}`, `file_path: ${r.rel}`, `permalink: ${r.note.permalink}`, `checksum: ${checksum.slice(0, 8)}`];
+    const out = [`# Edited note (${operation})`, ...idLines(r.rel, r.note.permalink, checksum)];
     const what = {
       append: `operation: Added ${lines()} lines to end of note`,
       prepend: `operation: Added ${lines()} lines to beginning of note`,
