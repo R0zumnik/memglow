@@ -418,3 +418,13 @@ button, select, input { font: inherit; color: inherit; }
   .switch span { border: 1px solid CanvasText; }
   .rank__bar, .stack span { forced-color-adjust: none; }
 }
+
+/* TOUCH — phone, portrait and landscape; last in the file so it wins. Every control of the bar and
+   every button is at least 44 px under the finger, and fields keep 16 px text in landscape too
+   (under 16 px iOS zooms the page on focus). Nothing here applies on a computer. */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .brand, .toolink, .nav a, .btn, .btn--small, .select, .skip { min-height: 44px; }
+  .skip { display: inline-flex; align-items: center; }
+  .toolink { min-width: 44px; justify-content: center; }
+  .field input, .select, .field select, textarea { font-size: 16px; }
+}

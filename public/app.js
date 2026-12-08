@@ -447,6 +447,61 @@ function setupSearchFold(o) {
   });
   return { open: open, close: close, isOpen: estOuvert };
 }
+/** A thumb is not a mouse: the point nearest to a tap, within `rayon` px on screen.
+    points = [{ x, y, d }] in screen px (d = distance to the camera; null entries are skipped).
+    Two points within 4 px of the same distance from the tap: the one nearer to the camera wins
+    (it is the one drawn on top). → index in points, or -1 when none is within reach. */
+function plusProche(points, x, y, rayon) {
+  var mieux = -1, dMieux = Infinity;
+  for (var i = 0; i < points.length; i++) {
+    var p = points[i];
+    if (!p) continue;
+    var d = Math.hypot(p.x - x, p.y - y);
+    if (d > rayon) continue;
+    if (mieux < 0 || d < dMieux - 4 || (Math.abs(d - dMieux) <= 4 && p.d < points[mieux].d)) {
+      mieux = i;
+      dMieux = d;
+    }
+  }
+  return mieux;
+}
+/** Back button / back gesture on a phone: it closes what is open (the note sheet, the Settings
+    sheet) instead of leaving the page. o = { history, onPop(fn), compact() }.
+    opened(key, close): a layer has just opened — one history entry is pushed for it (phone layout
+    only; once per key). closed(key): the layer was closed by its own button — its entry is used
+    up with history.back(). On "popstate" the layer opened last is closed.
+    → { opened, closed, depth() }, or null without the History API. */
+function setupBackClose(o) {
+  var h = o && o.history;
+  if (!h || typeof h.pushState !== "function" || typeof h.back !== "function") return null;
+  var pile = [], aIgnorer = 0;
+  function rang(key) {
+    for (var i = 0; i < pile.length; i++) if (pile[i].key === key) return i;
+    return -1;
+  }
+  o.onPop(function() {
+    if (aIgnorer > 0) { aIgnorer--; return; }
+    var haut = pile.pop();
+    if (haut) haut.close();
+  });
+  return {
+    opened: function(key, close) {
+      var i = rang(key);
+      if (i >= 0) { pile[i].close = close; return; }
+      if (!o.compact()) return;
+      try { h.pushState({ memglow: key }, ""); } catch (e) { return; }
+      pile.push({ key: key, close: close });
+    },
+    closed: function(key) {
+      var i = rang(key);
+      if (i < 0) return;
+      pile.splice(i, 1);
+      aIgnorer++;
+      h.back();
+    },
+    depth: function() { return pile.length; },
+  };
+}
 var CIBLE_COULEUR = { read: "#4DEBFF", write: "#FF4D2E", search: "#C9A6FF" };
 // Same hue family as CIBLE_COULEUR, darkened for contrast on the "Light" background (≥3:1 against
 // its brightest tint, ≈0.93 relative luminance — see FONDS.clair and teinteLisible below).
@@ -1122,7 +1177,7 @@ function mgClearBanner(els) {
 
 if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
-  COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold,
+  COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, opaciteNom, masquesValides, RAYON_INDEX,
@@ -2021,11 +2076,29 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     handle: document.getElementById("mem-options-poignee"),
     compact: compact,
   });
+  // Back button / back gesture (phone): closes the note sheet or the Settings sheet, whichever
+  // was opened last, instead of leaving the page (setupBackClose, top of this file).
+  var retour = setupBackClose({
+    history: window.history,
+    onPop: function(fn) { window.addEventListener("popstate", fn); },
+    compact: compact,
+  });
+  if (retour && feuille && panneauOptions) {
+    panneauOptions.addEventListener("toggle", function() {
+      if (panneauOptions.open) retour.opened("settings", feuille.close);
+      else retour.closed("settings");
+    });
+  }
+  function fermerNote() {
+    if (!panneau || panneau.hidden) return;
+    panneau.hidden = true;
+    if (retour) retour.closed("note");
+  }
   // Escape: closes the Settings sheet first, else the note card.
   document.addEventListener("keydown", function(e) {
     if (e.key !== "Escape" && e.key !== "Esc") return;
     if (feuille && feuille.isOpen()) { feuille.close(); return; }
-    if (panneau && !panneau.hidden) panneau.hidden = true;
+    fermerNote();
   });
   var choixLiens = document.getElementById("mem-liens");
   if (choixLiens) {
@@ -2197,6 +2270,41 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     dernierClicFond = 0;
     recentrer();
   }
+  function cliquerNoeud(n) {
+    if (n.__relais) {
+      viserRelais(n);
+      return;
+    }
+    var t = Date.now();
+    if (dernierClic.id === n.id && t - dernierClic.t < 380) {
+      liberer(n);
+      dernierClic = { id: null, t: 0 };
+      return;
+    }
+    dernierClic = { id: n.id, t };
+    dernierClicFond = 0;
+    allumerLiens(n.id, 0.9, MAINTIEN_NOTE);
+    ouvrir(n.id, true);
+  }
+  // Touch: the visible note nearest to the tap, within RAYON_DOIGT px on screen (a fingertip covers
+  // about 48 px; a bubble is 4 to 12 px wide at the opening zoom). null when none is that close.
+  var RAYON_DOIGT = 24, pointDoigt = null;
+  function noteSousLeDoigt(ev) {
+    if (!camera || !donnees.nodes.length) return null;
+    var r = el.getBoundingClientRect(), W = el.clientWidth || 1, H = el.clientHeight || 1;
+    pointDoigt = pointDoigt || new THREE.Vector3();
+    var notes = [], points = [];
+    for (var i = 0; i < donnees.nodes.length; i++) {
+      var n = donnees.nodes[i];
+      if (typeof n.x !== "number" || !visible(themeDe(n))) continue;
+      pointDoigt.set(n.x, n.y, n.z).project(camera);
+      if (!(pointDoigt.z < 1)) continue;
+      notes.push(n);
+      points.push({ x: (pointDoigt.x + 1) * W / 2, y: (1 - pointDoigt.y) * H / 2, d: Math.hypot(n.x - camera.position.x, n.y - camera.position.y, n.z - camera.position.z) });
+    }
+    var k = plusProche(points, ev.clientX - r.left, ev.clientY - r.top, RAYON_DOIGT);
+    return k < 0 ? null : notes[k];
+  }
   var tics = 0;
   function liberer(n) {
     n.fx = n.fy = n.fz = void 0;
@@ -2260,22 +2368,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       finSimulation();
     }).onNodeHover(function(n) {
       survol = n || null;
-    }).onNodeClick(function(n) {
-      if (n.__relais) {
-        viserRelais(n);
+    }).onNodeClick(cliquerNoeud).onBackgroundClick(function(ev) {
+      // A finger that lands beside a 6 px bubble: open the note nearest to the tap (touch only).
+      var voisine = ev && ev.pointerType === "touch" ? noteSousLeDoigt(ev) : null;
+      if (voisine) {
+        cliquerNoeud(voisine);
         return;
       }
-      var t = Date.now();
-      if (dernierClic.id === n.id && t - dernierClic.t < 380) {
-        liberer(n);
-        dernierClic = { id: null, t: 0 };
-        return;
-      }
-      dernierClic = { id: n.id, t };
-      dernierClicFond = 0;
-      allumerLiens(n.id, 0.9, MAINTIEN_NOTE);
-      ouvrir(n.id, true);
-    }).onBackgroundClick(function() {
       // Double-click on empty background: back to the overview (like "Recenter"). Two paths: the
       // native `dblclick` event (wired below; follows the system double-click speed and tolerates a
       // slight trackpad movement), and this own detection (500 ms) for touch screens.
@@ -3412,9 +3511,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     }
   };
   var panneau = document.getElementById("mem-panneau");
-  document.getElementById("mem-fermer").addEventListener("click", function() {
-    panneau.hidden = true;
-  });
+  document.getElementById("mem-fermer").addEventListener("click", fermerNote);
   function ouvrir(id, viser, diffId) {
     var n = parId[id];
     montrerDiff(avecCorps ? diffId : null);
@@ -3507,6 +3604,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     }
     panneau.hidden = false;
     panneau.scrollTop = 0;
+    if (retour) retour.opened("note", fermerNote);
   }
   } // end of demarrer()
 })();

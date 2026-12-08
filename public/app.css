@@ -529,17 +529,51 @@ a { color: var(--bn-accent-teal); }
   .mem-reglage { min-height: 44px; }
   .mem-reglage input[type="range"] { width: min(160px, 45vw); }
 
-  /* Note card: a bottom sheet over the lower part of the graph; one scroll only. */
+  /* Note card: a reading sheet fixed to the bottom of the SCREEN (not of the graph tile, where it
+     was a 300 px window on a long note): up to 86 % of the height, a strip of graph left above,
+     one scroll only, 16 px text. "Close" floats at the bottom right, under the thumb, and stays
+     there while the note scrolls. */
   .mem-panneau {
+    position: fixed;
     top: auto;
-    left: var(--bn-space-2);
-    right: var(--bn-space-2);
-    bottom: var(--bn-space-2);
+    left: 0;
+    right: 0;
+    bottom: 0;
     width: auto;
     max-width: none;
-    max-height: 58%;
-    padding: var(--bn-space-4);
+    max-height: 86vh;
+    max-height: 86dvh;
+    padding: var(--bn-space-4) var(--bn-space-4) calc(72px + env(safe-area-inset-bottom, 0px));
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.45);
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    z-index: 4;
+    animation: mem-sheet-in 0.22s ease-out;
   }
+  .mem-panneau .mem-panneau__fermer {
+    position: fixed;
+    right: var(--bn-space-4);
+    bottom: calc(var(--bn-space-3) + env(safe-area-inset-bottom, 0px));
+    float: none;
+    margin: 0;
+    min-width: 96px;
+    min-height: 48px;
+    font-size: 16px;
+    font-weight: 600;
+    background: var(--bn-accent-teal);
+    border-color: var(--bn-accent-teal);
+    color: var(--bn-accent-teal-ink);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    z-index: 1;
+  }
+  .mem-panneau .bn-label { font-size: 13px; }
+  .mem-panneau .bn-title { font-size: 20px; line-height: 1.3; }
+  .mem-panneau__desc { font-size: 16px; line-height: 1.55; }
+  .mem-panneau__meta { font-size: 14px; }
+  .mem-panneau__liens { gap: 8px; }
+  .mem-lien { min-height: 44px; padding: 8px 14px; font-size: 15px; }
+  .mem-panneau__corps { padding: var(--bn-space-3); font-size: 16px; line-height: 1.6; }
 }
 @keyframes mem-sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes mem-fade-in { from { opacity: 0; } to { opacity: 1; } }
@@ -597,6 +631,7 @@ a { color: var(--bn-accent-teal); }
 
 @media (prefers-reduced-motion: reduce) {
   .mem-options[open] > .mem-options__corps, .mem-options[open] ~ .mem-options-scrim { animation: none; }
+  .mem-panneau { animation: none; }
   .mem-chip::before, .mem-options > summary::after { transition: none; }
 }
 
@@ -650,6 +685,8 @@ a { color: var(--bn-accent-teal); }
 .mg-cost__plan { margin: 4px 0 0; color: var(--bn-ink); overflow-wrap: anywhere; }
 .mg-cost__part em { font-style: normal; color: var(--bn-ink-dim); }
 .mg-cost__copy { margin: 2px 8px 4px; min-height: 28px; font-size: 12px; }
+/* "+ n more." (cost.js, costFold): only shown on a phone, see FOLD at the end of this file. */
+.bn-btn.mg-cost__more { display: none; }
 .mg-cost__copy--done { border-color: var(--bn-accent-teal); color: var(--bn-accent-teal); }
 .mg-cost__manual { display: block; width: calc(100% - 16px); margin: 4px 8px; min-height: 120px; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bn-surface); color: var(--bn-ink); border: 1px solid var(--bn-line); border-radius: 8px; }
 .mg-cost__offscreen { position: fixed; top: 0; left: -9999px; opacity: 0; }
@@ -802,4 +839,58 @@ a.bn-btn { text-decoration: none; }
   .mg-setup__phead { flex-direction: column; align-items: flex-start; }
   .mg-setup__remove { margin-left: 0; }
   .mg-setup__client, .mg-setup__provider { padding: var(--bn-space-2); }
+}
+
+/* ==========================================================================
+   TOUCH — phone only (same query as COMPACT), and LAST in this file on purpose: a phone rule
+   written above a base rule of the same weight loses to it (the 36 px "Copy prompt" button and
+   the 8 px row padding of the DENSITY block never applied). Every control is at least 44 × 44 px
+   under the finger. Nothing here applies above 640 px on a computer.
+   ========================================================================== */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .bn-btn, .mg-cost__copy, .mem-options__fermer { min-height: 44px; }
+  .mem-chip { min-height: 44px; padding: 2px 16px; font-size: 15px; }
+  .mem-icon-btn { width: 44px; height: 44px; }
+  .mem-icon-btn svg, .mem-options__ic { width: 18px; height: 18px; }
+  .mem-options > summary { min-width: 44px; min-height: 44px; justify-content: center; padding: 4px 12px; }
+  .mem-filtre { min-height: 44px; padding: 2px 12px; font-size: 14px; }
+  .mem-reglage select { min-height: 44px; }
+  .mem-journal__cliquable { min-height: 44px; }
+  .mg-cost__row, .mg-cost__list--compact .mg-cost__row { min-height: 44px; padding-block: 8px; }
+  .mg-cost__sections summary, .mg-setup__rules-preview summary { padding-block: 14px; }
+  .mg-setup__check, .mg-zones__check, .mg-zones__label, .mg-setup__input { min-height: 44px; }
+  .mg-setup__btns .bn-btn, .mg-setup__add .bn-btn { min-height: 44px; }
+}
+
+/* ==========================================================================
+   TYPE — phone only, last in the file (see TOUCH). One scale instead of nine sizes from 11 to
+   15 px: 16 px for what is read (lists, messages, settings, fields), 15 px for controls and
+   figures, 14 px for secondary lines, 13 px for the smallest tags and code. Nothing under 13 px.
+   ========================================================================== */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  body { font-size: 16px; }
+  .mem-journal__liste li, .mg-cost__share-text, .mg-ai__title,
+  .mg-cost__row, .mg-cost__empty, .mg-cost__alert, .mg-cost__org-msg, .mg-banner__msg, .mem-options__corps,
+  .mg-ai__msg, .mg-ai__notes, .mg-ai__status, .mg-zones__status, .mg-zones__check, .mg-setup__check, .mg-setup__field,
+  .mg-arch__row, .mg-arch__gain, .mg-ai__gain, .mg-ai__moved, .mg-ai__recent, .mg-ai__dest { font-size: 16px; }
+  .mg-head p, .bn-btn, .mem-hud__stat, .mem-options > summary, .mem-bulle, .mg-cost__block figcaption, .mg-cost__num,
+  .mg-cost__table, .mg-ai__file summary { font-size: 15px; }
+  .bn-label, .mg-foot, .mem-legende, .mem-options__aide, .mem-journal__h, .mg-cost__sub, .mg-cost__fig-name, .mg-cost__sections,
+  .mg-cost__copy, .mg-cost__manual, .mg-arch__hint, .mg-cost__minor, .mg-arch__title, .mg-ai__errors, .mg-ai__warnings, .mg-ai__role,
+  .mg-ai__gap, .mg-ai__hint, .mg-ai__extra, .mg-ai__meta, .mg-ai__sub, .mg-ai__providers, .mg-cost__tips, .mg-setup__help,
+  .mg-setup__hint, .mg-setup__note, .mg-setup__keystate, .mg-setup__privacy, .mg-setup__status, .mg-setup__onoff legend,
+  .mg-setup__tuning legend, .mg-setup__usage li, .mg-setup__rules-preview summary, .mg-cost__det, .mg-cost__hint,
+  .mg-cost__fig-det { font-size: 14px; }
+  .mem-options__section > legend, .mem-journal__groupe, .mg-cost__table thead th, .mg-ai__kind, .mg-setup__tag, .mg-setup__lock,
+  .mg-ai__hunk, .mg-setup__code { font-size: 13px; }
+  .mg-ai__extra select, .mg-ai__extra textarea { font-size: 16px; }
+}
+
+/* ==========================================================================
+   FOLD — phone only: a list of the Memory cost tile shows five rows and "+ n more." (cost.js,
+   costFold). With a real memory the tile ran for thirty screens. Above 640 px every row shows.
+   ========================================================================== */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .mg-cost__list--folded > li:nth-child(n+6) { display: none; }
+  .bn-btn.mg-cost__more { display: inline-flex; margin: 4px 8px 8px; }
 }

@@ -174,3 +174,76 @@ test("mobile: first-run set-up and AI settings — one column, full-width fields
   assert.match(html, /id="mem-llmset" data-i18n="settings.aiSettings"/);
   assert.match(read("public/setup.js"), /closeOptions\(\); openLlmset|closeOptions\(\); open/, "the settings sheet closes when a tile opens");
 });
+
+test("mobile: the back button closes the layer opened last instead of leaving the page", () => {
+  let phone = true, pop = null;
+  const calls = [];
+  const history = { pushState(st) { calls.push("push:" + st.memglow); }, back() { calls.push("back"); if (pop) pop(); } };
+  const back = app.setupBackClose({ history, onPop: (fn) => { pop = fn; }, compact: () => phone });
+  const closed = [];
+  // Note opened, then Settings over it: two entries; the system back closes Settings first.
+  back.opened("note", () => closed.push("note"));
+  back.opened("note", () => closed.push("note")); // another note in the same sheet: no second entry
+  back.opened("settings", () => closed.push("settings"));
+  assert.deepStrictEqual(calls, ["push:note", "push:settings"]);
+  pop();
+  assert.deepStrictEqual(closed, ["settings"]);
+  pop();
+  assert.deepStrictEqual(closed, ["settings", "note"]);
+  assert.strictEqual(back.depth(), 0);
+  pop(); // nothing open: the browser goes on as usual, nothing is closed twice
+  assert.deepStrictEqual(closed, ["settings", "note"]);
+  // Closed by its own button: its history entry is used up, and that "back" closes nothing else.
+  back.opened("note", () => closed.push("note-again"));
+  back.opened("settings", () => closed.push("settings-again"));
+  back.closed("settings");
+  assert.strictEqual(calls[calls.length - 1], "back");
+  assert.strictEqual(back.depth(), 1);
+  assert.deepStrictEqual(closed, ["settings", "note"], "the note stays open");
+  back.closed("settings"); // already closed: no second back
+  assert.strictEqual(calls.filter((c) => c === "back").length, 1);
+  // On a computer nothing is pushed: the back button keeps its usual meaning.
+  phone = false;
+  const before = calls.length;
+  back.opened("other", () => {});
+  assert.strictEqual(calls.length, before);
+  assert.strictEqual(app.setupBackClose({ history: null }), null);
+});
+
+test("mobile: a tap beside a bubble opens the note nearest to the finger", () => {
+  const pts = [{ x: 100, y: 100, d: 50 }, null, { x: 130, y: 100, d: 20 }, { x: 300, y: 300, d: 10 }];
+  assert.strictEqual(app.plusProche(pts, 104, 103, 24), 0, "5 px away: that one");
+  assert.strictEqual(app.plusProche(pts, 122, 100, 24), 2, "nearer to the second");
+  assert.strictEqual(app.plusProche(pts, 200, 200, 24), -1, "nothing within 24 px: the background");
+  assert.strictEqual(app.plusProche(pts, 115, 100, 24), 2, "same distance: the one in front wins");
+  assert.strictEqual(app.plusProche([], 0, 0, 24), -1);
+  // Wired for touch only: a mouse click on the background stays a background click.
+  assert.match(read("public/app.js"), /ev\.pointerType === "touch" \? noteSousLeDoigt\(ev\) : null/);
+});
+
+test("mobile: a long list of the Memory cost tile folds to five rows and a '+ n more.' button", () => {
+  const cost = require("../public/cost.js");
+  const mk = (n, cls) => {
+    const classes = new Set(cls || []);
+    const parent = { inserted: [], insertBefore(b, ref) { this.inserted.push([b, ref]); } };
+    return { children: Array.from({ length: n }, () => ({ tagName: "LI" })), nextSibling: "next", parentNode: parent,
+      classList: { add: (c) => classes.add(c), contains: (c) => classes.has(c) }, classes };
+  };
+  const long = mk(12), short = mk(5), arch = mk(30, ["mg-arch__list"]), again = mk(9);
+  const root = { querySelectorAll: (sel) => { assert.strictEqual(sel, ".mg-cost__list"); return [long, short, arch, again]; } };
+  const doc = { createElement: (tag) => ({ tag, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } }) };
+  cost.costFold(root, (k, v) => k + ":" + v.n, { 3: true }, doc);
+  assert.ok(long.classes.has("mg-cost__list--folded"));
+  const [btn, ref] = long.parentNode.inserted[0];
+  assert.strictEqual(btn.textContent, "cost.moreCount:7");
+  assert.strictEqual(btn.attrs["data-unfold"], "0");
+  assert.strictEqual(btn.className, "bn-btn mg-cost__more");
+  assert.strictEqual(ref, "next", "the button comes right after its list");
+  assert.ok(!short.classes.has("mg-cost__list--folded"), "five rows: nothing to fold");
+  assert.ok(!arch.classes.has("mg-cost__list--folded"), "the archive list stays whole");
+  assert.ok(!again.classes.has("mg-cost__list--folded"), "a list the reader unfolded stays unfolded after a redraw");
+  // Phone only: outside the media queries the button is hidden and the class does nothing.
+  const css = read("public/app.css");
+  assert.match(css, /\n\.bn-btn\.mg-cost__more \{ display: none; \}/);
+  assert.match(css, /@media [^{]*\{\s*\.mg-cost__list--folded > li:nth-child\(n\+6\) \{ display: none; \}/);
+});
