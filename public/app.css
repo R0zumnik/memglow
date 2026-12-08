@@ -840,3 +840,27 @@ a.bn-btn { text-decoration: none; }
   .mg-setup__check, .mg-zones__check, .mg-zones__label, .mg-setup__input { min-height: 44px; }
   .mg-setup__btns .bn-btn, .mg-setup__add .bn-btn { min-height: 44px; }
 }
+
+/* ==========================================================================
+   TYPE — phone only, last in the file (see TOUCH). One scale instead of nine sizes from 11 to
+   15 px: 16 px for what is read (lists, messages, settings, fields), 15 px for controls and
+   figures, 14 px for secondary lines, 13 px for the smallest tags and code. Nothing under 13 px.
+   ========================================================================== */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  body { font-size: 16px; }
+  .mem-journal__liste li, .mg-cost__share-text, .mg-ai__title,
+  .mg-cost__row, .mg-cost__empty, .mg-cost__alert, .mg-cost__org-msg, .mg-banner__msg, .mem-options__corps,
+  .mg-ai__msg, .mg-ai__notes, .mg-ai__status, .mg-zones__status, .mg-zones__check, .mg-setup__check, .mg-setup__field,
+  .mg-arch__row, .mg-arch__gain, .mg-ai__gain, .mg-ai__moved, .mg-ai__recent, .mg-ai__dest { font-size: 16px; }
+  .mg-head p, .bn-btn, .mem-hud__stat, .mem-options > summary, .mem-bulle, .mg-cost__block figcaption, .mg-cost__num,
+  .mg-cost__table, .mg-ai__file summary { font-size: 15px; }
+  .bn-label, .mg-foot, .mem-legende, .mem-options__aide, .mem-journal__h, .mg-cost__sub, .mg-cost__fig-name, .mg-cost__sections,
+  .mg-cost__copy, .mg-cost__manual, .mg-arch__hint, .mg-cost__minor, .mg-arch__title, .mg-ai__errors, .mg-ai__warnings, .mg-ai__role,
+  .mg-ai__gap, .mg-ai__hint, .mg-ai__extra, .mg-ai__meta, .mg-ai__sub, .mg-ai__providers, .mg-cost__tips, .mg-setup__help,
+  .mg-setup__hint, .mg-setup__note, .mg-setup__keystate, .mg-setup__privacy, .mg-setup__status, .mg-setup__onoff legend,
+  .mg-setup__tuning legend, .mg-setup__usage li, .mg-setup__rules-preview summary, .mg-cost__det, .mg-cost__hint,
+  .mg-cost__fig-det { font-size: 14px; }
+  .mem-options__section > legend, .mem-journal__groupe, .mg-cost__table thead th, .mg-ai__kind, .mg-setup__tag, .mg-setup__lock,
+  .mg-ai__hunk, .mg-setup__code { font-size: 13px; }
+  .mg-ai__extra select, .mg-ai__extra textarea { font-size: 16px; }
+}
