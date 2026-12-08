@@ -1510,6 +1510,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     ctx.fillStyle = couleur;
     ctx.fillText(t, 12, c.height / 2);
     var tex = new THREE.CanvasTexture(c);
+    // A canvas is painted in sRGB: say so. Left undeclared, the renderer took these pixels for
+    // linear light and encoded them a second time on the way out — every name came out washed
+    // (a theme colour drifted to near-white, a dark ink to mid-grey, the backing lost its depth).
+    tex.colorSpace = "srgb";
     tex.minFilter = THREE.LinearFilter;
     var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
     s.scale.set(h * c.width / c.height, h, 1);
