@@ -1,34 +1,8 @@
 # Changelog
 
-## 0.7.1 — 2026-12-07
+## 0.7.2 — 2026-12-08
 
-Fixes for a runaway recursive auto-split seen in production (chains of 41 and 22 notes, slugs like
-`project-x-parts-details-parts-details-…`, failing daily with ENAMETOOLONG at 2 AI calls a try) and four
-related maintenance bugs. Automatic maintenance stays zero-loss and add-only.
-
-### Fixed
-
-- **Auto-split no longer recurses.** A plan with fewer than 2 parts, or one whose biggest part holds over
-  80% of the note, is a "cannot split" outcome (not a retry). A part (`part_of`) with under 2 sections is
-  never a candidate, and splitting stops at `autoSplit.maxSplitDepth` hops below the root hub (default 2).
-- **Part slugs are built from the root hub** (an AI slug that starts with the part's own id is re-rooted)
-  and capped at 100 characters; the path is checked to fit before the AI is asked.
-- **"Cannot split" and write errors are remembered**, keyed by content hash (`auto-split-verdicts.json`):
-  no AI call until the note changes. A filesystem/write error is never fed back to the AI as a bad plan;
-  it backs off for a day.
-- **Archive: the "left" verdict expires with the date.** It is now keyed by content AND the sections that
-  are old as of today, so a section crossing the keepDays boundary is asked again.
-- **R3 "missing line" vs. fix**: `partsBulletsOf` and the hub-spoke link parser now share one target cap
-  (500); any issue whose fix cannot be built is reported as needs-review, never fixable (no more daily
-  fix-failed).
-- **`edit_note` `append` on a hub** inserts just before its trailing memglow `## Parts` list (only when
-  that section is the last one and holds only `- [[link]]` bullets), so free text no longer pollutes it.
-
-### Added
-
-- **Stuck alert**: the same note failing the same way (split-failed / fix-failed) on 3 scans in a row
-  appears in `status().stuck` of the auto-split and structure workers and on the memory_core
-  "À regarder" line.
+Three overnight improvement loops (propose → measure on real usage → keep or revert), then an independent review: nothing reverted, 1145/1145 tests.
 
 ### Feedback loop — `memglow eval`
 
@@ -78,6 +52,46 @@ related maintenance bugs. Automatic maintenance stays zero-loss and add-only.
   (`metadata_filters` says the same): session start 2638 → 2581 tokens.
 - Measured and not kept: serving the matching section after a search, a tolerant `memglow_section`,
   thresholds on the state view. Each lost the answer too often to pay for the follow-up call.
+
+
+### Visual loop: the viewer (docs/LOOP-JOURNAL-VISUAL.md)
+- No star dust on any background; static text assets and the graph JSON are gzip-compressed (page 1.99 MB → 0.52 MB on the wire).
+- Sub-theme names keep a readable on-screen size (11–16 px) at every zoom, on a rounded backing, never overlapping; one- and two-note groups stay quiet; faded names are no longer drawn.
+- The first visit frames the whole graph.
+- Fixed: the i18n script URL kept a literal `{{v:…}}` placeholder and was cached for a year.
+
+### Fixed
+- `"a" OR "b"` (quoted phrases joined by OR) returned nothing.
+
+## 0.7.1 — 2026-12-07
+
+Fixes for a runaway recursive auto-split seen in production (chains of 41 and 22 notes, slugs like
+`project-x-parts-details-parts-details-…`, failing daily with ENAMETOOLONG at 2 AI calls a try) and four
+related maintenance bugs. Automatic maintenance stays zero-loss and add-only.
+
+### Fixed
+
+- **Auto-split no longer recurses.** A plan with fewer than 2 parts, or one whose biggest part holds over
+  80% of the note, is a "cannot split" outcome (not a retry). A part (`part_of`) with under 2 sections is
+  never a candidate, and splitting stops at `autoSplit.maxSplitDepth` hops below the root hub (default 2).
+- **Part slugs are built from the root hub** (an AI slug that starts with the part's own id is re-rooted)
+  and capped at 100 characters; the path is checked to fit before the AI is asked.
+- **"Cannot split" and write errors are remembered**, keyed by content hash (`auto-split-verdicts.json`):
+  no AI call until the note changes. A filesystem/write error is never fed back to the AI as a bad plan;
+  it backs off for a day.
+- **Archive: the "left" verdict expires with the date.** It is now keyed by content AND the sections that
+  are old as of today, so a section crossing the keepDays boundary is asked again.
+- **R3 "missing line" vs. fix**: `partsBulletsOf` and the hub-spoke link parser now share one target cap
+  (500); any issue whose fix cannot be built is reported as needs-review, never fixable (no more daily
+  fix-failed).
+- **`edit_note` `append` on a hub** inserts just before its trailing memglow `## Parts` list (only when
+  that section is the last one and holds only `- [[link]]` bullets), so free text no longer pollutes it.
+
+### Added
+
+- **Stuck alert**: the same note failing the same way (split-failed / fix-failed) on 3 scans in a row
+  appears in `status().stuck` of the auto-split and structure workers and on the memory_core
+  "À regarder" line.
 
 ### Maintenance write path — zero loss
 
