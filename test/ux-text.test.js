@@ -1,0 +1,109 @@
+"use strict";
+// The words the owner reads (docs/LOOP-JOURNAL-UX.md): a structure issue is explained in the
+// panel's own language, in all 8 languages, never with the server's English sentence.
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const path = require("path");
+const i18n = require("../public/i18n.js");
+const controlPage = require("../public/control.js");
+const star = require("../lib/star-audit");
+
+const LANGS = ["en", "fr", "de", "es", "pt-BR", "ja", "ko", "zh-CN"];
+const dicts = {};
+for (const code of LANGS) dicts[code] = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "public", "i18n", `${code}.json`), "utf8"));
+const tOf = (code) => (key, params) => i18n.resolveText(dicts[code], key, params, code);
+
+function rec(id, text, folder = "") { return { id, label: id, text, folder }; }
+/** What /api/setup hands the panel, cut down to what the issue list reads. */
+function dataWith(issueList) {
+  return {
+    setup: { control: { memoryServer: { configured: true, ok: true }, memoryMaintenance: {
+      configured: true, ok: true,
+      autoSplit: { enabled: true, provider: "anthropic", model: "m", keySet: true, pendingCount: 0, lastError: null },
+      structure: { enabled: true, issues: issueList.length, issueList, lastError: null },
+      archive: { enabled: false, lastError: null }, duplicates: { enabled: true, reported: [] },
+    } } },
+    maintenance: { items: [] }, cost: {}, events: null,
+  };
+}
+/** One note set that trips R1, R3 (both fixable halves), R4, R5, R6, R7 and D1 at once. */
+function messyNotes() {
+  return [
+    rec("MEMORY", "---\ntitle: MEMORY\n---\n\n## Work\n\n- [[hub]] — the hub\n- [[spoke]] — a part listed directly\n- [[old-thing]] — archived, wrong section\n\n## Archive\n\n- [[live-thing]] — active, wrong section\n"),
+    rec("hub", "---\ntitle: hub\ntheme: work\n---\n\n## Parts\n- [[spoke]] — one\n- [[spoke-b]] — two\n- [[spoke-c]] — three\n- [[claimed]] — also claimed\n"),
+    rec("hub2", "---\ntitle: hub2\ntheme: work\n---\n\n## Parts\n- [[claimed]] — also claimed\n- [[lonely]] — no part_of yet\n"),
+    rec("spoke", "---\ntitle: spoke\npart_of: hub\n---\n\nUp: [[hub]]\n\n- [[spoke-b]] [[spoke-c]]\n"),
+    rec("spoke-b", "---\ntitle: spoke-b\npart_of: hub\n---\n\nNo up line here.\n"),
+    rec("spoke-c", "---\ntitle: spoke-c\npart_of: hub\n---\n\nUp: [[hub]]\n"),
+    rec("claimed", "---\ntitle: claimed\n---\n\nbody\n"),
+    rec("lonely", "---\ntitle: lonely\n---\n\nbody\n"),
+    rec("orphan", "---\ntitle: orphan\ntheme: housing\n---\n\nnothing leads here\n"),
+    rec("live-thing", "---\ntitle: live-thing\ntheme: work\n---\n\nbody\n"),
+    rec("old-thing", "---\ntitle: old-thing\nstatus: archived\n---\n\nbody\n", "archive"),
+    { id: "coffee-a", label: "Espresso Grind Timing Notes", description: "Grind size and timing notes for espresso brewing", text: "---\ntitle: Espresso Grind Timing Notes\n---\n\nbody\n", folder: "", rel: "coffee-a.md" },
+    { id: "coffee-b", label: "Espresso Grind Timing Guide", description: "Grind size and timing guide for espresso brewing", text: "---\ntitle: Espresso Grind Timing Guide\n---\n\nbody\n", folder: "", rel: "coffee-b.md" },
+  ];
+}
+
+test("structure issues: every explanation code has its own sentence in all 8 languages", () => {
+  assert.ok(star.DETAIL_CODES.length >= 15);
+  for (const code of star.DETAIL_CODES) {
+    const key = "panel.detail." + code;
+    for (const lang of LANGS) assert.ok(typeof dicts[lang][key] === "string" && dicts[lang][key].length, `${lang}.json is missing "${key}"`);
+    for (const lang of LANGS) if (lang !== "en") assert.notStrictEqual(dicts[lang][key], dicts.en[key], `${lang}.json["${key}"] is still the English sentence`);
+  }
+  // …and no sentence is left without a code that produces it.
+  const stray = Object.keys(dicts.en).filter((k) => k.startsWith("panel.detail.") && !star.DETAIL_CODES.includes(k.slice("panel.detail.".length)));
+  assert.deepStrictEqual(stray, []);
+});
+
+test("structure issues: a real audit gives every issue a known code, and keeps its English detail (older callers)", () => {
+  const list = star.issueList(star.audit({ notes: messyNotes(), indexId: "MEMORY" }));
+  const seen = new Set(list.map((i) => i.code));
+  for (const it of list) {
+    assert.ok(star.DETAIL_CODES.includes(it.code), `${it.rule}/${it.note}: code "${it.code}"`);
+    assert.ok(it.detail.length > 0, `${it.rule}/${it.note}: the English detail stays`);
+    assert.strictEqual(typeof it.target, "string");
+    for (const v of Object.values(it.params)) assert.ok(typeof v === "string" || typeof v === "number");
+  }
+  for (const rule of ["R1", "R4", "R5", "R7", "D1"]) assert.ok([...seen].some((c) => c.startsWith(rule + ".")), `the fixture trips ${rule} (saw ${[...seen].join(", ")})`);
+});
+
+test("French panel: no English sentence from the server is rendered for any issue type", () => {
+  const T = tOf("fr");
+  // Every code, with a recognisable English detail the page must NOT fall back to.
+  const P = { part: "ma-note", hub: "mon-hub", hubs: "a, b", n: 2, section: "Archive", to: "Travail", theme: "logement", valid: "famille, travail", suggest: "travail", other: "autre-note", score: 0.82 };
+  const synthetic = star.DETAIL_CODES.map((code, i) => ({ rule: code.split(".")[0], note: "note-" + i, detail: "ENGLISH detail of " + code, fixable: i % 4 === 0, code, target: "", params: P }));
+  const real = star.issueList(star.audit({ notes: messyNotes(), indexId: "MEMORY" }));
+  for (const list of [synthetic, real]) {
+    const m = controlPage.controlModel(dataWith(list), Date.now());
+    assert.strictEqual(m.issues.length, list.length);
+    const html = controlPage.controlRenderIssues(m, T, "fr");
+    for (const it of list) {
+      assert.ok(!html.includes(controlPage.cEsc(it.detail)), `English detail rendered in French: ${it.detail}`);
+      assert.ok(html.includes(controlPage.cEsc(T("panel.detail." + it.code, it.params))), `French sentence for ${it.code}`);
+    }
+    assert.doesNotMatch(html, /\{\w+\}/, "no placeholder left unfilled");
+    assert.doesNotMatch(html, /panel\.(detail|rule|ruleDo)\./, "no raw key shown");
+    for (const w of ["not in the index", "possible duplicate", "misplaced", "invalid theme", "declares part_of", "claimed by", "sibling links", "missing "]) assert.ok(!html.includes(w), `English fragment "${w}"`);
+  }
+});
+
+test("structure issues: an older server (no code) or a newer one (unknown code) still shows its English detail", () => {
+  const T = tOf("fr");
+  assert.strictEqual(controlPage.cIssueDetail({ rule: "R5", note: "x", detail: "not in the index" }, T), "not in the index");
+  assert.strictEqual(controlPage.cIssueDetail({ rule: "R9", note: "x", detail: "new rule", code: "R9.future", params: {} }, T), "new rule");
+  assert.strictEqual(controlPage.cIssueDetail({ rule: "R5", note: "x", detail: "not in the index", code: "R5.orphan", params: {} }, T), dicts.fr["panel.detail.R5.orphan"]);
+});
+
+test("structure issues: the viewer re-validates the structured half it reads from the memory server", () => {
+  const { issueInfoOf } = require("../lib/setup");
+  assert.deepStrictEqual(issueInfoOf({ rule: "R5", detail: "x" }), {}, "an older server: nothing added");
+  assert.deepStrictEqual(issueInfoOf({ code: "<script>", params: { a: "b" } }), {}, "a code that is not a code: ignored");
+  const got = issueInfoOf({ code: "R1.listed", target: "t".repeat(500), params: { part: "p".repeat(500), n: 2, bad: { x: 1 }, "<k>": "v", hub: "h" } });
+  assert.strictEqual(got.code, "R1.listed");
+  assert.strictEqual(got.target.length, 200);
+  assert.deepStrictEqual(Object.keys(got.params).sort(), ["hub", "n", "part"]);
+  assert.strictEqual(got.params.part.length, 300);
+});

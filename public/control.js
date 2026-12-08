@@ -235,6 +235,21 @@ var EN_CONTROL = {
   "panel.ruleDo.R7": "Change the note's theme to one of yours, or add this theme to your list.",
   "panel.ruleDo.D1": "Read both notes. Ask your assistant to merge them if they say the same thing; otherwise leave them, memglow never merges.",
   "panel.ruleDo.other": "Ask your assistant to look at this note's links to the index and to its hub.",
+  "panel.detail.R1.listed": "“{part}” is a part of “{hub}” but the index still lists it (memglow never removes that line by itself)",
+  "panel.detail.R2.noUp": "the “Up:” link back to its hub “{hub}” is missing",
+  "panel.detail.R3.noPartOf": "the part_of: key is missing from its header (hub: “{hub}”)",
+  "panel.detail.R3.noPartsLine": "its “## Parts” list has no line for the part “{part}”",
+  "panel.detail.R3.claimed": "{n} hubs list it under “## Parts”: {hubs}",
+  "panel.detail.R4.pure": "a line made only of links to sibling notes (to remove by hand)",
+  "panel.detail.R4.prose": "the sibling links sit inside a sentence, not on a line of their own",
+  "panel.detail.R5.orphan": "not in the index, not a part, not listed by any hub",
+  "panel.detail.R6.badTheme": "“{part}” is active but listed under “{section}” (its theme “{theme}” is not in your list, so it is not moved; see R7)",
+  "panel.detail.R6.activeMoves": "“{part}” is active but listed under “{section}”; it moves to “{to}”",
+  "panel.detail.R6.activeNoSection": "“{part}” is active but listed under “{section}” (theme {theme}: no single matching section)",
+  "panel.detail.R6.archivedMoves": "“{part}” is archived but listed under “{section}”; it moves to “{to}”",
+  "panel.detail.R7.theme": "theme “{theme}” is not in your list ({valid})",
+  "panel.detail.R7.themeSuggest": "theme “{theme}” is not in your list ({valid}); suggested: {suggest}",
+  "panel.detail.D1.pair": "looks like “{other}” (score {score})",
   "panel.workerSplitDesc": "Cuts a note that has grown too long into smaller linked notes, once it has been quiet for a while.",
   "panel.workerStructureDesc": "Keeps every note reachable from the index and every part linked to its hub. It only adds lines.",
   "panel.workerArchiveDesc": "Moves sections nobody has read for a long time into the archive. They stay searchable.",
@@ -512,11 +527,11 @@ function controlModel(d, now) {
   // the list does not already carry is added from `duplicates.reported`.
   var issues = [];
   if (st.enabled) {
-    (st.issueList || []).forEach(function (it) { issues.push({ rule: it.rule || "", note: it.note || "", detail: it.detail || "", fixable: !!it.fixable }); });
+    (st.issueList || []).forEach(function (it) { issues.push({ rule: it.rule || "", note: it.note || "", detail: it.detail || "", fixable: !!it.fixable, code: it.code || "", target: it.target || "", params: it.params || null }); });
     var hasD1 = issues.some(function (i) { return i.rule === "D1"; });
     if (!hasD1 && up && mm.duplicates && mm.duplicates.enabled) {
       (mm.duplicates.reported || []).forEach(function (r) {
-        issues.push({ rule: "D1", note: r.a || "", detail: (r.b || "") + (r.score != null ? " (" + r.score + ")" : ""), fixable: false });
+        issues.push({ rule: "D1", note: r.a || "", detail: (r.b || "") + (r.score != null ? " (" + r.score + ")" : ""), fixable: false, code: "D1.pair", target: r.b || "", params: { other: r.b || "", score: r.score != null ? r.score : "?" } });
       });
     }
   }
@@ -812,10 +827,22 @@ function cRuleDo(rule, T) {
   var k = "panel.ruleDo." + rule, v = T(k);
   return v === k ? T("panel.ruleDo.other") : v;
 }
+/**
+ * Why this note is listed, in the reader's language: the server sends { code, params } next to its
+ * English `detail`; a code this page has no sentence for (a newer server) or no code at all (an
+ * older one) falls back to that English string, never to nothing.
+ */
+function cIssueDetail(it, T) {
+  if (it && it.code) {
+    var k = "panel.detail." + it.code, v = T(k, it.params || {});
+    if (v !== k) return v;
+  }
+  return (it && it.detail) || "";
+}
 /** The sentence "Copy for your assistant" puts in the clipboard: the note, the problem, what to do. */
 function controlIssuePrompt(it, T) {
   T = T || defaultControlT;
-  return T("panel.issuePrompt", { note: it.note || "?", title: cRuleName(it.rule, T), rule: it.rule || "?", detail: it.detail ? ", " + it.detail : "", todo: cRuleDo(it.rule, T) });
+  return T("panel.issuePrompt", { note: it.note || "?", title: cRuleName(it.rule, T), rule: it.rule || "?", detail: cIssueDetail(it, T) ? ", " + cIssueDetail(it, T) : "", todo: cRuleDo(it.rule, T) });
 }
 /**
  * "Needs your eye", two groups that are never mixed: what waits for a decision (a refused key
@@ -830,7 +857,7 @@ function controlRenderIssues(m, T, lang) {
       cEsc(cSentence(m.auth.message)) + '</p></div><div class="issue__acts"><a class="btn btn--danger-solid" href="#provider">' + cEsc(T("panel.bannerAuthBtn")) + '</a></div></li>');
   }
   m.issues.forEach(function (it) {
-    var head = '<span class="issue__bar" aria-hidden="true"></span><div><h4>' + cEsc(cRuleName(it.rule, T)) + ' <span class="tag">' + cEsc(it.rule || "?") + '</span></h4><p><b>' + cEsc(it.note) + '</b>' + (it.detail ? " " + cEsc(it.detail) : "") + '</p>';
+    var head = '<span class="issue__bar" aria-hidden="true"></span><div><h4>' + cEsc(cRuleName(it.rule, T)) + ' <span class="tag">' + cEsc(it.rule || "?") + '</span></h4><p><b>' + cEsc(it.note) + '</b>' + (cIssueDetail(it, T) ? " " + cEsc(cIssueDetail(it, T)) : "") + '</p>';
     if (it.fixable) {
       auto.push('<li class="issue issue--auto">' + head + '</div><div class="issue__acts">' + cChip("", cEsc(T("panel.issueFixable"))) + '</div></li>');
     } else {
@@ -1167,7 +1194,7 @@ if (typeof module !== "undefined" && module.exports) {
     controlAgo: controlAgo, controlSourceText: controlSourceText, controlEventClass: controlEventClass, controlModel: controlModel,
     controlLanesSvg: controlLanesSvg, controlSparkSvg: controlSparkSvg, controlMiniBars: controlMiniBars, controlBarsSvg: controlBarsSvg,
     controlRenderBanner: controlRenderBanner, controlRenderHero: controlRenderHero, controlRenderVitals: controlRenderVitals,
-    controlRenderLedger: controlRenderLedger, controlRenderIssues: controlRenderIssues, controlIssuePrompt: controlIssuePrompt, controlRenderSteps: controlRenderSteps, controlRenderWorkers: controlRenderWorkers,
+    controlRenderLedger: controlRenderLedger, controlRenderIssues: controlRenderIssues, cIssueDetail: cIssueDetail, controlIssuePrompt: controlIssuePrompt, controlRenderSteps: controlRenderSteps, controlRenderWorkers: controlRenderWorkers,
     controlRenderMaintenance: controlRenderMaintenance, controlRenderSavings: controlRenderSavings, controlRenderProvider: controlRenderProvider,
     controlLeverRow: controlLeverRow, controlRenderLevers: controlRenderLevers, controlCollectProxy: controlCollectProxy,
     controlRenderSchedule: controlRenderSchedule, controlCollectMaintTuning: controlCollectMaintTuning,
