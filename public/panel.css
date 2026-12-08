@@ -428,3 +428,13 @@ button, select, input { font: inherit; color: inherit; }
   .toolink { min-width: 44px; justify-content: center; }
   .field input, .select, .field select, textarea { font-size: 16px; }
 }
+
+/* Phone in landscape (wider than 640 px, so the phone block above does not apply): the 44 px
+   controls made the stuck header 171 px of a 390 px screen. Same answer as in portrait: the
+   header's rows scroll away and only the section tabs stay stuck. */
+@media (min-width: 641px) and (max-height: 500px) and (orientation: landscape) {
+  .top { display: contents; }
+  .nav { position: sticky; top: 0; z-index: 20; padding: calc(4px + env(safe-area-inset-top, 0px)) 16px 4px; background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2); border-bottom: 1px solid var(--line); }
+  .block, #overview { scroll-margin-top: 64px; }
+  #issues, #setup-steps { scroll-margin-top: 76px; }
+}
