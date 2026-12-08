@@ -333,3 +333,8 @@ test("note panel: the linked-note chips are readable (they are where one goes ne
   assert.ok(ratio(hex(encre), hex(fond)) >= 4.5, "chip ink on the chip: " + ratio(hex(encre), hex(fond)).toFixed(2));
   assert.ok(ratio(hex(encre), hex("bn-chip-bg")) >= 4.5, "and on its hover background");
 });
+
+test("names: their canvas is declared sRGB, so a name shows the colour it was painted with", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function spriteTexte(")[1].split("\n  }")[0];
+  assert.ok(/var tex = new THREE\.CanvasTexture\(c\);[\s\S]*?tex\.colorSpace = "srgb";/.test(src), "undeclared, the renderer encodes the pixels twice and every name is washed out");
+});
