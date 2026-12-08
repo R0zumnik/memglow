@@ -150,7 +150,7 @@ function createTools({ store, project = store.project, readOnly = true, startedA
   // core-perf — lean answers: every answer once (no structuredContent copy of the text), and the
   // text itself without what the model cannot use (see README "Lean answers").
   const lean = leanAnswers === true;
-  const writes = !readOnly && writer ? createWriteTools({ store, writer, project, ...writeOptions }) : null;
+  const writes = !readOnly && writer ? createWriteTools({ store, writer, project, ...writeOptions, lean }) : null;
   const projectId = stableId("memglow-project:" + project);
 
   // ---- search_notes ----
@@ -237,8 +237,10 @@ function createTools({ store, project = store.project, readOnly = true, startedA
       const where = r.page > 1 && r.total ? ` on page ${r.page} (${r.total} results in all)` : "";
       return textResult(`No results found for '${query}' in project '${project}'${where}. Try broader or different words, or call recent_activity(project="${project}") to see what changed lately.`);
     }
-    // Lean answers: no "*project: …*" line (one project), no "- score:" line (the order says it).
-    const lines = lean ? [query ? `# Search Results: ${query}` : "# Search Results", ""] : [query ? `# Search Results: ${query}` : "# Search Results", `*project: ${project}*`, ""];
+    // Lean answers: no "*project: …*" line (one project), no "- score:" line (the order says it),
+    // no echo of the query (the assistant has just written it), and a hit whose title is only its
+    // file name again is one line, `### permalink: …`, not a title line plus a permalink line.
+    const lines = lean ? ["# Search Results", ""] : [query ? `# Search Results: ${query}` : "# Search Results", `*project: ${project}*`, ""];
     // 0.4.10.5: the blocks this text is made of, with their note references, handed to the
     // levers out of band (lib/search-meta.js) — they never re-split or re-scan this text.
     const head = lean ? lines[0] : lines[0] + "\n" + lines[1];
@@ -246,7 +248,8 @@ function createTools({ store, project = store.project, readOnly = true, startedA
     const chunks = [{ text: head, ...(pure ? { perm: [], ids: [] } : refsOf(head)) }];
     for (const h of r.results) {
       const j = hitJson(h);
-      const blk = lean ? [`### ${j.title}`, `- permalink: ${j.permalink}`] : [`### ${j.title}`, `- permalink: ${j.permalink}`, `- score: ${h.score.toFixed(4)}`];
+      const sameAsSlug = lean && h.kind === "entity" && slugify(j.title, { keepSlashes: false }) === j.permalink.split("/").pop();
+      const blk = sameAsSlug ? [`### permalink: ${j.permalink}`] : lean ? [`### ${j.title}`, `- permalink: ${j.permalink}`] : [`### ${j.title}`, `- permalink: ${j.permalink}`, `- score: ${h.score.toFixed(4)}`];
       // An excerpt that only repeats the title (the note's "# Title" heading line, or the title
       // itself when no line matched) says nothing new: no match line then.
       const rawMatch = h.match ? h.match.replace(/\s+/g, " ").trim() : "";

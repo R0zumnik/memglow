@@ -22,6 +22,7 @@ const fmt = (def = "text") => ({ type: "string", enum: def === "json" ? ["json",
  *  - basic-memory compatibility arguments that are ignored here (one project, one workspace);
  *  - arguments only a program uses (`output_format` on the write / index tools, the paging of
  *    read_note's "closest notes" list, `include_frontmatter` for read_note's JSON answer);
+ *  - search_notes' `tags`, `status` and `note_types`: `metadata_filters` says the same;
  *  - also still accepted everywhere: an explicit null for an optional argument, a string for
  *    build_context `depth`, "a,b" for `tags`, a string or a list for recent_activity `type`.
  * Kept here as the contract (test/token-diet-071.test.js calls each tool with them).
@@ -31,7 +32,9 @@ const UNLISTED_ARGS = {
   read_content: ["project", "project_id"],
   build_context: ["project", "project_id"],
   recent_activity: ["project", "project_id", "depth"],
-  search_notes: ["project", "project_id", "search_all_projects", "min_similarity"],
+  // tags, status, note_types: three ways to say what `metadata_filters` (and `tag:name` in the
+  // query) already say; none was used once in 257 real searches (docs/LOOP-JOURNAL-TOKENS.md, round 7).
+  search_notes: ["project", "project_id", "search_all_projects", "min_similarity", "tags", "status", "note_types"],
   read_note: ["project", "project_id", "page", "page_size", "include_frontmatter"],
   view_note: ["project", "project_id"],
   write_note: ["project", "project_id", "workspace", "output_format"],
@@ -108,13 +111,10 @@ const TOOLS = [
       page: I(1),
       page_size: I(10),
       output_format: fmt("text"),
-      note_types: LIST("Frontmatter `type` is one of these."),
       entity_types: LIST("entity (default), observation, relation."),
       categories: LIST("Observation categories."),
-      tags: LIST("Notes carrying all these tags."),
-      status: S("Frontmatter `status`."),
       after_date: S("Updated since: 2d, \"1 week\", 2026-01-01…"),
-      metadata_filters: OBJ("Frontmatter filters, e.g. {\"status\": \"active\"}; a value may be a list (any of) or {\"$in\"|\"$gt\"|\"$gte\"|\"$lt\"|\"$lte\"|\"$contains\": …}."),
+      metadata_filters: OBJ("Frontmatter filters, e.g. {\"status\": \"active\", \"type\": \"note\", \"tags\": [\"a\"]}; a value may be a list (any of) or {\"$in\"|\"$gt\"|\"$gte\"|\"$lt\"|\"$lte\"|\"$contains\": …}."),
     }, null, RO()),
 
   tool("read_note", "Read Note",
