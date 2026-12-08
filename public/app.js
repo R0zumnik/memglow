@@ -447,6 +447,43 @@ function setupSearchFold(o) {
   });
   return { open: open, close: close, isOpen: estOuvert };
 }
+/** Back button / back gesture on a phone: it closes what is open (the note sheet, the Settings
+    sheet) instead of leaving the page. o = { history, onPop(fn), compact() }.
+    opened(key, close): a layer has just opened — one history entry is pushed for it (phone layout
+    only; once per key). closed(key): the layer was closed by its own button — its entry is used
+    up with history.back(). On "popstate" the layer opened last is closed.
+    → { opened, closed, depth() }, or null without the History API. */
+function setupBackClose(o) {
+  var h = o && o.history;
+  if (!h || typeof h.pushState !== "function" || typeof h.back !== "function") return null;
+  var pile = [], aIgnorer = 0;
+  function rang(key) {
+    for (var i = 0; i < pile.length; i++) if (pile[i].key === key) return i;
+    return -1;
+  }
+  o.onPop(function() {
+    if (aIgnorer > 0) { aIgnorer--; return; }
+    var haut = pile.pop();
+    if (haut) haut.close();
+  });
+  return {
+    opened: function(key, close) {
+      var i = rang(key);
+      if (i >= 0) { pile[i].close = close; return; }
+      if (!o.compact()) return;
+      try { h.pushState({ memglow: key }, ""); } catch (e) { return; }
+      pile.push({ key: key, close: close });
+    },
+    closed: function(key) {
+      var i = rang(key);
+      if (i < 0) return;
+      pile.splice(i, 1);
+      aIgnorer++;
+      h.back();
+    },
+    depth: function() { return pile.length; },
+  };
+}
 var CIBLE_COULEUR = { read: "#4DEBFF", write: "#FF4D2E", search: "#C9A6FF" };
 // Same hue family as CIBLE_COULEUR, darkened for contrast on the "Light" background (≥3:1 against
 // its brightest tint, ≈0.93 relative luminance — see FONDS.clair and teinteLisible below).
@@ -1080,7 +1117,7 @@ function mgClearBanner(els) {
 
 if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
-  COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold,
+  COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, dureeComete, niveauLien, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, opaciteNom, masquesValides, RAYON_INDEX,
@@ -1867,11 +1904,29 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     handle: document.getElementById("mem-options-poignee"),
     compact: compact,
   });
+  // Back button / back gesture (phone): closes the note sheet or the Settings sheet, whichever
+  // was opened last, instead of leaving the page (setupBackClose, top of this file).
+  var retour = setupBackClose({
+    history: window.history,
+    onPop: function(fn) { window.addEventListener("popstate", fn); },
+    compact: compact,
+  });
+  if (retour && feuille && panneauOptions) {
+    panneauOptions.addEventListener("toggle", function() {
+      if (panneauOptions.open) retour.opened("settings", feuille.close);
+      else retour.closed("settings");
+    });
+  }
+  function fermerNote() {
+    if (!panneau || panneau.hidden) return;
+    panneau.hidden = true;
+    if (retour) retour.closed("note");
+  }
   // Escape: closes the Settings sheet first, else the note card.
   document.addEventListener("keydown", function(e) {
     if (e.key !== "Escape" && e.key !== "Esc") return;
     if (feuille && feuille.isOpen()) { feuille.close(); return; }
-    if (panneau && !panneau.hidden) panneau.hidden = true;
+    fermerNote();
   });
   var choixLiens = document.getElementById("mem-liens");
   if (choixLiens) {
@@ -3233,9 +3288,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     }
   };
   var panneau = document.getElementById("mem-panneau");
-  document.getElementById("mem-fermer").addEventListener("click", function() {
-    panneau.hidden = true;
-  });
+  document.getElementById("mem-fermer").addEventListener("click", fermerNote);
   function ouvrir(id, viser, diffId) {
     var n = parId[id];
     montrerDiff(avecCorps ? diffId : null);
@@ -3328,6 +3381,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     }
     panneau.hidden = false;
     panneau.scrollTop = 0;
+    if (retour) retour.opened("note", fermerNote);
   }
   } // end of demarrer()
 })();
