@@ -89,7 +89,9 @@ test("background Light: a bright, flagged exception — glow raised above it and
   const c = M.FONDS.clair;
   assert.strictEqual(c.clair, true);
   ["uni", "centre", "milieu", "bord"].forEach((k) => assert.ok(lum(c[k]) > 0.7, k + " is a light tint"));
-  assert.strictEqual(c.etoiles, 0, "no star dust against a bright sky");
+  // No preset draws stars or star dust (owner's request): the data has no such field at all.
+  Object.values(M.FONDS).forEach((f) => { assert.ok(!("etoiles" in f) && !("teinteEtoile" in f)); });
+  assert.ok(!/etoile|star dust:|\.arc\(x, y, r/i.test(require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function dessinerFond()")[1].split("function planifierFond()")[0]), "the background draws no stars");
   assert.ok(c.seuilLueur > Math.max(lum(c.uni), lum(c.centre), lum(c.milieu), lum(c.bord)), "bloom threshold stays above the background's own luminance");
   assert.ok(c.coefLueur < 0.5, "glow cut to a trace");
   // Every other preset is untouched.
@@ -217,4 +219,42 @@ test("forces: lib/view.js accepts the same bounds the page's sliders declare", (
   const typed = M.settingsFromLocal((k) => ({ repulsion: "3.5", forceLiens: "1.2", distanceLiens: "0.1", opaciteLiens: "2" }[k] ?? null));
   assert.deepStrictEqual(typed, { linkForce: 1.2, linkOpacity: 2 }, "out-of-bounds values dropped, in-bounds kept");
   assert.deepStrictEqual(M.settingsToLocal({ repulsion: 2, linkForce: 1.2, linkDistance: 0.6, linkOpacity: 0 }), { repulsion: "2", forceLiens: "1.2", distanceLiens: "0.6", opaciteLiens: "0" });
+});
+
+test("sub-theme names: a floor on their on-screen height, bigger for a bigger group", () => {
+  assert.strictEqual(M.pxNomRelais(0), 0, "a group of one or two notes: no floor, its name shows close up only");
+  assert.strictEqual(M.pxNomRelais(2), 0);
+  assert.ok(M.pxNomRelais(3) > 11 && M.pxNomRelais(3) < 12);
+  assert.ok(M.pxNomRelais(25) > M.pxNomRelais(4));
+  assert.strictEqual(M.pxNomRelais(5000), 16);
+  // Close up: unchanged. From afar: exactly the world height that makes minPx pixels.
+  assert.strictEqual(M.hauteurNom(4.4, 12, 50, 0.4, 600), 4.4);
+  const h = M.hauteurNom(4.4, 12, 2000, 0.4, 600);
+  assert.ok(Math.abs(h * 300 / (2000 * 0.4) - 12) < 1e-9);
+  assert.strictEqual(M.hauteurNom(4.4, 12, 0, 0.4, 600), 4.4, "no distance yet: base height");
+});
+
+test("sub-theme names: the heaviest wins, overlapping names are dropped, empty boxes never shown", () => {
+  const b = (x, y, poids, w) => ({ x, y, w: w || 40, h: 12, poids });
+  assert.deepStrictEqual(M.desencombrer([b(0, 0, 1), b(20, 5, 9), b(200, 0, 0), { x: 0, y: 0, w: 0, h: 0, poids: -1 }]), [false, true, true, false]);
+  // The margin counts: 40 px boxes with 3 px of air need 43 px between centres.
+  assert.deepStrictEqual(M.desencombrer([b(0, 0, 2), b(42, 0, 1)], 3), [true, false]);
+  assert.deepStrictEqual(M.desencombrer([b(0, 0, 2), b(44, 0, 1)], 3), [true, true]);
+  // Equal weights: the first one keeps its place (stable — no flicker between two equals).
+  assert.deepStrictEqual(M.desencombrer([b(0, 0, 3), b(10, 0, 3)]), [true, false]);
+  assert.deepStrictEqual(M.desencombrer([]), []);
+});
+
+test("first-visit framing: centre, a sphere holding 95 % of the notes, distance from the smaller side", () => {
+  assert.strictEqual(M.cadrage([], 50, 2), null);
+  const pts = [];
+  for (let i = 0; i < 99; i++) pts.push({ x: 100 + 10 * Math.cos(i), y: 10 * Math.sin(i), z: 0 });
+  pts.push({ x: 100, y: 5000, z: 0 }, { x: NaN, y: 0, z: 0 }); // one straggler, one unplaced note
+  const c = M.cadrage(pts, 50, 2);
+  assert.ok(Math.abs(c.centre[0] - 100) < 1 && c.centre[1] > 40 && c.centre[1] < 60, "mean of the placed points");
+  assert.ok(c.rayon < 80, "the straggler does not set the radius");
+  assert.ok(Math.abs(c.distance - c.rayon / Math.tan(25 * Math.PI / 180) * 1.08) < 1e-9, "wide stage: the height decides");
+  // A portrait phone (aspect 0.5): the width decides, so the camera stands twice as far.
+  assert.ok(Math.abs(M.cadrage(pts, 50, 0.5).distance / c.distance - 2) < 1e-9);
+  assert.ok(M.cadrage([{ x: 1, y: 2, z: 3 }], 50, 1).distance > 0, "a single note still frames");
 });

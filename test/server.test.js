@@ -66,8 +66,42 @@ test("viewer: page, config JSON, graph, note, static files", async () => {
     assert.strictEqual((await fetch(base + "/api/note/zzz")).status, 404);
     for (const f of ["/app.js", "/app.css", "/cost.js", "/vendor/memglow-graph.js"]) assert.strictEqual((await fetch(base + f)).status, 200, f);
     assert.strictEqual((await fetch(base + "/nope")).status, 404);
+    // Every asset URL of the page carries a real fingerprint — i18n.js included (its name has
+    // digits, which the placeholder pattern once refused: the URL kept a literal "{{v:i18n.js}}"
+    // and was cached for a year whatever the file became).
+    const urls = page.match(/(?:src|href)="\/[^"]+\?v=[^"]*"/g) || [];
+    assert.ok(urls.length >= 6 && urls.some((u) => u.includes("/i18n.js?v=")), "asset URLs found");
+    urls.forEach((u) => assert.match(u, /\?v=[0-9a-f]{10}"$/, u));
     const r = await fetch(base + "/");
     assert.match(r.headers.get("content-security-policy"), /script-src 'self'/);
+  } finally { server.close(); }
+});
+
+test("static text assets and the graph are gzipped on request, byte-identical once inflated; fonts and plain clients untouched", async () => {
+  const zlib = require("zlib");
+  const { server, base } = await start({});
+  const get = (p, enc) => new Promise((ok, ko) => http.get(base + p, { headers: enc ? { "Accept-Encoding": enc } : {} }, (res) => {
+    const chunks = []; res.on("data", (c) => chunks.push(c)); res.on("end", () => ok({ headers: res.headers, body: Buffer.concat(chunks) }));
+  }).on("error", ko));
+  try {
+    for (const f of ["/app.js", "/app.css", "/vendor/memglow-graph.js", "/i18n/en.json"]) {
+      const raw = fs.readFileSync(path.join(__dirname, "..", "public", f));
+      const gz = await get(f + "?v=1", "gzip, deflate, br");
+      assert.strictEqual(gz.headers["content-encoding"], "gzip", f);
+      assert.strictEqual(gz.headers.vary, "Accept-Encoding", f);
+      assert.match(gz.headers["cache-control"], /immutable/, f);
+      assert.strictEqual(Number(gz.headers["content-length"]), gz.body.length, f);
+      assert.ok(gz.body.length < raw.length / 2, f + " at least halved");
+      assert.ok(zlib.gunzipSync(gz.body).equals(raw), f + " identical once inflated");
+      const plain = await get(f);
+      assert.strictEqual(plain.headers["content-encoding"], undefined, f);
+      assert.ok(plain.body.equals(raw), f);
+    }
+    assert.strictEqual((await get("/app.js", "br, gzip;q=0")).headers["content-encoding"], undefined, "gzip refused with q=0");
+    assert.strictEqual((await get("/vendor/fonts/bricolage-grotesque-latin.woff2", "gzip")).headers["content-encoding"], undefined, "fonts are already compressed");
+    const g = await get("/api/graph", "gzip");
+    assert.strictEqual(g.headers["content-encoding"], undefined, "a tiny graph is sent as it is");
+    assert.strictEqual(JSON.parse(g.body).nodes.length, 2);
   } finally { server.close(); }
 });
 
