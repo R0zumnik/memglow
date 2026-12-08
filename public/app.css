@@ -203,6 +203,22 @@ a { color: var(--bn-accent-teal); }
 .mem-cherche input::placeholder { color: rgba(234, 244, 240, 0.6); }
 .mem-cherche input:focus-visible { outline: 2px solid #7EE0B8; outline-offset: 2px; }
 
+/* "Light" background (class set by app.js with the preset): dark ink for everything that sits
+   straight on the scene. Ratios against Light's darkest tint (#D4E6DA): ink 12.5, dim ink 7.4. The Settings card keeps its own dark surface, so its own ink. */
+.mem-stage--clair .mem-hud { --bn-ink-on-accent: #10241F; --bn-ink-on-accent-dim: #33493F; }
+.mem-stage--clair .mem-options__corps { --bn-ink-on-accent: #EAF4F0; --bn-ink-on-accent-dim: #A9C9BF; }
+.mem-stage--clair .mem-filtre:hover { border-color: rgba(16, 36, 31, 0.4); }
+.mem-stage--clair .mem-chip,
+.mem-stage--clair .mem-icon-btn,
+.mem-stage--clair .mem-options > summary { border-color: rgba(16, 36, 31, 0.4); background: rgba(255, 255, 255, 0.72); color: #10241F; }
+.mem-stage--clair .mem-cherche input { border-color: rgba(16, 36, 31, 0.4); background: rgba(255, 255, 255, 0.8); color: #10241F; }
+.mem-stage--clair .mem-cherche input::placeholder { color: #4A6058; }
+.mem-stage--clair .mem-filtre:focus-visible,
+.mem-stage--clair .mem-icon-btn:focus-visible,
+.mem-stage--clair .mem-options > summary:focus-visible,
+.mem-stage--clair .mem-legende-dd > summary:focus-visible .mem-chip,
+.mem-stage--clair .mem-cherche input:focus-visible { outline-color: #0B6B4A; }
+
 .mem-options { pointer-events: auto; max-width: 300px; }
 .mem-options > summary {
   display: inline-flex;
@@ -346,16 +362,19 @@ a { color: var(--bn-accent-teal); }
   position: relative;
   min-height: 32px;
   padding: 4px 10px;
-  border: 1px solid var(--bn-line, #D5DFDB);
+  border: 1px solid #2F4D43;
   border-radius: 999px;
   background: var(--bn-surface-well);
-  color: var(--bn-accent-teal-ink);
+  /* The linked notes are where one goes next: link colour, 10.8:1 on the well. (It was the ink
+     meant for text ON the accent, #04120F — 1.1:1 here, the names could not be read.) */
+  color: var(--bn-accent-teal);
   font: inherit;
   font-size: 13px;
+  text-align: left;
   cursor: pointer;
 }
 .mem-lien::after { content: ""; position: absolute; inset: -6px -2px; }
-.mem-lien:hover { background: var(--bn-chip-bg); }
+.mem-lien:hover { background: var(--bn-chip-bg); border-color: var(--bn-accent-teal); }
 .mem-lien:focus-visible { outline: 2px solid var(--bn-focus, #00696B); outline-offset: 2px; }
 .mem-panneau__corps {
   margin: 0;

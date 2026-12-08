@@ -78,3 +78,9 @@ test("real bundle: classes the page constructs can be instantiated without WebGL
   // CanvasTexture needs a canvas: construct it with a stub element.
   assert.ok(new T.CanvasTexture({ width: 4, height: 4 }));
 });
+
+test("the bundle's renderer still draws separate segments from the isLineSegments flag (the links-at-rest object sets it by hand)", () => {
+  const src = fs.readFileSync(BUNDLE, "utf8");
+  assert.ok(/\.isLineSegments\?[\w$]+\.setMode\([\w$]+\.LINES\)/.test(src), "WebGL renderer: isLineSegments → gl.LINES");
+  assert.ok(/nappe\.isLineSegments = true;/.test(fs.readFileSync(path.join(PUB, "app.js"), "utf8")));
+});

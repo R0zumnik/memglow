@@ -552,6 +552,27 @@ function niveauLien(o) {
   return Math.min(1, Math.max(o.propre || 0, bouts));
 }
 
+/* Links at rest in ONE draw call. Each link used to be its own line object: ≈1400 draw calls per
+   frame for lines that all share one colour and differ only by a faint opacity. ecrireNappe packs
+   every link that `alphaDe` gives an opacity (> 0) into two flat arrays — positions (2 points × xyz)
+   and colours (2 points × rgba) — for a single line-segments object; a link with opacity 0 (lit,
+   hidden, or without positions yet) takes no room. Returns the number of segments written.
+   Pure: `bouts(l)` gives the two ends as [a, b] ({ x, y, z } each) or null. */
+function ecrireNappe(pos, col, liens, bouts, alphaDe, r, g, b) {
+  var n = 0, max = Math.min(Math.floor(pos.length / 6), Math.floor(col.length / 8));
+  for (var i = 0; i < liens.length && n < max; i++) {
+    var l = liens[i], al = alphaDe(l);
+    if (!(al > 0)) continue;
+    var e = bouts(l), p = e && e[0], q = e && e[1];
+    if (!p || !q || !isFinite(p.x + p.y + p.z + q.x + q.y + q.z)) continue;
+    var o = n * 6, c = n * 8;
+    pos[o] = p.x; pos[o + 1] = p.y; pos[o + 2] = p.z; pos[o + 3] = q.x; pos[o + 4] = q.y; pos[o + 5] = q.z;
+    col[c] = col[c + 4] = r; col[c + 1] = col[c + 5] = g; col[c + 2] = col[c + 6] = b; col[c + 3] = col[c + 7] = al;
+    n++;
+  }
+  return n;
+}
+
 /* 3D collision (the bundle has no forceCollide). Two bubbles closer than radiusA + radiusB +
    effective margin are pushed apart (anticipated positions x + vx, correction shared equally).
    The margin is RELATIVE to the spread (margin × spread × 0.75) — it used to be absolute and was
@@ -713,6 +734,27 @@ function pxNomRelais(nb) {
 function hauteurNom(h, minPx, d, tanDemiFov, hauteurPx) {
   if (!(d > 0) || !(hauteurPx > 0) || !(tanDemiFov > 0)) return h;
   return Math.max(h, minPx * d * tanDemiFov / (hauteurPx / 2));
+}
+/* Landmark notes. Sub-theme names say where one is; inside a cluster every note was still anonymous
+   until hovered. The most linked notes (the hubs: at least `min` links, the `max` first) carry
+   their name all the time, with the same on-screen floor and the same declutter as the sub-theme
+   names — at their smallest size (11 px), plain ink, so the sub-theme names stay the upper level.
+   notesReperes: { id: true } from a table of link counts; ties go to the lower id (stable).
+   nomCourt: a long title is cut at a word and ends with "…". Both pure. */
+var REPERES_MAX = 12, REPERES_DEGRE_MIN = 10, NOM_REPERE_PX = 11, NOM_REPERE_H = 3.6, NOM_REPERE_LONGUEUR = 26;
+function notesReperes(degres, max, min) {
+  var out = {};
+  Object.keys(degres || {}).filter(function(id) { return degres[id] >= min; }).sort(function(a, b) {
+    return degres[b] - degres[a] || (a < b ? -1 : a > b ? 1 : 0);
+  }).slice(0, Math.max(0, max)).forEach(function(id) { out[id] = true; });
+  return out;
+}
+function nomCourt(texte, max) {
+  var t = String(texte == null ? "" : texte).trim();
+  if (!(max > 1) || t.length <= max) return t;
+  var c = t.slice(0, max - 1), i = c.lastIndexOf(" ");
+  if (i >= max * 0.6) c = c.slice(0, i);
+  return c.replace(/[\s,;:.\-–—]+$/, "") + "…";
 }
 /* Names never pile up: given screen boxes { x, y, w, h, poids } (centre, size in px), keep the
    heaviest first and drop every box that would touch one already kept (marge px of air around).
@@ -1082,9 +1124,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, dureeComete, niveauLien, creerCollision,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, opaciteNom, masquesValides, RAYON_INDEX,
-  pxNomRelais, hauteurNom, desencombrer, cadrage,
+  pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
   JOURNAL_ACTION_KEYS, SOURCE_LABELS, SOURCE_TRANSLATED_KEYS, CHANNEL_LABELS, CHANNEL_TRANSLATED_KEYS, formatJournalLine, VIEW_SETTINGS, settingsToLocal, settingsFromLocal,
   offsetFor, seedPositions, layoutOf, EN_APP, resolveTextApp, defaultT, appNum, appTime, appDateTime,
@@ -1298,7 +1340,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (jours < 30) return 0.5;
     return 0.34;
   }
-  var degre = {};
+  var degre = {}, reperes = {};
   function recompterDegres(data) {
     degre = {};
     data.links.forEach(function(l) {
@@ -1307,6 +1349,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       degre[s] = (degre[s] || 0) + 1;
       degre[t] = (degre[t] || 0) + 1;
     });
+    reperes = notesReperes(degre, REPERES_MAX, REPERES_DEGRE_MIN);
   }
   var geo = new THREE.SphereGeometry(1, 20, 14);
   var BLANC = new THREE.Color("#FFFFFF");
@@ -1356,7 +1399,19 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       g.add(halo);
       n.__halo = halo;
     }
-    if (modeNoms === "aucun") return estIndex ? g : m;
+    // A landmark note (see notesReperes) carries its name all the time — except in "all names"
+    // mode, where every note already does.
+    n.__nomRepere = null;
+    if (reperes[n.id] && modeNoms !== "tous") {
+      var sr = spriteTexte(nomCourt(n.label, NOM_REPERE_LONGUEUR), estClair ? "#1E2A26" : "#EAF4F0", 30, 600, NOM_REPERE_H, estClair ? "rgba(255,255,255,0.78)" : "rgba(3,14,11,0.62)");
+      sr.position.y = r + 3.2;
+      sr.userData.ratio = sr.scale.x / sr.scale.y;
+      sr.userData.h = NOM_REPERE_H;
+      g.add(sr);
+      n.__nomRepere = sr;
+      if (n.__nomK === void 0) n.__nomK = 1; // declutter level, as for the sub-theme names
+    }
+    if (modeNoms === "aucun") return estIndex || n.__nomRepere ? g : m;
     var s = spriteNom(n.label);
     s.position.y = r + 3.5;
     s.visible = modeNoms === "tous";
@@ -1455,6 +1510,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     ctx.fillStyle = couleur;
     ctx.fillText(t, 12, c.height / 2);
     var tex = new THREE.CanvasTexture(c);
+    // A canvas is painted in sRGB: say so. Left undeclared, the renderer took these pixels for
+    // linear light and encoded them a second time on the way out — every name came out washed
+    // (a theme colour drifted to near-white, a dark ink to mid-grey, the backing lost its depth).
+    tex.colorSpace = "srgb";
     tex.minFilter = THREE.LinearFilter;
     var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
     s.scale.set(h * c.width / c.height, h, 1);
@@ -1591,22 +1650,27 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // and names behind the camera take no room.
   var dernierTriNoms = 0, pointNom = new THREE.Vector3();
   function trierNomsRelais() {
-    if (!camera || !listeRelais.length) return;
+    if (!camera) return;
+    // Sub-theme names and landmark-note names share the room; a group's weight is its number of
+    // notes, a landmark's a quarter of its links: a sub-theme name wins over the hub under it.
+    var porteurs = sousCats ? listeRelais.slice() : [];
+    for (var q = 0; q < donnees.nodes.length; q++) if (donnees.nodes[q].__nomRepere) porteurs.push(donnees.nodes[q]);
+    if (!porteurs.length) return;
     var W = el.clientWidth || 800, H = el.clientHeight || 600, boites = [];
-    for (var i = 0; i < listeRelais.length; i++) {
-      var r = listeRelais[i], s = r.__nomRelais, b = null;
-      if (s && typeof r.x === "number" && visible(r.theme)) {
+    for (var i = 0; i < porteurs.length; i++) {
+      var r = porteurs[i], s = r.__nomRelais || r.__nomRepere, b = null;
+      if (s && typeof r.x === "number" && visible(themeDe(r))) {
         pointNom.set(r.x, r.y + s.position.y, r.z).project(camera);
         if (pointNom.z < 1 && Math.abs(pointNom.x) < 1.1 && Math.abs(pointNom.y) < 1.1) {
           var d = Math.hypot(r.x - camera.position.x, r.y - camera.position.y, r.z - camera.position.z);
           var px = s.userData.h * (H / 2) / (d * Math.tan((camera.fov || 50) * Math.PI / 360));
-          b = { x: (pointNom.x + 1) * W / 2, y: (1 - pointNom.y) * H / 2, w: px * s.userData.ratio, h: px, poids: r.nb };
+          b = { x: (pointNom.x + 1) * W / 2, y: (1 - pointNom.y) * H / 2, w: px * s.userData.ratio, h: px, poids: r.__relais ? r.nb : (degre[r.id] || 0) / 4 };
         }
       }
       boites.push(b || { x: 0, y: 0, w: 0, h: 0, poids: -1 });
     }
     var vus = desencombrer(boites, 3);
-    for (var j = 0; j < listeRelais.length; j++) listeRelais[j].__nomVu = vus[j];
+    for (var j = 0; j < porteurs.length; j++) porteurs[j].__nomVu = vus[j];
   }
   function vivre(t) {
     var dt = Math.min(100, t - dernierPas);
@@ -1620,11 +1684,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       for (var i = 0; i < tous.length; i++) {
         var n = tous[i], m = n.__mesh;
         if (!m) continue;
-        var act = n.__env ? enveloppe.niveau(n, t) : 0;
+        // Reduced motion: this pass runs once per camera change, not per frame (passeReduite), so
+        // nothing that moves with time may enter it — no activity swell, no breathing.
+        var act = n.__env && !reduit ? enveloppe.niveau(n, t) : 0;
         if (act > 0 && enveloppe.phase(n, t) === "maintien") act *= 1 + 0.08 * Math.sin(t * 6e-3 + n.__phase);
         if (n.__env && enveloppe.finie(n, t)) n.__env = null;
         n.__act = act;
-        var souffle = 1 + 0.07 * Math.sin(t * 11e-4 + n.__phase);
+        var souffle = reduit ? 1 : 1 + 0.07 * Math.sin(t * 11e-4 + n.__phase);
         var dist = cp && n.x != null ? Math.hypot(n.x - cp.x, n.y - cp.y, n.z - cp.z) : 0;
         var pl = plancherRayon(m.userData.rayon, dist, tanDemi, H, m.userData.minPx || 2);
         m.scale.setScalar(pl.rayon * (souffle + 1.6 * act));
@@ -1635,7 +1701,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         else if (!mat.color.equals(m.userData.base)) mat.color.copy(m.userData.base);
         mat.opacity = Math.min(1, m.userData.opacite + act * 0.5 + pl.lointain * 0.3);
         if (n.__cible) {
-          var stc = cible.etat(n, t, false);
+          var stc = cible.etat(n, t, reduit);
           if (stc) colorerCible(n, stc);
         }
         if (n.__halo) n.__halo.material.opacity = 0.36 + 0.06 * Math.sin(t * 7e-4) + 0.2 * act;
@@ -1660,10 +1726,26 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
           // renderer would still issue its draw call (same rule as the links, majLiens).
           nom.material.visible = op > 4e-3;
         }
+        var rep = n.__nomRepere;
+        if (rep) {
+          // Landmark note: same floor and declutter; it steps aside while the note's own
+          // "active notes" name is showing.
+          var hRep = hauteurNom(NOM_REPERE_H, NOM_REPERE_PX, dist, tanDemi, H);
+          if (rep.userData.h !== hRep) {
+            rep.userData.h = hRep;
+            rep.scale.set(hRep * rep.userData.ratio, hRep, 1);
+          }
+          rep.position.y = m.scale.x + hRep * 0.5 + 1;
+          var kRep = n.__nomVu === false || (n.__nom && n.__nom.visible) ? 0 : 1;
+          n.__nomK = reduit ? kRep : n.__nomK + (kRep - n.__nomK) * Math.min(1, dt / 180);
+          var opRep = opaciteNom(dist, seuilNoms) * n.__nomK;
+          if (rep.material.opacity !== opRep) rep.material.opacity = opRep;
+          rep.material.visible = opRep > 4e-3;
+        }
       }
     }
     if (!document.hidden) {
-      if (sousCats && t - dernierTriNoms > 200) {
+      if (t - dernierTriNoms > 200) {
         dernierTriNoms = t;
         trierNomsRelais();
       }
@@ -1675,7 +1757,22 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       cometes.tic();
     }
     if (suivi) suivi.tic(dt);
-    requestAnimationFrame(vivre);
+    if (!reduit) requestAnimationFrame(vivre);
+  }
+  /* prefers-reduced-motion: there is no animation loop, so the on-screen floors (bubbles, sub-theme
+     and landmark names) and the declutter were never applied — names kept their world size, 3 px
+     from afar. One still pass when the view changes instead: sizes, then which names fit, then
+     their visibility. At most one per frame; nothing in it depends on time (see vivre). */
+  var passeDemandee = false;
+  function passeReduite() {
+    if (!reduit || !graphePret || passeDemandee) return;
+    passeDemandee = true;
+    requestAnimationFrame(function(t) {
+      passeDemandee = false;
+      vivre(t);
+      trierNomsRelais();
+      vivre(t);
+    });
   }
   function liensDe(id) {
     return donnees.links.filter(function(l) {
@@ -1823,7 +1920,16 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       if (l.__volFin && !enVol) l.__volFin = 0;
       var niv = niveauLien({ propre, actA: a.__act, actB: b.__act, relais: l.__relais, enVol });
       if (niv < 2e-3 && l.__repos === base) continue;
-      l.__repos = niv < 2e-3 ? base : -1;
+      nappeSale = true;
+      if (niv < 2e-3) {
+        // At rest: drawn by the shared object (one draw call for all), its own line switched off.
+        l.__repos = base;
+        l.__nappe = base > 4e-3 ? base : 0;
+        mat.visible = false;
+        continue;
+      }
+      l.__repos = -1;
+      l.__nappe = 0;
       var source = (a.__act || 0) >= (b.__act || 0) ? a : b;
       var c = couleurComete(source);
       couleurLien.setRGB(c[0], c[1], c[2]);
@@ -1831,6 +1937,54 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       mat.opacity = base + (0.95 - base) * niv;
       mat.visible = mat.opacity > 4e-3;
     }
+    majNappe(liste, t);
+  }
+  // The shared object for links at rest (see ecrireNappe). Rewritten when something moved: a tick
+  // of the layout, a link lit or back to rest, a theme shown or hidden, new data — and twice a
+  // second regardless, as a net. Drawn first (renderOrder -2): bubbles and names always sit over
+  // the resting threads. The bundle exports Line but not LineSegments; the renderer picks
+  // "separate segments" from the isLineSegments flag alone, so the flag is set by hand
+  // (test/page-bundle.test.js checks the bundle still reads it).
+  var nappe = null, nappePos = null, nappeCol = null, nappeSale = true, nappeTic = -1, nappeQuand = 0;
+  function boutsLien(l) {
+    var a = noeudDe(l.source), b = noeudDe(l.target);
+    return a && b ? [a, b] : null;
+  }
+  function alphaNappe(l) {
+    if (!(l.__nappe > 0) || !l.__lineObj || !l.__lineObj.parent) return 0;
+    var a = noeudDe(l.source), b = noeudDe(l.target);
+    return a && b && visible(themeDe(a)) && visible(themeDe(b)) ? l.__nappe : 0;
+  }
+  function majNappe(liste, t) {
+    if (!graphe) return;
+    if (!nappeSale && nappeTic === tics && t - nappeQuand < 500) return;
+    if (!nappe || nappePos.array.length < liste.length * 6) {
+      var cap = Math.ceil(liste.length * 1.25) + 16, geoN = new THREE.BufferGeometry();
+      nappePos = new THREE.BufferAttribute(new Float32Array(cap * 6), 3);
+      nappeCol = new THREE.BufferAttribute(new Float32Array(cap * 8), 4);
+      geoN.setAttribute("position", nappePos);
+      geoN.setAttribute("color", nappeCol);
+      if (nappe) {
+        nappe.geometry.dispose();
+        nappe.geometry = geoN;
+      } else {
+        nappe = new THREE.Line(geoN, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
+        nappe.isLineSegments = true;
+        nappe.frustumCulled = false;
+        nappe.renderOrder = -2;
+        nappe.raycast = function() {
+        };
+        graphe.scene().add(nappe);
+      }
+    }
+    var n = ecrireNappe(nappePos.array, nappeCol.array, liste, boutsLien, alphaNappe, GRIS_LIEN.r, GRIS_LIEN.g, GRIS_LIEN.b);
+    nappe.geometry.setDrawRange(0, n * 2);
+    nappe.visible = n > 0;
+    nappePos.needsUpdate = true;
+    nappeCol.needsUpdate = true;
+    nappeSale = false;
+    nappeTic = tics;
+    nappeQuand = t;
   }
   // ---- Phone: portrait under 640 px AND landscape phone (little height, whatever the width). Same
   // query as the COMPACT block of app.css: change one, change the other. Above that, nothing below
@@ -2081,6 +2235,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       var t = typeof l.target === "object" ? l.target : parId[l.target];
       if (!s && typeof l.source === "string") s = parRelaisId(l.source);
       return !!(s && t && visible(themeDe(s)) && visible(themeDe(t)));
+    }).onNodeDrag(function() {
+      nappeSale = true; // the resting threads follow the bubble being dragged
+      if (reduit) majLiens(performance.now());
     }).onNodeDragEnd(function(n) {
       if (fixer) {
         n.fx = n.x;
@@ -2096,7 +2253,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       if (cadrageAuto && (tics === CADRAGE_TICS[0] || tics === CADRAGE_TICS[1])) cadrer(600);
     }).onEngineStop(function() {
       placerNomsThemes();
-      if (reduit) majLiens(performance.now());
+      if (reduit) {
+        majLiens(performance.now());
+        passeReduite();
+      }
       finSimulation();
     }).onNodeHover(function(n) {
       survol = n || null;
@@ -2430,6 +2590,14 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       }
     }, 250);
   }
+  // The counters, legend, search and Settings sit straight on the scene: on "Light" their pale ink
+  // was pale on a pale sky. A class on the stage switches their ink with the preset (app.css,
+  // .mem-stage--clair) — follows the live choice, unlike the note colours picked at load.
+  var scene = el.closest ? el.closest(".mem-stage") : null;
+  function encreFond() {
+    if (scene) scene.classList.toggle("mem-stage--clair", !!FONDS[modeFond].clair);
+  }
+  encreFond();
   var choixFond = document.getElementById("mem-fond");
   if (choixFond) {
     choixFond.value = modeFond;
@@ -2440,6 +2608,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       // saved on the instance). Re-deriving every colour live would need touching every mesh.
       modeFond = fondValide(choixFond.value);
       garderReglage("fond", modeFond);
+      encreFond();
       try {
         dessinerFond();
       } catch (e) {
@@ -2801,6 +2970,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   if (boutonReorganiser) boutonReorganiser.addEventListener("click", reorganiser);
   // End of a camera gesture (drag, wheel, pinch): saved 2 s later.
   if (controles && controles.addEventListener) controles.addEventListener("end", planifierCamera);
+  if (reduit && controles && controles.addEventListener) controles.addEventListener("change", passeReduite);
   // Page closed or sent to the background (phone): a last request, which outlives the page.
   function toutEnvoyer() {
     envoyerReglages(true);
@@ -2825,6 +2995,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       majFiltres();
       placerNomsThemes();
       graphe.nodeVisibility(graphe.nodeVisibility()).linkVisibility(graphe.linkVisibility());
+      nappeSale = true;
     });
   });
   majFiltres();
@@ -2883,6 +3054,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         garderMasques();
         majFiltres();
         graphe.nodeVisibility(graphe.nodeVisibility()).linkVisibility(graphe.linkVisibility());
+      nappeSale = true;
       }
       activer(n.id, 1);
       ouvrir(n.id, true);
@@ -2895,6 +3067,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   function dimensionner() {
     graphe.width(el.clientWidth).height(el.clientHeight);
     planifierFond();
+    passeReduite();
   }
   dimensionner();
   if (window.ResizeObserver) new ResizeObserver(dimensionner).observe(el);
@@ -2923,6 +3096,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       if (!graphePret) {
         graphePret = true;
         if (!reduit) requestAnimationFrame(vivre);
+        else passeReduite();
         ecouter();
         // 0.7.2: /?note=<id> (the control panel's "Open the note") opens that note once, when the graph is in.
         try {
