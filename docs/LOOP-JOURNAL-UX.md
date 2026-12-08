@@ -144,3 +144,23 @@ issue, so the `memory_core` "Needs your eye" line and `memglow doctor` still inc
 
 **Lesson.** "Dismiss" is a statement about the reader, not about the data: store it where the
 reader's other choices are stored and leave the audit alone. Key it on identity, not on text.
+
+## Round 6 — say it in the changelog, then run everything
+
+The five kept changes are listed under 0.7.2 in `CHANGELOG.md` (new API fields, the new route,
+the reworded line), and the README's mention of the `memory_core` line uses its new name. Then
+one full `npm test`.
+
+## What was not done
+
+- The dismissal is not sent to the memory server, so `memory_core` and `doctor` still count a
+  dismissed issue.
+- The weekly line of `memory_core` still spells out every zero ("0 split, 0 structure fixes, 0
+  archived…"). Dropping the zero items would pay several times for round 2's added words; it
+  changes a format three tests pin, so it was left for a round of its own.
+- Worker event lines in the panel ("R2 — add-up-line on trip.md", "3 section(s) → archive") are
+  still English sentences from the server: the same cure as round 1 applies.
+- The translations of rounds 1 and 5 in de, es, pt-BR, ja, ko and zh-CN were written by the same
+  model that wrote the code and were not read by a native speaker.
+- The CLI has no localization at all. If it ever gets one, `doctor`'s checks already return
+  `{ id, status }` separately from their text.

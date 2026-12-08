@@ -60,6 +60,24 @@ Three overnight improvement loops (propose → measure on real usage → keep or
 - The first visit frames the whole graph.
 - Fixed: the i18n script URL kept a literal `{{v:…}}` placeholder and was cached for a year.
 
+### UX text loop: the words (docs/LOOP-JOURNAL-UX.md)
+
+- **Structure issues are explained in the panel's language.** `GET /api/maintenance`
+  (`structure.issueList`) sends `code`, `target` and `params` next to the unchanged English
+  `detail`; the panel renders them in all 8 languages and falls back to `detail` for an older
+  server. An index issue (R6) now names the misplaced note.
+- **`memory_core`: "À regarder : 9 structure issues (R1 ×4, R4 ×5)" is now "Needs your eye: 4
+  parts listed in the index (R1), 5 parts listing siblings (R4)".** English like the rest of the
+  digest, each rule in a few words. The weekly line no longer repeats the duplicate count. +1
+  token on the three maintenance lines of the test fixture, +7 when there is no duplicate.
+- **French says "tu" everywhere** (57 strings of the memory page, cost page, assistant and wizard).
+- **Panel: "Open the note" and "Dismiss" on each issue waiting for a decision.** Dismissals are
+  kept by the viewer (`POST /api/maintenance/issue-dismiss`, `control.issuesDismissed` in
+  `/api/setup`) and can be brought back. The memory server's own counts are not changed.
+- **CLI.** `repair-chains` no longer says "repaired" in a dry run and ends with how to apply;
+  `doctor` blames the AI key only when the key was refused; the unknown-command message lists
+  every command. The CLI stays English.
+
 ### Fixed
 - `"a" OR "b"` (quoted phrases joined by OR) returned nothing.
 
