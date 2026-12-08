@@ -149,3 +149,21 @@ test("memory_core \"Needs your eye\" line: plain English, each rule in a few wor
     assert.ok(tok(eye[0]) <= 28, `the line itself: ${tok(eye[0])} tokens`);
   } finally { s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+// ---- French: one voice ----
+
+test("French says \"tu\" everywhere: no vous / votre / vos, no verb in -ez", () => {
+  // The owner is addressed as "tu" in the panel; the memory page and the setup wizard used "vous".
+  const formal = /(?<!\p{L})(vous|votre|vos|vôtre|faites|dites|êtes)(?!\p{L})|(?<!\p{L})\p{L}+ez(?!\p{L})/giu;
+  const notVerbs = new Set(["assez", "chez", "nez", "rez"]);
+  const found = [];
+  for (const k of Object.keys(dicts.fr)) {
+    if (k === "_meta") continue;
+    const vals = typeof dicts.fr[k] === "object" ? Object.values(dicts.fr[k]) : [dicts.fr[k]];
+    for (const v of vals) {
+      const hits = (String(v).match(formal) || []).filter((x) => !notVerbs.has(x.toLowerCase()));
+      if (hits.length) found.push(`${k}: ${hits.join(", ")}`);
+    }
+  }
+  assert.deepStrictEqual(found, []);
+});

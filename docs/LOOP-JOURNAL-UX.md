@@ -66,3 +66,21 @@ buys a line that needs no lookup. `token-diet-071`, `core-perf-*` and `hooks-ses
 **Lesson.** "×" and "·" look free and cost two bytes each; "À" too. A code alone is cheap to send
 and expensive to understand; three words plus the code is the better trade. Pay for added words
 by removing a repeat somewhere else in the same block.
+
+## Round 3 — French says "tu" everywhere
+
+**Before.** The Night Shift panel says "tu" ("À toi de décider", "Demande à ton assistant"); the
+memory page, the cost page, the assistant and the setup wizard said "vous" ("Rechargez la page",
+"Vos grands thèmes"). 57 strings in `fr.json` were formal. The owner says "tu".
+
+**Change.** The 57 strings rewritten in the "tu" form (imperatives included: "Recharge la page",
+"Coche ceux à protéger", "connecte-toi"). Nothing else in them was touched.
+
+**Check.** `test/ux-text.test.js` scans every French string for vous / votre / vos / faites /
+dites / êtes and any word ending in -ez (except assez, chez, nez, rez). Before: 57 strings. After:
+0. Key and placeholder parity across the 8 languages still passes (`test/i18n.test.js`).
+
+**Lesson.** Two people translated two halves of one product. A voice rule that lives only in a
+translator's head drifts; a ten-line test holds it. The first version of the scan flagged
+"requêtes" as "êtes": JavaScript's `\b` only knows ASCII letters, so the boundary has to be
+written with `\p{L}`.
