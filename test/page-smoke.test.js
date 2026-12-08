@@ -26,7 +26,7 @@ function fakeElement(id) {
     querySelector() { return null; }, querySelectorAll() { return []; }, remove() {},
     getBoundingClientRect: () => ({ top: 0, bottom: 600 }),
     getContext: () => ({
-      measureText: () => ({ width: 100 }), fillText() {}, fillRect() {}, beginPath() {}, arc() {}, fill() {}, stroke() {},
+      measureText: () => ({ width: 100 }), fillText() {}, fillRect() {}, beginPath() {}, moveTo() {}, arcTo() {}, closePath() {}, arc() {}, fill() {}, stroke() {},
       createRadialGradient: () => ({ addColorStop() {} }),
       getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {},
     }),
@@ -46,7 +46,7 @@ function fakeThree() {
   class Material { constructor(o) { Object.assign(this, o || {}); this.color = new Color(); this.opacity = (o && o.opacity) || 1; } dispose() {} }
   class Geometry { setAttribute() {} setDrawRange() {} dispose() {} }
   return {
-    Color, Vector2: class {}, Vector3: class {}, SphereGeometry: Geometry, BufferGeometry: Geometry,
+    Color, Vector2: class {}, Vector3: class { set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } project() { return this; } }, SphereGeometry: Geometry, BufferGeometry: Geometry,
     BufferAttribute: class { constructor(a) { this.array = a; } }, MeshBasicMaterial: Material, SpriteMaterial: Material, LineBasicMaterial: Material,
     Mesh: Obj, Group: Obj, Sprite: class extends Obj { constructor(m) { super(null, m); } }, Line: Obj, CanvasTexture: class { dispose() {} }, LinearFilter: 1,
   };
