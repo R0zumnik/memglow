@@ -209,3 +209,14 @@ test("mobile: the back button closes the layer opened last instead of leaving th
   assert.strictEqual(calls.length, before);
   assert.strictEqual(app.setupBackClose({ history: null }), null);
 });
+
+test("mobile: a tap beside a bubble opens the note nearest to the finger", () => {
+  const pts = [{ x: 100, y: 100, d: 50 }, null, { x: 130, y: 100, d: 20 }, { x: 300, y: 300, d: 10 }];
+  assert.strictEqual(app.plusProche(pts, 104, 103, 24), 0, "5 px away: that one");
+  assert.strictEqual(app.plusProche(pts, 122, 100, 24), 2, "nearer to the second");
+  assert.strictEqual(app.plusProche(pts, 200, 200, 24), -1, "nothing within 24 px: the background");
+  assert.strictEqual(app.plusProche(pts, 115, 100, 24), 2, "same distance: the one in front wins");
+  assert.strictEqual(app.plusProche([], 0, 0, 24), -1);
+  // Wired for touch only: a mouse click on the background stays a background click.
+  assert.match(read("public/app.js"), /ev\.pointerType === "touch" \? noteSousLeDoigt\(ev\) : null/);
+});
