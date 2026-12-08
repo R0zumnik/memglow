@@ -35,3 +35,34 @@ audit. Before: 15/15 English. After: 0/15.
 **Lesson.** A sentence built on the server is a sentence in one language. Send the case and its
 values; let the page own the words. Keeping the old string costs nothing and keeps old pages and
 old servers working in both directions.
+
+## Round 2 — the `memory_core` "Needs your eye" line
+
+**Before.** The digest is English; its last line was `À regarder : 9 structure issues (R1 ×4,
+R4 ×5) · 2 possible duplicates (D1).` A French label, and rule codes the AI can only explain by
+guessing. The weekly line above it repeated the same duplicate count.
+
+**Change.** `Needs your eye: 4 parts listed in the index (R1), 5 parts listing siblings (R4), 2
+possible duplicates (D1).` Same name as the panel's section. Each rule gets three to six plain
+words and keeps its code as the handle; an unknown rule falls back to "structure issue (Rx)".
+ASCII only. "stuck" and "last AI error" (which carry their own commas) are set apart with "; ".
+When the line gives the duplicate count, the weekly line no longer repeats it (same rule 0.7.1
+applied to the structure count).
+
+**Check.** Tokens with the repository's estimator, ceil(UTF-8 bytes / 4), on a fixture with 4 R1,
+5 R4, 2 D1 (`test/ux-text.test.js` pins the exact line and the budget):
+
+| | before | after |
+|---|---|---|
+| the line alone | 20 tokens (80 bytes) | 27 tokens (108 bytes) |
+| the three maintenance lines | 62 tokens (245 bytes) | 63 tokens (250 bytes) |
+| whole digest (fixture) | 112 | 113 |
+
+Without any duplicate there is nothing to de-duplicate and the cost is the full difference:
+`À regarder : 9 structure issues (R1 ×4, R4 ×5).` 13 tokens, the new line 20 (+7). With one rule
+only (`3 orphan notes (R5)`) the new line is shorter: 11 to 9. Kept: +1 to +7 tokens per session
+buys a line that needs no lookup. `token-diet-071`, `core-perf-*` and `hooks-session-core` pass.
+
+**Lesson.** "×" and "·" look free and cost two bytes each; "À" too. A code alone is cheap to send
+and expensive to understand; three words plus the code is the better trade. Pay for added words
+by removing a repeat somewhere else in the same block.

@@ -133,9 +133,9 @@ test("ENAMETOOLONG on write: no AI retry, outcome cached, backed off, and surfac
     const st = w.status();
     assert.strictEqual(st.stuck.length, 1, "same failure 3 scans in a row is surfaced");
     assert.match(st.stuck[0].message, /write-error/);
-    // ...and it reaches the memory_core "À regarder" line
+    // ...and it reaches the memory_core "Needs your eye" line
     srv.autoSplit.status = () => st;
-    const line = srv.tools.call("memory_core", {}).content[0].text.split("\n").find((l) => l.startsWith("À regarder"));
+    const line = srv.tools.call("memory_core", {}).content[0].text.split("\n").find((l) => l.startsWith("Needs your eye"));
     assert.match(line || "", /1 stuck/);
     srv.writer.writeAtomic = realWrite;
   } finally { cleanup(); }

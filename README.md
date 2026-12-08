@@ -1445,7 +1445,7 @@ model, … }`. `test/auto-archive.test.js`.
 Since 0.6.0 duplicates no longer call an AI and nothing is ever merged. When the **structure guardian**
 is on, its audit lists candidate pairs as rule **D1 "possible duplicate"**, with a score, in
 `GET /api/maintenance` (`structure.issueList`, `structure.duplicates`), the control panel and the
-`memory_core` "À regarder" line. The pairs come from a cheap lexical pre-filter (title / description /
+`memory_core` "Needs your eye" line. The pairs come from a cheap lexical pre-filter (title / description /
 id word overlap: at least 3 shared significant words covering 70 % of the shorter side, generic words,
 bare numbers and dates dropped, never across two different declared themes or a hub and its own part,
 never a `feedback-*` against a `project-*` note). What to do with a pair is your call.

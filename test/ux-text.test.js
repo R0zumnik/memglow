@@ -107,3 +107,45 @@ test("structure issues: the viewer re-validates the structured half it reads fro
   assert.deepStrictEqual(Object.keys(got.params).sort(), ["hub", "n", "part"]);
   assert.strictEqual(got.params.part.length, 300);
 });
+
+// ---- memory_core: the line the AI reads at every session start ----
+
+test("memory_core \"Needs your eye\" line: plain English, each rule in a few words with its code, counts said once, within its token budget", async () => {
+  const os = require("os");
+  const { createMemoryServer } = require("../memory-server/memglow-memory-server");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "memglow-ux-core-"));
+  const w = (n, t) => fs.writeFileSync(path.join(dir, n), t);
+  // 4 parts the index lists directly (R1), 5 parts naming their siblings (R4), 2 look-alike pairs (D1).
+  let idx = "---\ntitle: MEMORY\n---\n\n## Work\n\n- [[hub]] — the hub\n- [[dup-a]] — a\n- [[dup-b]] — b\n- [[dup-c]] — c\n- [[dup-d]] — d\n";
+  let hub = "---\ntitle: hub\n---\n\n## Parts\n";
+  for (let i = 1; i <= 5; i++) {
+    hub += `- [[p${i}]] — part ${i}\n`;
+    if (i <= 4) idx += `- [[p${i}]] — part ${i}\n`;
+    const sib = [1, 2, 3, 4, 5].filter((j) => j !== i).slice(0, 2).map((j) => `[[p${j}]]`).join(" ");
+    w(`p${i}.md`, `---\ntitle: p${i}\npart_of: hub\n---\n\nUp: [[hub]]\n\n- ${sib}\n`);
+  }
+  w("MEMORY.md", idx); w("hub.md", hub);
+  w("dup-a.md", "---\ntitle: Espresso Grind Timing Notes\ndescription: Grind size and timing notes for espresso brewing\n---\n\nbody\n");
+  w("dup-b.md", "---\ntitle: Espresso Grind Timing Guide\ndescription: Grind size and timing guide for espresso brewing\n---\n\nbody\n");
+  w("dup-c.md", "---\ntitle: Garden Tomato Watering Schedule Notes\ndescription: Watering schedule notes for garden tomato beds\n---\n\nbody\n");
+  w("dup-d.md", "---\ntitle: Garden Tomato Watering Schedule Guide\ndescription: Watering schedule guide for garden tomato beds\n---\n\nbody\n");
+  const s = createMemoryServer({ root: dir, watch: false, pollMs: 0, readOnly: false, structure: { enabled: true } });
+  try {
+    await s.structure.scanOnce();
+    const text = s.tools.call("memory_core", {}).content[0].text;
+    const tail = text.split("\n").filter((l) => /^(maintenance|Needs your eye)/.test(l));
+    const eye = tail.filter((l) => l.startsWith("Needs your eye: "));
+    assert.strictEqual(eye.length, 1, text);
+    assert.strictEqual(eye[0], "Needs your eye: 4 parts listed in the index (R1), 5 parts listing siblings (R4), 2 possible duplicates (D1).");
+    assert.match(eye[0], /^[\x20-\x7e]+$/, "ASCII only: no French label, no × or · (each costs more bytes than it shows)");
+    assert.ok(!/À regarder/.test(text));
+    assert.strictEqual((text.match(/possible duplicate/g) || []).length, 1, "the duplicate count is said once, not on the weekly line too");
+    assert.ok(!/structure issues?,/.test(tail.join("\n")), "the per-rule counts replace the bare total");
+    // Budget, with the repository's estimator (ceil(UTF-8 bytes / 4)). The 0.7.1 wording of the
+    // same three lines ("À regarder : 9 structure issues (R1 ×4, R4 ×5) · 2 possible duplicates
+    // (D1).") measured 62 tokens on this fixture.
+    const tok = (x) => Math.ceil(Buffer.byteLength(x) / 4);
+    assert.ok(tok(tail.join("\n")) <= 64, `maintenance tail: ${tok(tail.join("\n"))} tokens`);
+    assert.ok(tok(eye[0]) <= 28, `the line itself: ${tok(eye[0])} tokens`);
+  } finally { s.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
