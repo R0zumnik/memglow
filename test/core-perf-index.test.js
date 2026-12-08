@@ -27,16 +27,24 @@ function naiveSnippet(note, qterms) {
   if (!qterms.length) return "";
   const want = [...new Set(qterms)];
   const lines = note.lines;
-  let best = -1, bestHits = 0;
+  // Engine loop 2, round 1: a query word the title or file name shows counts for a quarter, and
+  // a generated "Up: [[hub]]" line is only used when no other line holds a query word.
+  const inTitle = new Set(terms(note.title + " " + String(note.base || "").replace(/[-_.]+/g, " ")));
+  let best = -1, bestHits = 0, crumb = -1;
   lines.forEach((line, li) => {
     const ts = new Set(terms(line));
     let hits = 0;
     for (const q of want) {
-      if (ts.has(q)) hits += 1;
-      else if (q.length >= 3 && [...ts].some((t) => t !== q && t.startsWith(q))) hits += 0.6;
+      const w = inTitle.has(q) ? 0.25 : 1;
+      if (ts.has(q)) hits += w;
+      else if (q.length >= 3 && [...ts].some((t) => t !== q && t.startsWith(q))) hits += 0.6 * w;
     }
-    if (hits > bestHits) { bestHits = hits; best = li; }
+    if (hits > bestHits) {
+      if (/^\s*Up:\s*\[\[/.test(line)) { if (crumb < 0) crumb = li; return; }
+      bestHits = hits; best = li;
+    }
   });
+  if (best < 0) best = crumb;
   const text = best >= 0 ? lines[best].trim() : "";
   return text ? clip(text.replace(/\s+/g, " "), want, 200) : "";
 }
