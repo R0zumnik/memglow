@@ -220,3 +220,30 @@ test("mobile: a tap beside a bubble opens the note nearest to the finger", () =>
   // Wired for touch only: a mouse click on the background stays a background click.
   assert.match(read("public/app.js"), /ev\.pointerType === "touch" \? noteSousLeDoigt\(ev\) : null/);
 });
+
+test("mobile: a long list of the Memory cost tile folds to five rows and a '+ n more.' button", () => {
+  const cost = require("../public/cost.js");
+  const mk = (n, cls) => {
+    const classes = new Set(cls || []);
+    const parent = { inserted: [], insertBefore(b, ref) { this.inserted.push([b, ref]); } };
+    return { children: Array.from({ length: n }, () => ({ tagName: "LI" })), nextSibling: "next", parentNode: parent,
+      classList: { add: (c) => classes.add(c), contains: (c) => classes.has(c) }, classes };
+  };
+  const long = mk(12), short = mk(5), arch = mk(30, ["mg-arch__list"]), again = mk(9);
+  const root = { querySelectorAll: (sel) => { assert.strictEqual(sel, ".mg-cost__list"); return [long, short, arch, again]; } };
+  const doc = { createElement: (tag) => ({ tag, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } }) };
+  cost.costFold(root, (k, v) => k + ":" + v.n, { 3: true }, doc);
+  assert.ok(long.classes.has("mg-cost__list--folded"));
+  const [btn, ref] = long.parentNode.inserted[0];
+  assert.strictEqual(btn.textContent, "cost.moreCount:7");
+  assert.strictEqual(btn.attrs["data-unfold"], "0");
+  assert.strictEqual(btn.className, "bn-btn mg-cost__more");
+  assert.strictEqual(ref, "next", "the button comes right after its list");
+  assert.ok(!short.classes.has("mg-cost__list--folded"), "five rows: nothing to fold");
+  assert.ok(!arch.classes.has("mg-cost__list--folded"), "the archive list stays whole");
+  assert.ok(!again.classes.has("mg-cost__list--folded"), "a list the reader unfolded stays unfolded after a redraw");
+  // Phone only: outside the media queries the button is hidden and the class does nothing.
+  const css = read("public/app.css");
+  assert.match(css, /\n\.bn-btn\.mg-cost__more \{ display: none; \}/);
+  assert.match(css, /@media [^{]*\{\s*\.mg-cost__list--folded > li:nth-child\(n\+6\) \{ display: none; \}/);
+});

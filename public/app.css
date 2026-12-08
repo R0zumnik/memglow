@@ -666,6 +666,8 @@ a { color: var(--bn-accent-teal); }
 .mg-cost__plan { margin: 4px 0 0; color: var(--bn-ink); overflow-wrap: anywhere; }
 .mg-cost__part em { font-style: normal; color: var(--bn-ink-dim); }
 .mg-cost__copy { margin: 2px 8px 4px; min-height: 28px; font-size: 12px; }
+/* "+ n more." (cost.js, costFold): only shown on a phone, see FOLD at the end of this file. */
+.bn-btn.mg-cost__more { display: none; }
 .mg-cost__copy--done { border-color: var(--bn-accent-teal); color: var(--bn-accent-teal); }
 .mg-cost__manual { display: block; width: calc(100% - 16px); margin: 4px 8px; min-height: 120px; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bn-surface); color: var(--bn-ink); border: 1px solid var(--bn-line); border-radius: 8px; }
 .mg-cost__offscreen { position: fixed; top: 0; left: -9999px; opacity: 0; }
@@ -863,4 +865,13 @@ a.bn-btn { text-decoration: none; }
   .mem-options__section > legend, .mem-journal__groupe, .mg-cost__table thead th, .mg-ai__kind, .mg-setup__tag, .mg-setup__lock,
   .mg-ai__hunk, .mg-setup__code { font-size: 13px; }
   .mg-ai__extra select, .mg-ai__extra textarea { font-size: 16px; }
+}
+
+/* ==========================================================================
+   FOLD — phone only: a list of the Memory cost tile shows five rows and "+ n more." (cost.js,
+   costFold). With a real memory the tile ran for thirty screens. Above 640 px every row shows.
+   ========================================================================== */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .mg-cost__list--folded > li:nth-child(n+6) { display: none; }
+  .bn-btn.mg-cost__more { display: inline-flex; margin: 4px 8px 8px; }
 }
