@@ -213,6 +213,12 @@ var EN_CONTROL = {
   "panel.issueCopy": "Copy for your assistant",
   "panel.issueCopied": "Copied",
   "panel.issueCopyFailed": "Could not copy",
+  "panel.issueOpen": "Open the note",
+  "panel.issueOpenTitle": "Open “{note}” in the memory graph",
+  "panel.issueDismiss": "Dismiss",
+  "panel.issueDismissTitle": "Takes this off the list. memglow keeps checking it; you can bring it back below.",
+  "panel.issueRestore": "Bring back",
+  "panel.issuesDismissed": "Dismissed by you: {n}",
   "panel.issuePrompt": "In my memory, about the note “{note}”: {title} ({rule}{detail}). {todo}",
   "panel.issueAuthTitle": { one: "AI key refused, {n} worker paused", other: "AI key refused, {n} workers paused" },
   "panel.issueSuggestions": { one: "{n} tidy-up suggestion is waiting on the memory page", other: "{n} tidy-up suggestions are waiting on the memory page" },
@@ -535,6 +541,12 @@ function controlModel(d, now) {
       });
     }
   }
+  // What the owner dismissed (kept by the viewer, { rule, note, target }) leaves the list and its
+  // counts; it stays reachable, folded, with a way back.
+  var gone = {};
+  (Array.isArray(c.issuesDismissed) ? c.issuesDismissed : []).forEach(function (x) { if (x) gone[cIssueKey(x)] = true; });
+  var dismissed = issues.filter(function (i) { return !i.fixable && gone[cIssueKey(i)]; });
+  issues = issues.filter(function (i) { return i.fixable || !gone[cIssueKey(i)]; });
   issues.sort(function (a, b) { return (a.fixable ? 1 : 0) - (b.fixable ? 1 : 0); });
   var review = issues.filter(function (i) { return !i.fixable; }).length;
   var lastPass = null, nextPass = null;
@@ -552,7 +564,7 @@ function controlModel(d, now) {
   return {
     now: now, kind: kind, mm: mm, ms: ms, up: up, hasEvents: !!ev, eventsError: d.events && d.events.configured && !d.events.ok ? d.events.error || "" : "",
     workers: workers, paused: paused, running: running, anyOn: anyOn, auth: auth, prov: prov, provState: provState,
-    weekly: wk, days: (ev && ev.days) || [], tidied: tidied, issues: issues, review: review, lastPass: lastPass, nextPass: nextPass,
+    weekly: wk, days: (ev && ev.days) || [], tidied: tidied, issues: issues, dismissed: dismissed, review: review, lastPass: lastPass, nextPass: nextPass,
     suggestions: d.maintenance && Array.isArray(d.maintenance.items) ? d.maintenance.items.length : 0,
     waiting: review + (auth ? 1 : 0),
     clientTokens: ct, byDay: byDay, saved7: saved7, saved30: sum(byDay),
@@ -827,6 +839,12 @@ function cRuleDo(rule, T) {
   var k = "panel.ruleDo." + rule, v = T(k);
   return v === k ? T("panel.ruleDo.other") : v;
 }
+/** What names an issue across scans and wordings: its rule, its note, the other note involved. */
+function cIssueKey(it) { return (it.rule || "") + "\n" + (it.note || "") + "\n" + (it.target || ""); }
+/** The same, as the body of POST /api/maintenance/issue-dismiss (in a data- attribute). */
+function cIssueRef(it) { return JSON.stringify({ rule: it.rule || "", note: it.note || "", target: it.target || "" }); }
+/** The note worth opening: the one that has to change (the part an index line names), else the issue's own note. */
+function cIssueOpenId(it) { return (it.rule === "R1" || it.rule === "R6") && it.target ? it.target : it.note || ""; }
 /**
  * Why this note is listed, in the reader's language: the server sends { code, params } next to its
  * English `detail`; a code this page has no sentence for (a newer server) or no code at all (an
@@ -851,26 +869,39 @@ function controlIssuePrompt(it, T) {
  */
 function controlRenderIssues(m, T, lang) {
   T = T || defaultControlT;
-  var items = [], auto = [];
+  var items = [], auto = [], hidden = [];
+  var open = function (it) {
+    var id = cIssueOpenId(it);
+    return id ? '<a class="btn btn--small" href="/?note=' + cEsc(encodeURIComponent(id)) + '" title="' + cEsc(T("panel.issueOpenTitle", { note: id })) + '">' + cEsc(T("panel.issueOpen")) + '</a>' : "";
+  };
+  var headOf = function (it) {
+    return '<span class="issue__bar" aria-hidden="true"></span><div><h4>' + cEsc(cRuleName(it.rule, T)) + ' <span class="tag">' + cEsc(it.rule || "?") + '</span></h4><p><b>' + cEsc(it.note) + '</b>' + (cIssueDetail(it, T) ? " " + cEsc(cIssueDetail(it, T)) : "") + '</p>';
+  };
   if (m.auth) {
     items.push('<li class="issue issue--crit"><span class="issue__bar" aria-hidden="true"></span><div><h4>' + cEsc(T("panel.issueAuthTitle", { n: m.paused.length })) + '</h4><p>' +
       cEsc(cSentence(m.auth.message)) + '</p></div><div class="issue__acts"><a class="btn btn--danger-solid" href="#provider">' + cEsc(T("panel.bannerAuthBtn")) + '</a></div></li>');
   }
   m.issues.forEach(function (it) {
-    var head = '<span class="issue__bar" aria-hidden="true"></span><div><h4>' + cEsc(cRuleName(it.rule, T)) + ' <span class="tag">' + cEsc(it.rule || "?") + '</span></h4><p><b>' + cEsc(it.note) + '</b>' + (cIssueDetail(it, T) ? " " + cEsc(cIssueDetail(it, T)) : "") + '</p>';
+    var head = headOf(it);
     if (it.fixable) {
       auto.push('<li class="issue issue--auto">' + head + '</div><div class="issue__acts">' + cChip("", cEsc(T("panel.issueFixable"))) + '</div></li>');
     } else {
       items.push('<li class="issue issue--warn">' + head + '<p class="issue__do"><b>' + cEsc(T("panel.issueDo")) + '</b> ' + cEsc(cRuleDo(it.rule, T)) + '</p></div>' +
         '<div class="issue__acts">' + cChip("warn", cEsc(T("panel.issueReview"))) +
-        '<button type="button" class="btn btn--small" data-copy="' + cEsc(controlIssuePrompt(it, T)) + '">' + cEsc(T("panel.issueCopy")) + '</button></div></li>');
+        '<button type="button" class="btn btn--small" data-copy="' + cEsc(controlIssuePrompt(it, T)) + '">' + cEsc(T("panel.issueCopy")) + '</button>' + open(it) +
+        '<button type="button" class="btn btn--small" data-issue-dismiss="' + cEsc(cIssueRef(it)) + '" title="' + cEsc(T("panel.issueDismissTitle")) + '">' + cEsc(T("panel.issueDismiss")) + '</button></div></li>');
     }
+  });
+  (m.dismissed || []).forEach(function (it) {
+    hidden.push('<li class="issue issue--auto">' + headOf(it) + '</div><div class="issue__acts">' + open(it) +
+      '<button type="button" class="btn btn--small" data-issue-restore="' + cEsc(cIssueRef(it)) + '">' + cEsc(T("panel.issueRestore")) + '</button></div></li>');
   });
   if (m.suggestions) {
     items.push('<li class="issue issue--auto"><span class="issue__bar" aria-hidden="true"></span><div><h4>' + cEsc(T("panel.issueSuggestions", { n: m.suggestions })) + '</h4></div>' +
       '<div class="issue__acts"><a class="btn" href="/">' + cEsc(T("panel.issueSuggestionsLink")) + '</a></div></li>');
   }
   var folded = auto.length ? '<details class="more" data-keep="issues-auto"><summary>' + cEsc(T("panel.issuesAuto", { n: auto.length })) + '</summary><ul class="issues">' + auto.join("") + '</ul></details>' : "";
+  if (hidden.length) folded += '<details class="more" data-keep="issues-dismissed"><summary>' + cEsc(T("panel.issuesDismissed", { n: hidden.length })) + '</summary><ul class="issues">' + hidden.join("") + '</ul></details>';
   if (!items.length) return '<p class="empty">' + cIcon("check", 18, 2.4) + '<span>' + cEsc(T("panel.issuesEmpty")) + '</span></p>' + folded;
   var head = items.slice(0, ISSUES_SHOWN), rest = items.slice(ISSUES_SHOWN);
   return '<ul class="issues">' + head.join("") + '</ul>' +
@@ -1194,7 +1225,7 @@ if (typeof module !== "undefined" && module.exports) {
     controlAgo: controlAgo, controlSourceText: controlSourceText, controlEventClass: controlEventClass, controlModel: controlModel,
     controlLanesSvg: controlLanesSvg, controlSparkSvg: controlSparkSvg, controlMiniBars: controlMiniBars, controlBarsSvg: controlBarsSvg,
     controlRenderBanner: controlRenderBanner, controlRenderHero: controlRenderHero, controlRenderVitals: controlRenderVitals,
-    controlRenderLedger: controlRenderLedger, controlRenderIssues: controlRenderIssues, cIssueDetail: cIssueDetail, controlIssuePrompt: controlIssuePrompt, controlRenderSteps: controlRenderSteps, controlRenderWorkers: controlRenderWorkers,
+    controlRenderLedger: controlRenderLedger, controlRenderIssues: controlRenderIssues, cIssueDetail: cIssueDetail, cIssueKey: cIssueKey, cIssueOpenId: cIssueOpenId, controlIssuePrompt: controlIssuePrompt, controlRenderSteps: controlRenderSteps, controlRenderWorkers: controlRenderWorkers,
     controlRenderMaintenance: controlRenderMaintenance, controlRenderSavings: controlRenderSavings, controlRenderProvider: controlRenderProvider,
     controlLeverRow: controlLeverRow, controlRenderLevers: controlRenderLevers, controlCollectProxy: controlCollectProxy,
     controlRenderSchedule: controlRenderSchedule, controlCollectMaintTuning: controlCollectMaintTuning,
@@ -1392,6 +1423,18 @@ if (typeof module !== "undefined" && module.exports) {
     }
     var copy = b.getAttribute("data-copy");
     if (copy != null) { copyText(copy, b); return; }
+    // "Dismiss" / "Bring back": the viewer remembers it (never the browser), then the list redraws.
+    var off = b.getAttribute("data-issue-dismiss"), back = b.getAttribute("data-issue-restore");
+    if (off != null || back != null) {
+      var ref; try { ref = JSON.parse(off != null ? off : back); } catch (e2) { return; }
+      ref.dismissed = off != null;
+      b.disabled = true;
+      send("POST", "/api/maintenance/issue-dismiss", ref).then(function (j) {
+        if (last && last.setup && last.setup.control) last.setup.control.issuesDismissed = j.dismissed || [];
+        render();
+      }).catch(function (err) { b.disabled = false; b.textContent = failText(err); });
+      return;
+    }
     var key = b.getAttribute("data-reset-lever");
     if (key) { var d = {}; d[key] = null; saveProxy(d); return; }
     if (b.id === "mg-control-run-now") {

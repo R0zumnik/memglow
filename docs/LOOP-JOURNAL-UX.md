@@ -112,3 +112,35 @@ unknown-command message is compared with the commands `run()` dispatches),
 
 **Lesson.** A summary line written for the applied case and reused for the dry run lies in the
 dry run. Read each message in every state it can appear in, not only the one it was written for.
+
+## Round 5 — "Open the note" and "Dismiss" on each decision
+
+**Before.** An issue waiting for a decision offered one action, "Copy for your assistant". There
+was no way to look at the note, and no way to say "I have seen this, leave it": a possible
+duplicate the owner had judged fine stayed in the list and in the badge forever.
+
+**Change.**
+- *Open the note*: a link to `/?note=<id>`; the memory page opens that note once its graph is in
+  (seven lines in `public/app.js`). For an index issue (R1, R6) it opens the part the line names,
+  not the index.
+- *Dismiss* / *Bring back*: `POST /api/maintenance/issue-dismiss { rule, note, target, dismissed }`
+  on the viewer, same guards as the existing dismiss route. Kept in
+  `<dataDir>/structure-issues-dismissed.json` (500 entries at most), handed back to the page in
+  `/api/setup` as `control.issuesDismissed`. A dismissed issue leaves the list and the badge and
+  sits in a folded "Dismissed by you: n" group with "Bring back". An issue is named by rule, note
+  and target, never by its wording, so a reworded sentence does not bring it back. What memglow
+  fixes alone cannot be dismissed. No CSS was added: existing classes only.
+- 6 new strings x 8 languages.
+
+**Check.** `test/ux-text.test.js`: rendering (links, counts, the folded group, the empty state),
+the store (validation, read back from disk, reversible) and the route (403 without the header,
+400 on a bad body, visible in `/api/setup`, undone). In headless Chromium, French and English,
+1280 and 390 px: 6 decisions, 6 links, 6 buttons, no horizontal overflow, no English sentence;
+clicking Dismiss gives 5 buttons, badge 5, 1 "Bring back"; clicking that gives 6 again.
+Screenshots: `r5-issues-*.png` in the job's `design/ux2-loop/` folder.
+
+**Limit, on purpose.** The dismissal lives in the viewer. The memory server still counts the
+issue, so the `memory_core` "Needs your eye" line and `memglow doctor` still include it.
+
+**Lesson.** "Dismiss" is a statement about the reader, not about the data: store it where the
+reader's other choices are stored and leave the audit alone. Key it on identity, not on text.

@@ -2924,6 +2924,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         graphePret = true;
         if (!reduit) requestAnimationFrame(vivre);
         ecouter();
+        // 0.7.2: /?note=<id> (the control panel's "Open the note") opens that note once, when the graph is in.
+        try {
+          var voulu = new URLSearchParams(window.location.search).get("note");
+          if (voulu && parId[voulu]) ouvrir(voulu, true);
+        } catch (e) { /* no URLSearchParams: the page opens as usual */ }
       }
       try {
         document.dispatchEvent(new CustomEvent("memglow:pret"));
