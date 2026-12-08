@@ -3,6 +3,9 @@
 // a 400-note synthetic corpus (accented FR text, NFD, ligatures, Greek, CRLF…) is compared with a
 // snapshot taken with the search code of 0.4.10.1 (test/fixtures/ranking-golden.json): same
 // notes, same order, same kind and match snippet, same score (to 1e-9, relative).
+// 2026-12-08 (engine loop, round 2.1): the excerpt choice changed on purpose (title words weigh
+// less, a breadcrumb line comes last); 293 of the 1863 `m` fields were re-recorded, with every
+// order, kind, total and score checked identical first.
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
