@@ -239,3 +239,29 @@ stubs completed, the three pass. The fourth is not from this loop and is left as
 `memory-server-http.test.js`, "HTTP /api/maintenance (0.5.4)…" — the auto-split status now
 carries a `stuck` key the test's expected shape does not list (files untouched by this branch).
 Lesson: run the page smoke test with every change to `public/app.js`, not only `app.test.js`.
+
+## 0.7.2 review — the draw-call increase, measured apart
+
+The +14 % on zoom was checked by an independent pass: same notes (543, five themes), fresh
+instance, 1280 × 720, draw calls counted per frame at three moments — the opening view, after six
+wheel notches in, and after zooming far out until everything is in the frustum (which counts the
+objects that exist).
+
+| | 0.7.1 | after the loop | with the fix below |
+|---|---|---|---|
+| everything in view (= objects) | 1872 | 1872 | 1828 |
+| opening view | 1778–1797 | 1871 | 1850–1855 |
+| six notches in | 1425 | 1822 | 1821 |
+
+- **No object was added**: 1872 = 1872. The count is stable to ±1 from frame to frame, so the
+  ±7 % "spread" of the rounds was not noise either: it was how much of the graph each run's camera
+  happened to crop.
+- **The increase is real, and it is the framing of round 6**: 0.7.1 opened on a cropped graph
+  (about 5 % of the objects outside the frustum); the framed view shows all of it, and the same
+  zoom gesture, starting further out, ends further out (+28 % at that point). More is drawn
+  because more is shown. Undoing it would undo the framing.
+- **What was avoidable, fixed**: a sub-theme name faded out by the declutter or by distance was
+  still drawn at opacity 0. Its material is now switched off (as the links already do): −1 % at
+  the opening view, −2.3 % from afar. It also covers note names in "all names" mode.
+- Console errors: 0 on every run, CSP unchanged. The real reduction is still idea 1 below the
+  final rubric (one `LineSegments` for the links at rest).

@@ -232,6 +232,10 @@ test("sub-theme names: a floor on their on-screen height, bigger for a bigger gr
   const h = M.hauteurNom(4.4, 12, 2000, 0.4, 600);
   assert.ok(Math.abs(h * 300 / (2000 * 0.4) - 12) < 1e-9);
   assert.strictEqual(M.hauteurNom(4.4, 12, 0, 0.4, 600), 4.4, "no distance yet: base height");
+  // A name faded out (too far, or decluttered) costs no draw call: its material is switched off,
+  // not only made transparent (the renderer draws an object at opacity 0).
+  const boucle = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function vivre(t)")[1].split("function majLiens")[0];
+  assert.match(boucle, /nom\.material\.opacity = op;\s*(\/\/[^\n]*\s*)*nom\.material\.visible = op > 4e-3;/);
 });
 
 test("sub-theme names: the heaviest wins, overlapping names are dropped, empty boxes never shown", () => {
