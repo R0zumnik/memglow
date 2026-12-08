@@ -179,6 +179,7 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
   // or lazily by the first GET /api/maintenance (tests, and any other caller of createServer()
   // directly) — exactly like cost()/alwaysLoaded() already only scan once actually requested.
   const maintenanceStore = maintenanceLib.createMaintenanceStore({ dir: dataDir });
+  const issueDismissStore = maintenanceLib.createIssueDismissStore({ dir: dataDir });
   const maintenanceScheduler = maintenanceLib.createScheduler({
     memory, config, dataDir, everyHours: config.maintenanceEveryHours, store: maintenanceStore,
     log: (m) => console.log("[memglow] maintenance " + m),
@@ -510,6 +511,7 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
       return setupLib.publicSetup({
         config, saved: setupStore.read(), env: runEnv, dataDir, memglowHome, req, usage,
         maintenanceGeneratedAt: maintenanceStore.read().generatedAt, memoryServer, memoryMaintenance, proxySeen,
+        issuesDismissed: issueDismissStore.list(),
       });
     } catch (e) { console.error("[memglow] /api/setup: publicSetup failed:", e.message); return { error: "not available" }; }
   };
@@ -787,6 +789,20 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
         const id = body && typeof body.id === "string" ? body.id : "";
         if (!/^(archive|split|indexTrim)-[0-9a-f]{16}$/.test(id)) return json(res, 400, { error: "bad id" });
         return json(res, 200, maintenanceStore.dismiss(id));
+      });
+    }
+
+    // 0.7.2 (control panel, "Needs your eye"): dismiss a structure issue, or bring it back
+    // ({ rule, note, target, dismissed: true|false }). Same guard as the route above. Only edits
+    // memglow's own bookkeeping in the data folder: never a note, never the memory server.
+    if (p === "/api/maintenance/issue-dismiss" && req.method === "POST") {
+      if (!viewerAllowed(req)) { req.resume(); return unauthorized(); }
+      if (!sameOriginWrite(req)) { req.resume(); return json(res, 403, { error: "forbidden" }); }
+      if (!maintRateOk()) { req.resume(); headers(res, { "Retry-After": "10" }); return json(res, 429, { error: "too many requests" }); }
+      return readJson(req, res, 1024, (body) => {
+        const issue = issueDismissStore.validIssue(body);
+        if (!issue || typeof body.dismissed !== "boolean") return json(res, 400, { error: "bad issue" });
+        return json(res, 200, { dismissed: issueDismissStore.set(issue, body.dismissed) });
       });
     }
 

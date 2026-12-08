@@ -556,7 +556,7 @@ test("createStructureWorker: status() reports issue counts by rule, lastScan/nex
     // ISSUE_LIST_MAX here) and every entry is a plain, bounded object.
     assert.ok(Array.isArray(s.issueList));
     assert.strictEqual(s.issueList.length, s.issues.total);
-    for (const it of s.issueList) assert.deepStrictEqual(Object.keys(it).sort(), ["detail", "fixable", "note", "rule"]);
+    for (const it of s.issueList) assert.deepStrictEqual(Object.keys(it).sort(), ["code", "detail", "fixable", "note", "params", "rule", "target"]);
     const events = w.recentEvents();
     assert.ok(events.some((e) => e.kind === "fix" && e.note === "loose"));
 
