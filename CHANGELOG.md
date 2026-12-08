@@ -56,6 +56,14 @@ related maintenance bugs. Automatic maintenance stays zero-loss and add-only.
   0.451; no other score moved. 26 searches rank the note used higher, 13 lower (mostly by one or
   two places: notes several phrasings agreed on at middling ranks).
 
+### Engine loop: ranking (docs/LOOP-JOURNAL-ENGINE.md)
+
+- **Title search** (`search_type: "title"`): when no title holds every word, the titles holding some
+  of them are listed instead of an empty page ("MEMORY index" → the note titled "MEMORY").
+- **Usage boost**: scaled by the share of the query's words learned for the note; default cap 1 → 4.
+- **Fixed: quoted phrases joined by `OR` are alternatives** (`"a b" OR "c d"` returned nothing unless
+  one note held every phrase). Phrases without `OR`, `AND` and `NOT` are unchanged.
+
 ### Token loop: what a lookup pays (docs/LOOP-JOURNAL-TOKENS.md)
 
 - **`memglow eval` measures whether the answer is still reachable.** Each read of the transcripts keeps

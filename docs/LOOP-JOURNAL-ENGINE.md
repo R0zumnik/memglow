@@ -144,6 +144,8 @@ Held-out: strict 33.3 / 52.9 / 74.5 / 0.462, family 49.0 / 64.7 / 84.3 / 0.596.
   improved: not kept by the loop. The patch is ready to apply
   (`~/.memglow/eval/engine-loop/round8-or-phrase-groups.patch` on the NAS) and should go in as an
   ordinary bug fix with its own test, decided by a person, not by this score.
+- **Follow-up (0.7.2 review).** Applied as an ordinary bug fix, with its own unit test
+  (`test/engine-loop.test.js`, "round 8"); the scorecard is identical before and after (+0 −0).
 - **Lesson.** The eval measures what was asked often. A correctness bug on a rare syntax needs
   a unit test, not a scorecard; the loop must not be the only door a fix can come through.
 
@@ -158,7 +160,7 @@ apart from the shared one, as `baseline-engine-loop.json` in the private eval fo
 Stopped because four scoring formulas in a row landed inside the noise. What is left to try,
 best first:
 
-1. Apply round 8's patch as a plain bug fix (with a unit test).
+1. ~~Apply round 8's patch as a plain bug fix (with a unit test).~~ Done in the 0.7.2 review.
 2. Snippets of parts: the line chosen is often the "Up: [[hub]] — split on …" breadcrumb,
    because the hub's name holds the query's words. It tells the assistant nothing about which
    sibling to open, and choosing among siblings is where the remaining misses are. Needs a
