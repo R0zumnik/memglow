@@ -1656,6 +1656,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         if (nom && nom.visible) {
           var op = opaciteNom(dist, seuilNoms) * (n.__nomRelais ? n.__nomK : 1);
           if (nom.material.opacity !== op) nom.material.opacity = op;
+          // A name faded out (too far, or decluttered) is not drawn at all: at opacity 0 the
+          // renderer would still issue its draw call (same rule as the links, majLiens).
+          nom.material.visible = op > 4e-3;
         }
       }
     }
