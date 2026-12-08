@@ -167,3 +167,29 @@ test("French says \"tu\" everywhere: no vous / votre / vos, no verb in -ez", () 
   }
   assert.deepStrictEqual(found, []);
 });
+
+// ---- CLI (English only: no command of the CLI is localized, so the check is the wording) ----
+
+test("doctor: a worker's error is only blamed on the AI key when the key was refused", () => {
+  const doctor = require("../lib/doctor");
+  assert.match(doctor.workerFix("401 Invalid bearer token"), /AI key was refused/);
+  assert.match(doctor.workerFix("Failed to authenticate"), /AI key was refused/);
+  for (const [msg, want] of [["fetch failed: ETIMEDOUT", /could not reach the AI provider/], ["429 rate limit", /quota or billing/], ["unexpected end of JSON", /memory server's log/]]) {
+    assert.match(doctor.workerFix(msg), want, msg);
+    assert.doesNotMatch(doctor.workerFix(msg), /key was refused/, msg);
+  }
+});
+
+test("CLI: the unknown-command message names every command the CLI runs", async () => {
+  const cli = require("../bin/memglow");
+  const src = fs.readFileSync(path.join(__dirname, "..", "bin", "memglow.js"), "utf8");
+  const commands = [...new Set([...src.matchAll(/(?:argv\[0\]|cmd) === "([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => c !== "help");
+  assert.ok(commands.length >= 7, commands.join(","));
+  const realWrite = process.stderr.write;
+  let said = "";
+  process.stderr.write = (t) => { said += t; return true; };
+  let code;
+  try { code = await cli.run(["frobnicate"]); } finally { process.stderr.write = realWrite; }
+  assert.strictEqual(code, 2);
+  for (const c of commands) assert.ok(new RegExp(`[ ,]${c}[,.]`).test(said), `"${c}" missing from: ${said}`);
+});

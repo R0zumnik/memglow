@@ -126,5 +126,10 @@ test("CLI: usage errors and --report", () => {
   const root = kb(fixture()); const rep = path.join(root, "report.txt");
   assert.strictEqual(rc.main([], { out() {} }), 2);
   assert.strictEqual(rc.main(["--root", root, "--report", rep], { out() {} }), 0);
-  assert.match(fs.readFileSync(rep, "utf8"), /1 chain\(s\) repaired/);
+  assert.match(fs.readFileSync(rep, "utf8"), /summary: 1 chain to repair, .*\nNothing was written\. Run again with --apply to make these changes\.\n$/);
+  assert.doesNotMatch(fs.readFileSync(rep, "utf8"), /repaired|\(s\) (to|skipped)/, "a dry run never says it repaired anything");
+  let said = "";
+  assert.strictEqual(rc.main(["--root", root, "--apply"], { out(t) { said += t; } }), 0);
+  assert.match(said, /summary: 1 chain repaired, \d+ notes? moved to trash/);
+  assert.doesNotMatch(said, /Run again with --apply/);
 });

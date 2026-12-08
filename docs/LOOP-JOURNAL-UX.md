@@ -84,3 +84,31 @@ dites / êtes and any word ending in -ez (except assez, chez, nez, rez). Before:
 translator's head drifts; a ten-line test holds it. The first version of the scan flagged
 "requêtes" as "êtes": JavaScript's `\b` only knows ASCII letters, so the boundary has to be
 written with `\p{L}`.
+
+## Round 4 — CLI wording (`doctor`, `init`, `repair-chains`)
+
+**Finding first.** Nothing in the CLI is localized: no command reads `LANG` or a language
+setting, `--help` is English, and the terminal output is what people paste into an issue. So the
+CLI stays English, and the round checks the wording instead. Three sentences said something false:
+
+1. `memglow repair-chains` without `--apply` ended its dry run with "summary: 1 chain(s)
+   **repaired**, 3 note(s) to trash…" and never said how to apply. Now: "summary: 1 chain to
+   repair, 3 notes to trash, … / Nothing was written. Run again with --apply to make these
+   changes." After `--apply`: "1 chain repaired, 3 notes moved to trash". No chain at all: "no
+   runaway split chain found. Nothing to do." The "(s)" plurals are gone.
+2. `memglow doctor` answered *every* worker error with "The workers' AI key was refused", a
+   timeout or a quota error included. Now only a refused key says so; a network error, a quota
+   error and anything else each get their own next step, and the line reads "reported an error"
+   instead of "stopped" when the worker is not actually stopped.
+3. `memglow frobnicate` listed five commands; `repair-chains` and `eval` were missing.
+
+`init` was read line by line and left as it is: every line already names the file it touched and
+ends with the next two commands.
+
+**Check.** `test/ux-text.test.js` (worker errors: 1 of 4 kinds was right before, 4 of 4 now; the
+unknown-command message is compared with the commands `run()` dispatches),
+`test/repair-split-chains.test.js` (a dry run never says "repaired"; `--apply` does),
+`test/doctor.test.js`.
+
+**Lesson.** A summary line written for the applied case and reused for the dry run lies in the
+dry run. Read each message in every state it can appear in, not only the one it was written for.
