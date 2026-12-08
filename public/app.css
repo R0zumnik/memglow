@@ -510,17 +510,51 @@ a { color: var(--bn-accent-teal); }
   .mem-reglage { min-height: 44px; }
   .mem-reglage input[type="range"] { width: min(160px, 45vw); }
 
-  /* Note card: a bottom sheet over the lower part of the graph; one scroll only. */
+  /* Note card: a reading sheet fixed to the bottom of the SCREEN (not of the graph tile, where it
+     was a 300 px window on a long note): up to 86 % of the height, a strip of graph left above,
+     one scroll only, 16 px text. "Close" floats at the bottom right, under the thumb, and stays
+     there while the note scrolls. */
   .mem-panneau {
+    position: fixed;
     top: auto;
-    left: var(--bn-space-2);
-    right: var(--bn-space-2);
-    bottom: var(--bn-space-2);
+    left: 0;
+    right: 0;
+    bottom: 0;
     width: auto;
     max-width: none;
-    max-height: 58%;
-    padding: var(--bn-space-4);
+    max-height: 86vh;
+    max-height: 86dvh;
+    padding: var(--bn-space-4) var(--bn-space-4) calc(72px + env(safe-area-inset-bottom, 0px));
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.45);
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    z-index: 4;
+    animation: mem-sheet-in 0.22s ease-out;
   }
+  .mem-panneau .mem-panneau__fermer {
+    position: fixed;
+    right: var(--bn-space-4);
+    bottom: calc(var(--bn-space-3) + env(safe-area-inset-bottom, 0px));
+    float: none;
+    margin: 0;
+    min-width: 96px;
+    min-height: 48px;
+    font-size: 16px;
+    font-weight: 600;
+    background: var(--bn-accent-teal);
+    border-color: var(--bn-accent-teal);
+    color: var(--bn-accent-teal-ink);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    z-index: 1;
+  }
+  .mem-panneau .bn-label { font-size: 13px; }
+  .mem-panneau .bn-title { font-size: 20px; line-height: 1.3; }
+  .mem-panneau__desc { font-size: 16px; line-height: 1.55; }
+  .mem-panneau__meta { font-size: 14px; }
+  .mem-panneau__liens { gap: 8px; }
+  .mem-lien { min-height: 44px; padding: 8px 14px; font-size: 15px; }
+  .mem-panneau__corps { padding: var(--bn-space-3); font-size: 16px; line-height: 1.6; }
 }
 @keyframes mem-sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes mem-fade-in { from { opacity: 0; } to { opacity: 1; } }
@@ -578,6 +612,7 @@ a { color: var(--bn-accent-teal); }
 
 @media (prefers-reduced-motion: reduce) {
   .mem-options[open] > .mem-options__corps, .mem-options[open] ~ .mem-options-scrim { animation: none; }
+  .mem-panneau { animation: none; }
   .mem-chip::before, .mem-options > summary::after { transition: none; }
 }
 
