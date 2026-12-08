@@ -262,3 +262,20 @@ test("first-visit framing: centre, a sphere holding 95 % of the notes, distance 
   assert.ok(Math.abs(M.cadrage(pts, 50, 0.5).distance / c.distance - 2) < 1e-9);
   assert.ok(M.cadrage([{ x: 1, y: 2, z: 3 }], 50, 1).distance > 0, "a single note still frames");
 });
+
+test("background Light: the counters, legend and Settings switch to a dark ink that reads on every Light tint", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const css = fs.readFileSync(path.join(__dirname, "..", "public", "app.css"), "utf8");
+  const js = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.ok(/classList\.toggle\("mem-stage--clair", !!FONDS\[modeFond\]\.clair\)/.test(js), "the stage carries the preset as a class");
+  const regle = /\.mem-stage--clair \.mem-hud \{ --bn-ink-on-accent: (#[0-9A-F]{6}); --bn-ink-on-accent-dim: (#[0-9A-F]{6}); \}/.exec(css);
+  assert.ok(regle, "ink variables redefined under .mem-stage--clair");
+  const lum = (hex) => M.luminanceRelative(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
+  const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  const clair = M.FONDS.clair;
+  for (const teinte of [clair.uni, clair.centre, clair.milieu, clair.bord]) {
+    assert.ok(ratio(regle[1], teinte) >= 7, "ink on " + teinte);
+    assert.ok(ratio(regle[2], teinte) >= 4.5, "dim ink on " + teinte);
+  }
+  assert.ok(/\.mem-stage--clair \.mem-options__corps \{ --bn-ink-on-accent: #EAF4F0;/.test(css), "the Settings card keeps its light ink on its dark surface");
+});

@@ -2430,6 +2430,14 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       }
     }, 250);
   }
+  // The counters, legend, search and Settings sit straight on the scene: on "Light" their pale ink
+  // was pale on a pale sky. A class on the stage switches their ink with the preset (app.css,
+  // .mem-stage--clair) — follows the live choice, unlike the note colours picked at load.
+  var scene = el.closest ? el.closest(".mem-stage") : null;
+  function encreFond() {
+    if (scene) scene.classList.toggle("mem-stage--clair", !!FONDS[modeFond].clair);
+  }
+  encreFond();
   var choixFond = document.getElementById("mem-fond");
   if (choixFond) {
     choixFond.value = modeFond;
@@ -2440,6 +2448,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       // saved on the instance). Re-deriving every colour live would need touching every mesh.
       modeFond = fondValide(choixFond.value);
       garderReglage("fond", modeFond);
+      encreFond();
       try {
         dessinerFond();
       } catch (e) {
