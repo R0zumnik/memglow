@@ -208,3 +208,17 @@ test("memglow eval CLI: prints the summary, exits 0 against its own baseline and
     assert.strictEqual(fs.readdirSync(kb.root, { recursive: true }).sort().join("\n"), before, "the notes folder is untouched");
   } finally { kb.cleanup(); fs.rmSync(tmp, { recursive: true, force: true }); }
 });
+
+test("excerpt measure: what a served '- match:' line tells, against the query and the title", () => {
+  const { servedHits, snippetInfo } = require("../lib/eval/search-eval");
+  const text = ["# Search Results", "", "### permalink: main/memory/heating-project-valves", "- match: Up: [[heating-project]] — split on 2026-11-30: valves.", "",
+    "### Boiler", "- permalink: main/memory/heating-project-boiler", "- match: The burner was recalibrated in March.", "", "---", "*2 results*"].join("\n");
+  const hits = servedHits(text);
+  assert.deepStrictEqual(hits.map((h) => h.id), ["heating-project-valves", "heating-project-boiler"]);
+  const note = (slug, body) => ({ title: slug, slug, body });
+  const a = snippetInfo("heating project recalibrated", note("heating-project-valves", "valves recalibrated"), hits[0].match);
+  assert.deepStrictEqual([a.breadcrumb, a.beyond, a.could, a.newShown, a.newCould], [true, false, true, 0, 1], "the breadcrumb shows the hub's name only");
+  const b = snippetInfo("heating project recalibrated", note("heating-project-boiler", "The burner was recalibrated in March."), hits[1].match);
+  assert.deepStrictEqual([b.breadcrumb, b.beyond, b.newShown, b.newCould], [false, true, 1, 1]);
+  assert.ok(Math.abs(a.queryWords - 2 / 3) < 1e-9 && Math.abs(b.queryWords - 1 / 3) < 1e-9);
+});
