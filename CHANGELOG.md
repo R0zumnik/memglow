@@ -46,7 +46,7 @@ independent review of the merged branch. Journals: `docs/LOOP-JOURNAL-{ENGINE,UX
   given (sRGB textures).
 - **Reduced motion keeps the on-screen size floor** of names and bubbles.
 - **The linked-note chips of an open note can be read** (1.1:1 → 10.8:1).
-- **Panel on a phone: only the section tabs stay stuck** (144 px → 52 px held at the top).
+- **Panel on a phone: only the section tabs stay stuck** (144 px → 59 px held at the top, with the 44 px tabs of the phone loop; same in landscape).
 
 ### Phone loop (docs/LOOP-JOURNAL-MOBILE.md)
 
