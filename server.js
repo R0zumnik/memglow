@@ -241,7 +241,20 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
     return buf;
   }
   const notFound = (res) => { headers(res, { "Content-Type": "text/plain; charset=utf-8" }); res.statusCode = 404; res.end("404"); };
-  const json = (res, code, obj) => { headers(res, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }); res.statusCode = code; res.end(JSON.stringify(obj)); };
+  // Every JSON answer over 1 KB is gzipped too when the client accepts it: on a phone the cost
+  // report (≈190 KB), the saved view and the maintenance list weighed more than the page's own
+  // scripts. Small answers go out as they are (the header costs more than it saves).
+  const json = (res, code, obj) => {
+    headers(res, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+    res.statusCode = code;
+    const text = JSON.stringify(obj);
+    if (typeof text === "string" && text.length > 1024 && res.req && gzipAccepted(res.req)) {
+      res.setHeader("Vary", "Accept-Encoding");
+      res.setHeader("Content-Encoding", "gzip");
+      return res.end(zlib.gzipSync(Buffer.from(text), { level: 6 }));
+    }
+    res.end(text);
+  };
 
   function viewerAllowed(req) {
     if (!config.password) return true;
