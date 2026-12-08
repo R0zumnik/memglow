@@ -376,8 +376,15 @@ button, select, input { font: inherit; color: inherit; }
 }
 @media (max-width: 640px) {
   h2 { font-size: 1.45rem; }
-  .block { margin-top: 44px; scroll-margin-top: 150px; }
-  .top__in { padding-bottom: 6px; }
+  /* Phone: only the section tabs stay stuck. The brand row and the language/theme row took 99 of
+     the 144 px held at the top of an 844 px screen; they now scroll away with the page (the header
+     box dissolves, its two rows become plain flow) and the tabs alone stick, on the same glass. */
+  .top { display: contents; }
+  .top__in { padding: calc(11px + env(safe-area-inset-top, 0px)) 16px 6px; }
+  .nav { position: sticky; top: 0; z-index: 20; padding: calc(7px + env(safe-area-inset-top, 0px)) 16px 7px; background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2); border-bottom: 1px solid var(--line); }
+  .block { margin-top: 44px; scroll-margin-top: 64px; }
+  #overview { scroll-margin-top: 64px; }
+  #issues, #setup-steps { scroll-margin-top: 76px; }
   .top__tools { margin-left: 0; width: 100%; flex-wrap: nowrap; }
   .top__tools .select { flex: 1 1 0; min-width: 0; }
   .toolink span { display: none; }
