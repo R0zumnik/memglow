@@ -144,12 +144,32 @@
       "p50": 720,
       "p95": 720
     },
+    "lookup": {
+      "n": 24,
+      "search": 142,
+      "read": 190,
+      "fullNote": 182,
+      "served": 332,
+      "toAnswer": 332,
+      "effective": 332,
+      "followUps": 0,
+      "reach": {
+        "n": 0,
+        "direct": null,
+        "coverage": null,
+        "lost": 0,
+        "served": null,
+        "effective": null
+      },
+      "turnTokens": 5000
+    },
     "sessionStart": {
       "memoryCore": 154,
-      "toolsList": 2391,
-      "total": 2545,
+      "toolsList": 2334,
+      "total": 2488,
+      "toolsListServed": 2448,
       "tools": 11,
-      "toolsListFull": 4111,
+      "toolsListFull": 4053,
       "toolsFull": 23
     }
   },

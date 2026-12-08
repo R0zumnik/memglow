@@ -975,7 +975,11 @@ and hardware will differ.
     the model that copy JSON-encoded — `{"result":"…\n…"}` — instead of the plain text), and
     `tools/list` then declares no `outputSchema` for those tools, so the answers stay valid MCP.
     `read_content` and the ChatGPT-style `search` / `fetch` keep their structured answers.
-  - `search_notes` text: no `*project: …*` line, no `- score:` line (the order is the ranking).
+  - `search_notes` text: no `*project: …*` line, no `- score:` line (the order is the ranking),
+    no echo of the query in the heading, and a hit whose title is only its file name again is
+    one line, `### permalink: …`, instead of a title line and a permalink line.
+  - `write_note` / `edit_note` text: what was done, the permalink, the operation, and the links
+    that point nowhere (by name). No project, file path, checksum, counts or session footer.
   - `recent_activity` and `list_directory` text: no internal `id:` (no tool takes it).
   - `build_context`: compact Markdown unless `output_format: "json"` is asked (it was JSON by
     default: about twice the tokens for the same note and links).
@@ -985,7 +989,7 @@ and hardware will differ.
   −1 to −2 % (the JSON escapes of the copy), half the bytes on the wire for every call. JSON
   answers asked explicitly (`output_format: "json"`) keep every field. The levers (stateView,
   dedupe, multiQuery, hints) work unchanged on lean answers. If a client of yours parses the
-  `- score:` line or reads `structuredContent.result`, leave it off.
+  `- score:` or `- permalink:` lines or reads `structuredContent.result`, leave it off.
 - **Read tools**: `search_notes`, `read_note`, `read_content`, `view_note`,
   `build_context`, `recent_activity`, `list_directory`, `list_memory_projects`,
   `list_workspaces`, `search` / `fetch`, `basic_memory_diagnostics`, `memory_core`,
