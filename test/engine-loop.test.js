@@ -81,3 +81,22 @@ test("round 8 (applied as a bug fix in 0.7.2) — quoted phrases joined by OR ar
     assert.deepStrictEqual(set({ query: "boiler OR inverter" }), [P("boiler"), P("solar-panel")]);
   } finally { s.done(); }
 });
+
+test("round 2.1 (2026-12-08) — the excerpt of a part is not its 'Up: [[hub]]' breadcrumb, and shows the word the title lacks", () => {
+  const part = (slug, body) => `---\ntitle: ${slug}\npart_of: heating-project\n---\nUp: [[heating-project]] — split on 2026-11-30: one slice of the heating project.\n\n${body}\n`;
+  const s = setup({
+    "memory/heating-project.md": "---\ntitle: heating-project\n---\n## Parts\n\n- [[heating-project-valves]]\n- [[heating-project-boiler]]\n",
+    "memory/heating-project-valves.md": part("heating-project-valves", "## Notes\n\nThe heating project started in spring.\nThe thermostat valves were recalibrated in the bedroom."),
+    "memory/heating-project-boiler.md": part("heating-project-boiler", "## Notes\n\nNothing else here."),
+  });
+  try {
+    const match = (query, id) => s.engine.search({ query }).results.find((h) => h.note.permalink.endsWith(id)).match;
+    // "heating" and "project" are in the title and in the breadcrumb (the first line of the body);
+    // "recalibrated" is what this part has and its sibling has not.
+    assert.match(match("heating project recalibrated", "heating-project-valves"), /recalibrated in the bedroom/);
+    // Title words alone: a line of the part's own text, not the breadcrumb.
+    assert.match(match("heating project", "heating-project-valves"), /started in spring/);
+    // Nothing but the breadcrumb holds a query word: it is still better than no excerpt.
+    assert.match(match("heating project", "heating-project-boiler"), /^Up: \[\[heating-project\]\]/);
+  } finally { s.done(); }
+});
