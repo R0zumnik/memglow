@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.3 (unreleased)
+## 0.7.3 — 2026-12-08
 
 Four improvement loops on 0.7.2 (search engine, UX text, desktop visuals, phone), then an
 independent review of the merged branch. Journals: `docs/LOOP-JOURNAL-{ENGINE,UX,VISUAL,MOBILE}.md`.
