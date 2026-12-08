@@ -294,3 +294,20 @@ test("links at rest: packed into one line-segments buffer, a link with no opacit
   const boucle = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function majLiens(t)")[1].split("function majNappe")[0];
   assert.ok(/l\.__nappe = base > 4e-3 \? base : 0;\s*mat\.visible = false;/.test(boucle), "a link at rest switches its own line off: one draw for all, not one each");
 });
+
+test("landmark notes: the most linked notes, a bounded few, with a short name", () => {
+  const deg = { a: 30, b: 12, c: 12, d: 9, e: 50, f: 10 };
+  assert.deepStrictEqual(Object.keys(M.notesReperes(deg, 12, 10)).sort(), ["a", "b", "c", "e", "f"], "under the minimum: not a landmark");
+  assert.deepStrictEqual(Object.keys(M.notesReperes(deg, 3, 10)).sort(), ["a", "b", "e"], "the most linked first; a tie goes to the lower id");
+  assert.deepStrictEqual(M.notesReperes({}, 12, 10), {});
+  assert.deepStrictEqual(M.notesReperes(null, 12, 10), {});
+  assert.ok(M.REPERES_MAX <= 15, "a few landmarks, not a second layer of noise");
+  assert.strictEqual(M.nomCourt("Our family", 26), "Our family");
+  assert.strictEqual(M.nomCourt("Rental building purchase 2026 agency outreach", 26), "Rental building purchase…");
+  assert.strictEqual(M.nomCourt("Supercalifragilisticexpialidocious note", 12), "Supercalifr…", "no space to cut at: cut in the word");
+  assert.ok(M.nomCourt("A very long title - with a dash and more words", 22).length <= 22);
+  assert.strictEqual(M.nomCourt(null, 10), "");
+  const boucle = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function vivre(t)")[1].split("function majLiens")[0];
+  assert.ok(/hauteurNom\(NOM_REPERE_H, NOM_REPERE_PX, dist, tanDemi, H\)/.test(boucle), "same on-screen floor as the sub-theme names");
+  assert.ok(/rep\.material\.visible = opRep > 4e-3;/.test(boucle), "a landmark name faded out is not drawn");
+});

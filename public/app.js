@@ -735,6 +735,27 @@ function hauteurNom(h, minPx, d, tanDemiFov, hauteurPx) {
   if (!(d > 0) || !(hauteurPx > 0) || !(tanDemiFov > 0)) return h;
   return Math.max(h, minPx * d * tanDemiFov / (hauteurPx / 2));
 }
+/* Landmark notes. Sub-theme names say where one is; inside a cluster every note was still anonymous
+   until hovered. The most linked notes (the hubs: at least `min` links, the `max` first) carry
+   their name all the time, with the same on-screen floor and the same declutter as the sub-theme
+   names — at their smallest size (11 px), plain ink, so the sub-theme names stay the upper level.
+   notesReperes: { id: true } from a table of link counts; ties go to the lower id (stable).
+   nomCourt: a long title is cut at a word and ends with "…". Both pure. */
+var REPERES_MAX = 12, REPERES_DEGRE_MIN = 10, NOM_REPERE_PX = 11, NOM_REPERE_H = 3.6, NOM_REPERE_LONGUEUR = 26;
+function notesReperes(degres, max, min) {
+  var out = {};
+  Object.keys(degres || {}).filter(function(id) { return degres[id] >= min; }).sort(function(a, b) {
+    return degres[b] - degres[a] || (a < b ? -1 : a > b ? 1 : 0);
+  }).slice(0, Math.max(0, max)).forEach(function(id) { out[id] = true; });
+  return out;
+}
+function nomCourt(texte, max) {
+  var t = String(texte == null ? "" : texte).trim();
+  if (!(max > 1) || t.length <= max) return t;
+  var c = t.slice(0, max - 1), i = c.lastIndexOf(" ");
+  if (i >= max * 0.6) c = c.slice(0, i);
+  return c.replace(/[\s,;:.\-–—]+$/, "") + "…";
+}
 /* Names never pile up: given screen boxes { x, y, w, h, poids } (centre, size in px), keep the
    heaviest first and drop every box that would touch one already kept (marge px of air around).
    Returns an array of booleans, same order as the input. Pure; ≈50 boxes, so n² is nothing. */
@@ -1105,7 +1126,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, opaciteNom, masquesValides, RAYON_INDEX,
-  pxNomRelais, hauteurNom, desencombrer, cadrage,
+  pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
   JOURNAL_ACTION_KEYS, SOURCE_LABELS, SOURCE_TRANSLATED_KEYS, CHANNEL_LABELS, CHANNEL_TRANSLATED_KEYS, formatJournalLine, VIEW_SETTINGS, settingsToLocal, settingsFromLocal,
   offsetFor, seedPositions, layoutOf, EN_APP, resolveTextApp, defaultT, appNum, appTime, appDateTime,
@@ -1319,7 +1340,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (jours < 30) return 0.5;
     return 0.34;
   }
-  var degre = {};
+  var degre = {}, reperes = {};
   function recompterDegres(data) {
     degre = {};
     data.links.forEach(function(l) {
@@ -1328,6 +1349,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       degre[s] = (degre[s] || 0) + 1;
       degre[t] = (degre[t] || 0) + 1;
     });
+    reperes = notesReperes(degre, REPERES_MAX, REPERES_DEGRE_MIN);
   }
   var geo = new THREE.SphereGeometry(1, 20, 14);
   var BLANC = new THREE.Color("#FFFFFF");
@@ -1377,7 +1399,19 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       g.add(halo);
       n.__halo = halo;
     }
-    if (modeNoms === "aucun") return estIndex ? g : m;
+    // A landmark note (see notesReperes) carries its name all the time — except in "all names"
+    // mode, where every note already does.
+    n.__nomRepere = null;
+    if (reperes[n.id] && modeNoms !== "tous") {
+      var sr = spriteTexte(nomCourt(n.label, NOM_REPERE_LONGUEUR), estClair ? "#1E2A26" : "#EAF4F0", 30, 600, NOM_REPERE_H, estClair ? "rgba(255,255,255,0.78)" : "rgba(3,14,11,0.62)");
+      sr.position.y = r + 3.2;
+      sr.userData.ratio = sr.scale.x / sr.scale.y;
+      sr.userData.h = NOM_REPERE_H;
+      g.add(sr);
+      n.__nomRepere = sr;
+      if (n.__nomK === void 0) n.__nomK = 1; // declutter level, as for the sub-theme names
+    }
+    if (modeNoms === "aucun") return estIndex || n.__nomRepere ? g : m;
     var s = spriteNom(n.label);
     s.position.y = r + 3.5;
     s.visible = modeNoms === "tous";
@@ -1612,22 +1646,27 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // and names behind the camera take no room.
   var dernierTriNoms = 0, pointNom = new THREE.Vector3();
   function trierNomsRelais() {
-    if (!camera || !listeRelais.length) return;
+    if (!camera) return;
+    // Sub-theme names and landmark-note names share the room; a group's weight is its number of
+    // notes, a landmark's a quarter of its links: a sub-theme name wins over the hub under it.
+    var porteurs = sousCats ? listeRelais.slice() : [];
+    for (var q = 0; q < donnees.nodes.length; q++) if (donnees.nodes[q].__nomRepere) porteurs.push(donnees.nodes[q]);
+    if (!porteurs.length) return;
     var W = el.clientWidth || 800, H = el.clientHeight || 600, boites = [];
-    for (var i = 0; i < listeRelais.length; i++) {
-      var r = listeRelais[i], s = r.__nomRelais, b = null;
-      if (s && typeof r.x === "number" && visible(r.theme)) {
+    for (var i = 0; i < porteurs.length; i++) {
+      var r = porteurs[i], s = r.__nomRelais || r.__nomRepere, b = null;
+      if (s && typeof r.x === "number" && visible(themeDe(r))) {
         pointNom.set(r.x, r.y + s.position.y, r.z).project(camera);
         if (pointNom.z < 1 && Math.abs(pointNom.x) < 1.1 && Math.abs(pointNom.y) < 1.1) {
           var d = Math.hypot(r.x - camera.position.x, r.y - camera.position.y, r.z - camera.position.z);
           var px = s.userData.h * (H / 2) / (d * Math.tan((camera.fov || 50) * Math.PI / 360));
-          b = { x: (pointNom.x + 1) * W / 2, y: (1 - pointNom.y) * H / 2, w: px * s.userData.ratio, h: px, poids: r.nb };
+          b = { x: (pointNom.x + 1) * W / 2, y: (1 - pointNom.y) * H / 2, w: px * s.userData.ratio, h: px, poids: r.__relais ? r.nb : (degre[r.id] || 0) / 4 };
         }
       }
       boites.push(b || { x: 0, y: 0, w: 0, h: 0, poids: -1 });
     }
     var vus = desencombrer(boites, 3);
-    for (var j = 0; j < listeRelais.length; j++) listeRelais[j].__nomVu = vus[j];
+    for (var j = 0; j < porteurs.length; j++) porteurs[j].__nomVu = vus[j];
   }
   function vivre(t) {
     var dt = Math.min(100, t - dernierPas);
@@ -1681,10 +1720,26 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
           // renderer would still issue its draw call (same rule as the links, majLiens).
           nom.material.visible = op > 4e-3;
         }
+        var rep = n.__nomRepere;
+        if (rep) {
+          // Landmark note: same floor and declutter; it steps aside while the note's own
+          // "active notes" name is showing.
+          var hRep = hauteurNom(NOM_REPERE_H, NOM_REPERE_PX, dist, tanDemi, H);
+          if (rep.userData.h !== hRep) {
+            rep.userData.h = hRep;
+            rep.scale.set(hRep * rep.userData.ratio, hRep, 1);
+          }
+          rep.position.y = m.scale.x + hRep * 0.5 + 1;
+          var kRep = n.__nomVu === false || (n.__nom && n.__nom.visible) ? 0 : 1;
+          n.__nomK = reduit ? kRep : n.__nomK + (kRep - n.__nomK) * Math.min(1, dt / 180);
+          var opRep = opaciteNom(dist, seuilNoms) * n.__nomK;
+          if (rep.material.opacity !== opRep) rep.material.opacity = opRep;
+          rep.material.visible = opRep > 4e-3;
+        }
       }
     }
     if (!document.hidden) {
-      if (sousCats && t - dernierTriNoms > 200) {
+      if (t - dernierTriNoms > 200) {
         dernierTriNoms = t;
         trierNomsRelais();
       }
