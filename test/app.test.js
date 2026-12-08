@@ -322,3 +322,14 @@ test("reduced motion: no animation loop, but the name and bubble floors are appl
   assert.ok(/vivre\(t\);\s*trierNomsRelais\(\);\s*vivre\(t\);/.test(passe), "sizes, then declutter, then visibility");
   assert.ok(/controles\.addEventListener\("change", passeReduite\)/.test(src), "runs when the camera moves");
 });
+
+test("note panel: the linked-note chips are readable (they are where one goes next)", () => {
+  const css = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.css"), "utf8");
+  const hex = (name) => new RegExp("--" + name + ": (#[0-9A-Fa-f]{6})").exec(css)[1];
+  const lum = (h) => M.luminanceRelative(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+  const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  const regle = /\.mem-lien \{[^}]*\}/.exec(css)[0];
+  const encre = /[^-]color: var\(--([\w-]+)\);/.exec(regle)[1], fond = /background: var\(--([\w-]+)\);/.exec(regle)[1];
+  assert.ok(ratio(hex(encre), hex(fond)) >= 4.5, "chip ink on the chip: " + ratio(hex(encre), hex(fond)).toFixed(2));
+  assert.ok(ratio(hex(encre), hex("bn-chip-bg")) >= 4.5, "and on its hover background");
+});
