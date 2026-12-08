@@ -261,7 +261,7 @@ async function run(argv = process.argv.slice(2)) {
   if (cmd === "init") return cmdInit(o);
   if (cmd === "doctor") return cmdDoctor(o);
   if (cmd === "uninstall") return cmdUninstall(o);
-  process.stderr.write(`memglow: unknown command "${cmd}". Commands: serve, init, doctor, uninstall, memory-server.\nRun \`memglow --help\` for the options.\n`);
+  process.stderr.write(`memglow: unknown command "${cmd}". Commands: serve, init, doctor, uninstall, memory-server, repair-chains, eval.\nRun \`memglow --help\` for the options.\n`);
   return 2;
 }
 
