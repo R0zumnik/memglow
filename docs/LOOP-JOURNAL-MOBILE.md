@@ -9,10 +9,10 @@ Owner's constraints: easy to read, easy to touch, smooth — and **no stars or s
 Changes stay phone-only where possible (media queries, touch handlers), because two other loops
 work on the desktop visuals and on the panel wording at the same time.
 
-**State of this journal: three rounds measured and kept, then the loop stopped.** During round 4
-the headless Chromium used as the instrument disappeared from the machine (see "Why the loop
-stopped"). Rounds 4 to 7 exist as patches that were *not* committed, because they could not be
-measured to the end.
+**State of this journal: eight rounds, all kept.** The loop was interrupted once (the headless
+Chromium used as the instrument was removed from the machine during round 4, then restored), and
+one fault of its own harness was found afterwards — both are told below, with what they do and do
+not change about the measurements.
 
 ## The fixed mobile rubric
 
@@ -99,8 +99,7 @@ seconds, so the timings below say "this is where the time goes", not "this is wh
 - **Measured** (curl, old and new code side by side on the same notes): `/api/cost`
   187 201 → 39 969 bytes, `/api/maintenance` 20 668 → 3 858, `/api/setup` 11 384 → 2 775, a note
   4 300 → 2 214. JSON of one visit: 259 189 → 84 444 bytes (−67 %). Nothing visual changes.
-  The whole-visit figure in a browser was not re-measured (see "Why the loop stopped"); from the
-  per-answer figures it should be near 0.66 MB, down from 1.01 MB.
+  Whole visit in a browser, final pass: 1 007 775 → 655 348 bytes (−35 %).
 - **Lesson**: measure the bytes *per answer*, not only the total — the total had been "fixed" one
   loop ago while a third of it was still uncompressed. And this is not phone-only code: it was
   picked first because curl could measure it while the browser baseline was still running.
@@ -138,106 +137,166 @@ seconds, so the timings below say "this is where the time goes", not "this is wh
   back to the top after the script had scrolled to the button. A check that fails at baseline
   needs the same suspicion as one that fails after a change — look at its screenshot first.
 
-### Round 4 — a tap beside a bubble opens the nearest note — NOT KEPT (unverified)
+### Round 4 — a tap beside a bubble opens the nearest note — KEPT (after a second measurement)
 
 - **Why**: a tap 14 px beside a note never opened it. A fingertip covers about 48 px; a bubble
   is 4 to 12 px wide.
-- **Change** (patch, not committed): on a *touch* tap that hits the background, the visible note
-  nearest to the finger within 24 px on screen is opened (`plusProche`, pure, tested); a mouse
-  click is unchanged.
-- **Measured**: tap beside a note 0 of 3 → opens at the first try; exact tap opens at the first
-  try (was the second). **But in the same run the pinch and the one-finger drag moved the camera
-  by exactly zero**, where both passed at baseline.
-- **Reading, not proof**: the change only acts inside the background-click callback, and "exactly
-  zero" is what the existing behaviour gives when a gesture *starts on a bubble* (the bubble is
-  dragged and the camera is locked — "drag a bubble to move it"). In that run the first-visit
-  framing had put the brightest hub at the centre of the tile, exactly where the script starts
-  its gestures. The check to settle it — the same gestures started from a point with no bubble
-  under it, on both builds — was written (`dbg.js`) and could not be run: the browser was gone.
-- **Decision**: an interaction check went from passing to failing and the cause is not proven,
-  so by this loop's own rule the change is not kept. It is saved as a patch to re-measure.
-- **Lesson**: a scripted gesture needs a start point chosen like the tap targets were — by what
-  is under it — not "the centre of the canvas". The baseline passed by luck of the layout.
+- **Change**: on a *touch* tap that hits the background, the visible note nearest to the finger
+  within 24 px on screen is opened (`plusProche`, pure, tested); a mouse click is unchanged.
+- **First measurement**: tap beside a note 0 of 3 → opens at the first try. But the pinch and the
+  drag moved the camera by exactly zero, where both passed at baseline. Not kept that day: the
+  cause was not proven and the browser disappeared before it could be (see "The interruption").
+- **Second measurement**, gestures started from a point with no bubble under them (a gesture
+  that starts *on* a bubble drags the bubble and locks the camera — existing behaviour): pinch
+  passes, drag passes, no note opened by a gesture, tap on a note and tap beside it both open at
+  the first try. Kept.
+- **Still open**: in the last pass of the loop (fresh instance, taps tried before any zoom, on
+  the most isolated bubble of the overview) the tap beside the bubble opened the note and the tap
+  *on* it did not, once. One failed try is not a verdict either way; it is listed under "Next".
+- **Lesson**: a scripted gesture needs a start point chosen by what is under it, not "the centre
+  of the canvas". The baseline passed by luck of the layout.
 
-## Why the loop stopped
+### Round 5 — every control of the viewer is at least 44 px — KEPT
 
-At 09:46:42 (machine time), while round 4 was being measured, `~/.cache/ms-playwright/` — the
-Chromium builds every loop on this machine uses — was removed. Not by this loop: its only
-deletions are inside its own scratch folder. No other browser is installed. Downloading and
-reinstalling a browser on a shared machine, minutes after someone removed it, is not this loop's
-decision to take, so nothing further could be measured — and nothing unmeasured was committed.
+- **Change**: a TOUCH block at the *end* of `app.css` (phone query): buttons, the Themes chip,
+  the magnifier, the gear, legend filters, cost rows, "Sections" summaries, wizard rows.
+- **Measured**: controls under 44 × 44 px — viewer 298 → 0 of 300, wizard 311 → 0 of 313 (four
+  wizard buttons and the summaries needed a second pass: 40 and 43 px). Overflow 0, contrast 0,
+  errors 0, desktop unchanged (same 305 controls, same HUD box).
+- **Cost, stated**: taller rows made the page longer, 26.5 → 32.5 screens. Addressed in round 8.
+- **Subjective**: thumb reach 2.5 → 3 (everything can be hit; the tools are still at the top).
+- **Lesson**: the existing phone rules for these same controls were dead (written above the base
+  rules). A fix that "is there" has to be seen applied — measure the computed size.
 
-## Prepared, not measured, not committed
+### Round 6 — one type scale on the phone — KEPT
 
-In `/home/node/.claude/jobs/02575a2b/tmp/design/mobile-loop/drafts/`:
+- **Change**: a TYPE block at the end of `app.css`: 16 px for what is read, 15 px for controls
+  and figures, 14 px for secondary lines, instead of nine sizes from 11 to 15 px.
+- **Measured**: characters under 16 px 100 % → 51 %; under 14 px 78 % → 0; smallest 11 → 14 px;
+  same in landscape. Overflow 0, contrast 0, tap targets still 0, desktop unchanged (body 15 px).
+- **Cost, stated**: page length 32.5 → 37.1 screens.
+- **Subjective**: readability 3.5 → 4.
+- **Not reached**: the rubric says 16 px for body text. Lists, messages, settings and fields are
+  16 px; half of the characters are secondary lines kept at 14–15 px on purpose (token details,
+  captions, button labels). Reported as it is, not rounded up.
 
-| File | What it does | Target |
-|---|---|---|
-| `round-4-fat-finger-tap.patch` | Round 4 above (app.js + test) | tap beside a note |
-| `round-5-touch-targets-viewer.patch` | a TOUCH block at the end of `app.css`: 44 px buttons, chips, magnifier, gear, legend filters, cost rows, "Sections" summaries, wizard rows | 298 / 300 tap violations |
-| `round-6-touch-panel.append-to-panel.css` | the same for the Night Shift panel bar and buttons, and 16 px fields in landscape | 14 / 24 violations; 7 inputs that zoom in landscape |
-| `round-7-type-scale.append-to-app.css` | one phone type scale (16 / 15 / 14 / 13) instead of nine sizes from 11 to 15 px | 100 % of characters under 16 px |
+### Round 7 — the Night Shift panel under the finger — KEPT
 
-Each is one round: apply, run `measure.sh round-N skip,phone,desktop` (statics) or
-`skip,inter` (gestures), keep or drop.
+Measured in the same browser pass as round 6: another page and another stylesheet, so the two
+verdicts cannot mix.
+
+- **Change**: a TOUCH block at the end of `panel.css` (phone, portrait and landscape): the bar's
+  links, selects, section tabs and every button at 44 px; fields keep 16 px text in landscape.
+- **Measured**: controls under 44 px 14 → 1 of 24 (the "See what is missing" text link, 22 px
+  high); inputs under 16 px in landscape 7 → 0. Overflow 0; contrast unchanged (the 2 danger
+  buttons); page height 6277 → 6336 px.
+
+### Round 8 — long Memory cost lists fold on a phone — KEPT
+
+- **Why**: 37 screens. Nearly all of it one tile: 119 rows, 132 "Copy prompt" buttons.
+- **Change**: `costFold` (cost.js, tested): a list of more than five rows gets a class and a
+  "+ n more." button (the existing string `cost.moreCount`: no new translation in eight
+  languages); a phone-only rule hides the rows after the fifth; what the reader unfolds stays
+  unfolded across redraws. Above 640 px the button is hidden and the class does nothing.
+- **Measured**: page height at 390 px 31 347 → 7 525 px, **37.1 → 8.9 screens** (baseline 26.5).
+  Tap targets 0 of 67, characters under 16 px 46 %, overflow 0, errors 0; desktop: same 305
+  controls visible, same picture.
+- **Subjective**: clarity 3.5 → 4.
+- **Lesson**: two rounds that each "cost a little length" had added 40 % to a page that was
+  already the problem. Track the side effect as a number from the first round it appears in.
+
+## The interruption, and a fault in this loop's own harness
+
+**The browser.** While round 4 was being measured, `~/.cache/ms-playwright/` — the Chromium
+builds every loop on this machine uses — was removed (not by this loop; its only deletions are
+inside its own scratch folder). The loop stopped rather than download a browser onto a shared
+machine on its own; rounds 4 to 7 waited as patches. The coordinator restored Chromium (build
+1248 instead of 1243) and the loop resumed.
+
+**The leftover server.** After the resume, pictures of a *fresh* instance showed the camera deep
+inside the graph, on the phone and on the desktop. Cause: a test server started by the first
+version of `serve.sh` was still answering on the port. The second version killed "its" server by
+PID file, the old one had none, and every new server failed with `EADDRINUSE` — silently. For
+rounds 2 to 4 the pages were therefore served by that old process: files read live from the
+worktree (not from the snapshot), and the saved view kept in memory across "fresh" restarts — so
+a camera left next to a note by one run was restored in the next.
+
+What this does and does not change:
+
+- Rounds 2 and 3 measured DOM facts (text size, sheet height, history) on the code that was in
+  the worktree at that moment — which was the round's code. Their numbers were measured again in
+  the final pass on a truly fresh instance and are identical.
+- Round 4's first measurement was taken on a non-fresh camera, and the round-5 CSS was appended
+  to the worktree while it ran. Its verdict rests on the second measurement and on the final
+  pass, not on the first.
+- Rounds 5 to 8 and the final pass ran after the fix (`serve.sh` now refuses to start if the
+  port answers, and checks its own log).
 
 ## Rubric, start to end
 
-| | Baseline | After round 3 |
+Final pass: fresh instance, every phase. The machine was far less loaded than at baseline
+(load 9 instead of 17) and the browser build differs, so **the two timing rows are not a
+comparison** — no round touched the renderer or the scripts' weight.
+
+| | Baseline | Final |
 |---|---|---|
-| Tap targets under 44 px (viewer / wizard / panel) | 298 / 311 / 14 | unchanged (not targeted yet; note Close now 96 × 48) |
-| Horizontal scroll | 0 | 0 |
-| Text under 16 px (viewer) | 100 % of characters | unchanged on the page; **the note is 16 px** |
-| Inputs under 16 px | 0 portrait, 7 panel landscape | unchanged |
-| Interactive / first graph paint (CPU ×4) | 38.6 s / 80.2 s | not re-measured |
-| Long tasks | 32, 35.6 s blocking | not re-measured |
-| Bytes on the wire | 1 007 775 (JSON part 259 kB) | JSON part **84 kB** by curl; whole visit not re-measured |
+| Tap targets under 44 px | viewer 298 / 300 · wizard 311 / 313 · panel 14 / 24 | **0 / 67 · 0 / 80 · 1 / 24** |
+| Horizontal scroll | 0 everywhere | 0 everywhere |
+| Text under 16 px (viewer) | 100 % of characters, 78 % under 14 px, min 11 px | **46 %, 0 % under 14 px, min 14 px** |
+| Text (panel) | 92 % under 16 px, min 11.4 px | unchanged (panel type not touched) |
+| Inputs under 16 px | 0 portrait, 7 panel landscape | **0 / 0** |
+| Interactive / first graph paint (DPR 3, CPU ×4) | 38.6 s / 80.2 s at load 17 | 19.9 s / 31.5 s at load 9 — not comparable |
+| Long tasks | 32, 35.6 s blocking | 19, 18.2 s blocking — not comparable |
+| Bytes on the wire, one visit | 1 007 775 | **655 348** (−35 %) |
 | Console errors | 0 | 0 |
-| Contrast | 0 viewer, 2 panel | unchanged |
-| Tap on a note / beside it | opens / never | unchanged (round 4 not kept) |
+| Contrast | 0 viewer, 2 panel | 0 viewer, 2 panel |
+| Page length at 390 px | 26.5 screens | **8.9 screens** |
+| Tap beside a note (14 px) | never opens (0 / 3) | **opens** (every run that had a candidate bubble: 3 of 3) |
+| Tap on a note | opens (2nd try) | opens in the round-4 run; **1 failed try in the last pass** — open question |
 | Long note | 13 px, 36 % of the screen, 15 lines | **16 px, 86 %, 28 lines** |
 | System back | leaves the page | **closes the note or the sheet** |
-| Pinch, drag, search with keyboard, note scroll | pass | pass (pinch and drag last verified at baseline; untouched by rounds 1–3) |
+| Pinch / drag | pass / pass | pass / pass (drag: 516 and 528 units in two fresh runs; a third run measured it from 34 units away from the target, where the same swipe moves 3 — the check's threshold, not the gesture) |
+| Search with the keyboard up, note scroll | pass | pass |
+| Portrait and landscape | work | work |
 
-| Subjective | Baseline | After round 3 | Why |
+| Subjective | Baseline | Final | Why |
 |---|---|---|---|
-| Readability | 2 | 3.5 | A note now reads like a page; everything around it is still 11 to 15 px. |
-| Thumb reach | 2 | 2.5 | Close is under the thumb and back works; Themes, search and Settings are still at the top. |
-| Clarity | 3 | 3.5 | Open and close behave like a phone app; the page is still 26 screens long. |
-| Beauty | 3.5 | 3.5 | Untouched: the centre still burns to white at DPR 3. |
+| Readability | 2 | 4 | A note reads like a page and nothing is under 14 px; the panel's small print is untouched. |
+| Thumb reach | 2 | 3 | Every control can be hit and Close and back are under the thumb; Themes, search and Settings are still at the top of the tile. |
+| Clarity | 3 | 4 | Nine screens instead of twenty-six, and open/close behave like a phone app; search still has no visible result list. |
+| Beauty | 3.5 | 3.5 | The chips at 44 px sit well on the graph; the centre of the cluster still burns to white at DPR 3. |
 
 ## Lessons carried forward
 
 1. Measure bytes per answer, not only the total: a "done" total hid 375 kB of raw JSON.
 2. Check what an overlay is positioned against before sizing it (the sheet inside the tile).
-3. In `app.css`, a phone rule above a base rule of the same weight is dead. Phone blocks go last,
-   and a rule that "is there" has to be seen applied (computed size), not read.
+3. In `app.css`, a phone rule above a base rule of the same weight is dead. Phone blocks go
+   last, and a rule has to be seen applied (computed size), not read.
 4. Suspect the harness at baseline as much as after a change; open the screenshot before the log.
-5. A gesture script needs a start point chosen by what is under it. "The centre" passed by luck.
-6. Pause the graph loop (`pauseAnimation`) for every check that does not need the canvas: the
-   interaction pass went from an hour to four minutes. And run the server from a *snapshot* of
-   the worktree, so the next round can be written while the current one is measured.
-7. The instrument is a dependency like any other: this loop lost its browser mid-run. Note what
-   it is, where it lives and who else uses it at the top of the journal — and never kill
-   processes by a name pattern on a shared machine; record the PIDs you start and kill those.
+5. A gesture script needs a start point chosen by what is under it.
+6. Pause the graph loop (`pauseAnimation`) for every check that does not need the canvas (an
+   hour → four minutes), and serve from a snapshot so the next round can be written meanwhile.
+7. **A server script must prove it is the one answering.** Check the port before starting, the
+   log after; "fresh" is a claim to verify (read the saved view), not a flag to pass.
+8. Never kill by name pattern on a shared machine: record the PIDs you start, kill those. And the
+   instrument is a dependency: when it vanishes, stop and say so rather than rebuild it alone.
+9. Put the side effect of a round (here: page length) in the table from the round it appears in.
 
-## Next ideas (after the four prepared rounds)
+## Next ideas
 
-1. **Memory cost on a phone**: 26 screens, 119 rows and 132 "Copy prompt" buttons. Show the top
-   five and fold the rest — the single biggest gain in clarity left.
+1. **The one failed tap on a bubble** in the last pass: reproduce on a real phone or a GPU
+   machine before anything else (settled layout, exact tap on an outlier bubble).
 2. **Tools under the thumb**: Themes, search and Settings in a row at the *bottom* of the graph
    tile on a phone; the action buttons (Recenter, Control…) first in the Settings sheet instead
-   of last (CSS `order`).
-3. **Search results as a list**: 44 px rows of matching notes under the field instead of the
-   native `<datalist>`, which a phone shows poorly.
-4. **Glow by density**: at DPR 3 the cluster centre burns out; lower the bloom strength in the
-   phone layout, judged on a real phone or a GPU machine.
-5. **`/api/cost` is fetched twice** per visit (once by `cost.js` on load, once on
-   `memglow:pret`): one fetch saves 40 kB and a JSON parse of 187 kB on the phone.
-6. Re-run the timing pass (DPR 3, CPU ×4) on a machine with a GPU; here it measures the software
-   renderer.
+   of under 1600 px of sliders.
+3. **Search results as a list**: 44 px rows of matching notes instead of the native `<datalist>`.
+4. **Glow by density**: lower the bloom strength in the phone layout, judged on a real screen.
+5. **`/api/cost` is fetched twice** per visit: one fetch saves 40 kB and a 187 kB JSON parse.
+6. **Panel type**: 37 % of its characters are under 14 px (round 7 only did its controls).
+7. A timing pair worth the name: baseline and final on the same machine state, with a GPU.
 
 ## Test suite at the end
 
-`npm test`, once, on the three kept rounds: 1146 tests, 1146 pass, 0 fail. Two tests were added by
-this loop (gzip of JSON answers in `server.test.js`; the back button in `mobile.test.js`).
+`npm test`, once, on the eight kept rounds: 1148 tests, 1148 pass, 0 fail. Four tests were added by this
+loop: gzip of JSON answers (`server.test.js`); the back button, the tap beside a bubble and the cost
+fold (`mobile.test.js`).
