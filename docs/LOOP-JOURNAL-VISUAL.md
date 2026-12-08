@@ -178,3 +178,64 @@ Two changes tried together under one aim, "text over the graph stays readable"; 
   attempt that makes the target worse is information: it said the padding was the problem, not
   the idea.
 
+## Final state after six rounds
+
+| | Baseline | Final |
+|---|---|---|
+| Interactive / first graph paint | 7.1 s / 16.0 s | 5.4 s / 9.0 s (machine load differs; no renderer change — not claimed as a gain) |
+| Draw calls per frame (idle · pan · zoom) | 1920 · 1991 · 1743 | 2075 · 2074 · 1995 |
+| Bytes on the wire, viewer page | 1 989 708 | ≈ 522 000 (gzip) |
+| Own JS, raw | 269 kB | 276 kB (+2.6 %; 85 kB gzipped) |
+| Console errors | 0 | 0 |
+| Contrast (DOM text) | 0 failing, viewer and wizard | 0 failing |
+| Overflow at 1280 / 390 | 0 / 0 | 0 / 0 |
+| Focus visible | all | all |
+| Stars | drawn on two backgrounds | none, asserted by a test |
+| Asset URLs without a fingerprint | 1 (i18n.js) | 0 |
+
+Draw calls, read honestly: +8 % idle, +4 % pan, +14 % zoom against the baseline run. The zoom
+figure passes the +10 % line set at the top. Two things explain it and neither is new geometry
+(no round added an object): the baseline's 1743 was the low end of a ±7 % spread (rounds 1 and 3,
+before any framing change, read 1979 and 1962), and since round 6 the whole graph is in view
+instead of a cropped part, so nothing is culled. Flagged, not hidden; a renderer-side reduction
+is the first idea below.
+
+| Subjective | Baseline | Final | Why |
+|---|---|---|---|
+| Hierarchy | 3 | 4 | Graph framed whole, group names form a second level above the dots; the first-run tile still pushes the graph under the fold. |
+| Readability | 2 | 4 | About 25 sub-theme names readable at the opening zoom on clean backings; individual notes are still anonymous until hovered. |
+| Coherence / beauty | 3 | 4 | Clean gradient, no stars, composed picture; the glow still washes names on the brightest hub. |
+| Next step | 3 | 3 | Untouched: search and Settings as before. |
+
+## Lessons carried forward
+
+1. Check a thing's size *on screen at the default camera* before adding anything — the names
+   existed, 3 px tall.
+2. Use the cheapest instrument that can see the change: curl for bytes, one screenshot for
+   framing; a full browser pass costs 15 minutes on this NAS.
+3. An instrument that fails silently is worse than none (the CSP-blocked timing probe).
+4. One aim is not one change: measure and commit them apart; stage files by name.
+5. Never tax the default mode to fix a rare one (the reverted card).
+6. Frame-time on a loaded 2-core software renderer cannot rank renderer changes; draw calls can
+   only say "no new objects". Renderer work needs a GPU machine.
+
+## Next ideas (not tried)
+
+1. **Fewer draw calls**: one `LineSegments` for all links at rest (≈ 1400 draws → 1) — the bundle
+   must export it; measure on a machine with a GPU, where bloom + 4× MSAA should be profiled too.
+2. **Names of the important notes** (hubs, recently written) with the same screen-space floor and
+   declutter as the sub-theme names; today a note is anonymous until hovered.
+3. **Ink for the "Light" background**: the counters, legend and search are pale ink on a pale
+   sky there — switch their colour with the preset (a class on the stage), not a card (round 4).
+   Also: run the name floor and declutter on camera change under `prefers-reduced-motion`,
+   where the animation loop is off and the names keep their old fixed size.
+
+## Test suite at the end
+
+`npm test`, once: 1130 tests, 1126 pass on the first run. Three failures were this loop's — the
+page smoke tests run the scripts against hand-written stubs of the canvas and of three.js, which
+lacked `moveTo` / `arcTo` / `closePath` and `Vector3.set` / `.project` (used since rounds 3–4);
+stubs completed, the three pass. The fourth is not from this loop and is left as found:
+`memory-server-http.test.js`, "HTTP /api/maintenance (0.5.4)…" — the auto-split status now
+carries a `stuck` key the test's expected shape does not list (files untouched by this branch).
+Lesson: run the page smoke test with every change to `public/app.js`, not only `app.test.js`.
