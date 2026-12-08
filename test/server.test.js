@@ -102,6 +102,18 @@ test("static text assets and the graph are gzipped on request, byte-identical on
     const g = await get("/api/graph", "gzip");
     assert.strictEqual(g.headers["content-encoding"], undefined, "a tiny graph is sent as it is");
     assert.strictEqual(JSON.parse(g.body).nodes.length, 2);
+    // Every other JSON answer over 1 KB is gzipped on request too (a phone downloads the cost
+    // report on every visit); a small one, or a client that did not ask, gets plain JSON.
+    const big = await get("/api/cost", "gzip");
+    const plainBig = await get("/api/cost");
+    assert.ok(plainBig.body.length > 1024, "the cost report is over 1 KB");
+    assert.strictEqual(plainBig.headers["content-encoding"], undefined);
+    assert.strictEqual(big.headers["content-encoding"], "gzip");
+    assert.strictEqual(big.headers.vary, "Accept-Encoding");
+    assert.ok(big.body.length < plainBig.body.length);
+    assert.deepStrictEqual(Object.keys(JSON.parse(zlib.gunzipSync(big.body))), Object.keys(JSON.parse(plainBig.body)));
+    const small = await get("/api/note/zzz", "gzip");
+    assert.strictEqual(small.headers["content-encoding"], undefined, "a small answer is sent as it is");
   } finally { server.close(); }
 });
 
