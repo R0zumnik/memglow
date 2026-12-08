@@ -1,5 +1,67 @@
 # Changelog
 
+## 0.7.3 (unreleased)
+
+Four improvement loops on 0.7.2 (search engine, UX text, desktop visuals, phone), then an
+independent review of the merged branch. Journals: `docs/LOOP-JOURNAL-{ENGINE,UX,VISUAL,MOBILE}.md`.
+
+### Search engine loop (docs/LOOP-JOURNAL-ENGINE.md, "Round 2")
+
+- **A search excerpt says what the title does not, and is never the breadcrumb.** The excerpt
+  line was the one holding most query words, so the generated `Up: [[hub]] — split on …` line of
+  a part won ties (10.3% of excerpts). A query word the title or file name already shows now
+  counts for a quarter, and the breadcrumb is the last resort. Measured with `memglow eval` on
+  1228 first-page hits: excerpts showing a word the title lacks 87.9% → 92.7%, breadcrumb
+  excerpts 10.3% → 0, search answer 562 → 560 tokens. Ranking untouched: every rank identical.
+- **`memglow eval` measures excerpts** (`search.snippets`) and the usage boost on a hub's family
+  (`usageReplay.familyOff / familyOn`).
+- Two ranking ideas (a hub's learned words handed to its parts; the text of linking lines as a
+  search field) and a lower split threshold were measured and not kept.
+
+### UX text loop: the words (docs/LOOP-JOURNAL-UX.md)
+
+- **Structure issues are explained in the panel's language.** `GET /api/maintenance`
+  (`structure.issueList`) sends `code`, `target` and `params` next to the unchanged English
+  `detail`; the panel renders them in all 8 languages and falls back to `detail` for an older
+  server. An index issue (R6) now names the misplaced note.
+- **`memory_core`: "À regarder : 9 structure issues (R1 ×4, R4 ×5)" is now "Needs your eye: 4
+  parts listed in the index (R1), 5 parts listing siblings (R4)".** English like the rest of the
+  digest, each rule in a few words. The weekly line no longer repeats the duplicate count. +1
+  token on the three maintenance lines of the test fixture, +7 when there is no duplicate.
+- **French says "tu" everywhere** (57 strings of the memory page, cost page, assistant and wizard).
+- **Panel: "Open the note" and "Dismiss" on each issue waiting for a decision.** Dismissals are
+  kept by the viewer (`POST /api/maintenance/issue-dismiss`, `control.issuesDismissed` in
+  `/api/setup`) and can be brought back. The memory server's own counts are not changed.
+- **CLI.** `repair-chains` no longer says "repaired" in a dry run and ends with how to apply;
+  `doctor` blames the AI key only when the key was refused; the unknown-command message lists
+  every command. The CLI stays English.
+
+### Visual loop, desktop (docs/LOOP-JOURNAL-VISUAL.md, "Round 2")
+
+- **Light background: dark ink for the counters, legend, search and Settings button** that sit
+  on the scene (contrast 1.05–1.67 → 7.4–15.2).
+- **Links at rest are drawn in one call** instead of one each: draw calls per frame 2061 → 646
+  on a 573-note memory.
+- **The 12 most linked notes carry their name**, and names are painted in the colour they were
+  given (sRGB textures).
+- **Reduced motion keeps the on-screen size floor** of names and bubbles.
+- **The linked-note chips of an open note can be read** (1.1:1 → 10.8:1).
+- **Panel on a phone: only the section tabs stay stuck** (144 px → 52 px held at the top).
+
+### Phone loop (docs/LOOP-JOURNAL-MOBILE.md)
+
+- **Every JSON answer over 1 KB is gzipped** when the client accepts it (`Vary: Accept-Encoding`,
+  still `Cache-Control: no-store`; a client without gzip gets the plain answer). One visit:
+  1 007 775 → 655 348 bytes on the wire.
+- **A note opens as a reading sheet** fixed to the bottom of the screen (up to 86% of the height,
+  16 px text, "Close" under the thumb) instead of a 300 px window.
+- **The system back button closes the note or the Settings sheet** instead of leaving the page.
+- **A tap within 24 px of a bubble opens the nearest note** (touch only; a mouse click is unchanged).
+- **Every control is at least 44 px** on a phone (viewer 298 → 0 targets under 44 px, wizard
+  311 → 0, panel 14 → 1), panel fields keep 16 px text (no zoom on focus).
+- **One type scale on a phone**, nothing under 13 px.
+- **Long Memory cost lists fold** to five rows and "+ n more." (page length at 390 px: 26.5 → 8.9 screens).
+
 ## 0.7.2 — 2026-12-08
 
 Three overnight improvement loops (propose → measure on real usage → keep or revert), then an independent review: nothing reverted, 1145/1145 tests.
@@ -59,24 +121,6 @@ Three overnight improvement loops (propose → measure on real usage → keep or
 - Sub-theme names keep a readable on-screen size (11–16 px) at every zoom, on a rounded backing, never overlapping; one- and two-note groups stay quiet; faded names are no longer drawn.
 - The first visit frames the whole graph.
 - Fixed: the i18n script URL kept a literal `{{v:…}}` placeholder and was cached for a year.
-
-### UX text loop: the words (docs/LOOP-JOURNAL-UX.md)
-
-- **Structure issues are explained in the panel's language.** `GET /api/maintenance`
-  (`structure.issueList`) sends `code`, `target` and `params` next to the unchanged English
-  `detail`; the panel renders them in all 8 languages and falls back to `detail` for an older
-  server. An index issue (R6) now names the misplaced note.
-- **`memory_core`: "À regarder : 9 structure issues (R1 ×4, R4 ×5)" is now "Needs your eye: 4
-  parts listed in the index (R1), 5 parts listing siblings (R4)".** English like the rest of the
-  digest, each rule in a few words. The weekly line no longer repeats the duplicate count. +1
-  token on the three maintenance lines of the test fixture, +7 when there is no duplicate.
-- **French says "tu" everywhere** (57 strings of the memory page, cost page, assistant and wizard).
-- **Panel: "Open the note" and "Dismiss" on each issue waiting for a decision.** Dismissals are
-  kept by the viewer (`POST /api/maintenance/issue-dismiss`, `control.issuesDismissed` in
-  `/api/setup`) and can be brought back. The memory server's own counts are not changed.
-- **CLI.** `repair-chains` no longer says "repaired" in a dry run and ends with how to apply;
-  `doctor` blames the AI key only when the key was refused; the unknown-command message lists
-  every command. The CLI stays English.
 
 ### Fixed
 - `"a" OR "b"` (quoted phrases joined by OR) returned nothing.
