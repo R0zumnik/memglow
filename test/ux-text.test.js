@@ -193,3 +193,96 @@ test("CLI: the unknown-command message names every command the CLI runs", async 
   assert.strictEqual(code, 2);
   for (const c of commands) assert.ok(new RegExp(`[ ,]${c}[,.]`).test(said), `"${c}" missing from: ${said}`);
 });
+
+// ---- "Needs your eye": open the note, dismiss, bring back ----
+
+test("panel: each decision has a link to its note and a Dismiss button; a dismissed issue leaves the list and the counts, with a way back", () => {
+  const T = tOf("fr");
+  const list = [
+    { rule: "R5", note: "orphan one", detail: "x", fixable: false, code: "R5.orphan", target: "", params: {} },
+    { rule: "R1", note: "MEMORY", detail: "x", fixable: false, code: "R1.listed", target: "spoke", params: { part: "spoke", hub: "hub" } },
+    { rule: "R1", note: "MEMORY", detail: "x", fixable: false, code: "R1.listed", target: "other-spoke", params: { part: "other-spoke", hub: "hub" } },
+    { rule: "R2", note: "auto", detail: "x", fixable: true, code: "R2.noUp", target: "hub", params: { hub: "hub" } },
+  ];
+  const data = dataWith(list);
+  let m = controlPage.controlModel(data, Date.now());
+  assert.strictEqual(m.review, 3);
+  let html = controlPage.controlRenderIssues(m, T, "fr");
+  assert.strictEqual((html.match(/data-issue-dismiss=/g) || []).length, 3, "one per decision, none for what memglow fixes alone");
+  assert.match(html, /<a class="btn btn--small" href="\/\?note=orphan%20one" title="Ouvrir « orphan one » dans le graphe de la mémoire">Ouvrir la note<\/a>/);
+  assert.match(html, /href="\/\?note=spoke"/, "an index issue opens the part it names, not the index");
+  assert.doesNotMatch(html, /data-keep="issues-dismissed"/);
+
+  // Dismissed on the server: { rule, note, target } — one of the two R1 lines of the same index.
+  data.setup.control.issuesDismissed = [{ rule: "R1", note: "MEMORY", target: "spoke" }, { rule: "R5", note: "long gone", target: "" }];
+  m = controlPage.controlModel(data, Date.now());
+  assert.strictEqual(m.review, 2);
+  assert.strictEqual(m.waiting, 2, "the badge no longer counts it");
+  assert.deepStrictEqual(m.dismissed.map((i) => i.target), ["spoke"], "only what is still reported is listed as dismissed");
+  html = controlPage.controlRenderIssues(m, T, "fr");
+  assert.strictEqual((html.match(/data-issue-dismiss=/g) || []).length, 2);
+  assert.match(html, /<details class="more" data-keep="issues-dismissed"><summary>Ignorés par toi : 1<\/summary>/);
+  const restore = html.match(/data-issue-restore="([^"]+)"/);
+  assert.ok(restore, "a dismissed issue can be brought back");
+  assert.deepStrictEqual(JSON.parse(restore[1].replace(/&quot;/g, '"')), { rule: "R1", note: "MEMORY", target: "spoke" });
+  assert.match(html, />Rétablir<\/button>/);
+  assert.ok(html.indexOf("issues-dismissed") > html.indexOf("other-spoke"), "dismissed issues come after the live ones");
+
+  // Everything dismissed: the calm empty state, and the folded list still there.
+  data.setup.control.issuesDismissed = list.map((i) => ({ rule: i.rule, note: i.note, target: i.target }));
+  m = controlPage.controlModel(data, Date.now());
+  assert.strictEqual(m.review, 0);
+  html = controlPage.controlRenderIssues(m, T, "fr");
+  assert.match(html, /class="empty"/);
+  assert.match(html, /Ignorés par toi : 3/);
+  assert.match(html, /issues-auto/, "what memglow fixes alone cannot be dismissed and stays listed");
+});
+
+test("dismissed structure issues: kept by the viewer on disk, validated, reversible (store and POST /api/maintenance/issue-dismiss)", async () => {
+  const os = require("os");
+  const M = require("../lib/maintenance");
+  const { createServer } = require("../server");
+  const { createMemory } = require("../lib/memory");
+  const { loadConfig } = require("../lib/config");
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "memglow-ux-dismiss-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "memglow-ux-notes-"));
+  fs.writeFileSync(path.join(dir, "a.md"), "# A\n");
+
+  // The store alone.
+  const store = M.createIssueDismissStore({ dir: dataDir });
+  assert.deepStrictEqual(store.list(), []);
+  assert.deepStrictEqual(store.set({ rule: "R5", note: "orphan" }, true), [{ rule: "R5", note: "orphan", target: "" }]);
+  store.set({ rule: "R5", note: "orphan" }, true);
+  assert.strictEqual(store.list().length, 1, "dismissing twice is one entry");
+  for (const bad of [null, {}, { rule: "r5", note: "x" }, { rule: "R5", note: "" }, { rule: "R5", note: "x", target: 3 }, { rule: "R5", note: "a\nb" }, { rule: "R5", note: "x".repeat(201) }]) {
+    assert.strictEqual(M.validIssue(bad), null, JSON.stringify(bad));
+  }
+  assert.deepStrictEqual(M.createIssueDismissStore({ dir: dataDir }).list(), [{ rule: "R5", note: "orphan", target: "" }], "read back from disk");
+  assert.deepStrictEqual(store.set({ rule: "R5", note: "orphan", target: "" }, false), [], "reversible");
+  assert.deepStrictEqual(M.createIssueDismissStore({ dir: dataDir }).list(), []);
+
+  // Over HTTP, as the panel does it.
+  const config = loadConfig({ MEMORY_DIR: dir, MEMGLOW_DATA_DIR: dataDir }, os.tmpdir());
+  const server = createServer(config, createMemory({ dir, config, pollMs: 500 }));
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = (body, headers = { "X-Memglow": "1", Origin: base }) => fetch(base + "/api/maintenance/issue-dismiss", { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
+  try {
+    assert.strictEqual((await post({ rule: "D1", note: "a", target: "b", dismissed: true }, {})).status, 403, "no CSRF header: refused");
+    assert.strictEqual((await post({ rule: "D1", note: "a", target: "b" })).status, 400, "dismissed must be true or false");
+    assert.strictEqual((await post({ rule: "<x>", note: "a", dismissed: true })).status, 400);
+    const on = await post({ rule: "D1", note: "a", target: "b", dismissed: true });
+    assert.strictEqual(on.status, 200);
+    assert.deepStrictEqual(await on.json(), { dismissed: [{ rule: "D1", note: "a", target: "b" }] });
+    const setup = await (await fetch(base + "/api/setup")).json();
+    assert.deepStrictEqual(setup.control.issuesDismissed, [{ rule: "D1", note: "a", target: "b" }], "the panel reads it back from /api/setup");
+    assert.ok(fs.existsSync(path.join(dataDir, M.ISSUES_DISMISSED_FILE)));
+    const off = await post({ rule: "D1", note: "a", target: "b", dismissed: false });
+    assert.deepStrictEqual(await off.json(), { dismissed: [] });
+    assert.deepStrictEqual((await (await fetch(base + "/api/setup")).json()).control.issuesDismissed, []);
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
