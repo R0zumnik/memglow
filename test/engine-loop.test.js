@@ -48,3 +48,36 @@ test("round 2 — the usage boost is scaled by the share of the query's words le
   assert.strictEqual(four.get("router-firmware"), 1, "one common word in a four-word query: a quarter");
   assert.strictEqual(computeUsageBoosts(entries, { words: ["firmware"], now, cap: 1 }).get("router-firmware"), 1, "a one-word query is unchanged");
 });
+
+test("round 8 (applied as a bug fix in 0.7.2) — quoted phrases joined by OR are alternatives, not all required", () => {
+  const s = setup({
+    "memory/or/heat-pump.md": "---\ntitle: or-heat-pump\n---\nThe heat pump was serviced in March.\n",
+    "memory/or/solar-panel.md": "---\ntitle: or-solar-panel\n---\nThe solar panel inverter was replaced.\n",
+    "memory/or/both.md": "---\ntitle: or-both\n---\nA heat pump next to a solar panel.\n",
+    "memory/or/scattered.md": "---\ntitle: or-scattered\n---\nThe pump is cold, no heat. A panel without anything solar.\n",
+    "memory/or/boiler.md": "---\ntitle: or-boiler\n---\nThe boiler is old.\n",
+  });
+  const P = (x) => "main/memory/or/" + x;
+  const set = (args) => s.ids({ page_size: 50, ...args }).filter((p) => p.startsWith("main/memory/or/")).sort();
+  try {
+    // Each phrase alone, then both joined: the union (it used to be the intersection — one note, or none).
+    assert.deepStrictEqual(set({ query: '"heat pump"' }), [P("both"), P("heat-pump")]);
+    assert.deepStrictEqual(set({ query: '"solar panel"' }), [P("both"), P("solar-panel")]);
+    assert.deepStrictEqual(set({ query: '"heat pump" OR "solar panel"' }), [P("both"), P("heat-pump"), P("solar-panel")]);
+    assert.deepStrictEqual(set({ query: '"heat pump" || "solar panel" OR "no such phrase anywhere"' }), [P("both"), P("heat-pump"), P("solar-panel")]);
+    // A phrase still means the words as written: the note holding them scattered matches neither alternative.
+    assert.ok(!set({ query: '"heat pump" OR "solar panel"' }).includes(P("scattered")));
+    // The note holding both alternatives ranks first.
+    assert.strictEqual(s.ids({ query: '"heat pump" OR "solar panel"' })[0], P("both"));
+    // A phrase or a plain word.
+    assert.deepStrictEqual(set({ query: '"heat pump" OR boiler' }), [P("boiler"), P("both"), P("heat-pump")]);
+    assert.deepStrictEqual(set({ query: 'boiler OR "solar panel"' }), [P("boiler"), P("both"), P("solar-panel")]);
+    // Unchanged: phrases without OR are all required; AND still requires; NOT still excludes.
+    assert.deepStrictEqual(set({ query: '"heat pump" "solar panel"' }), [P("both")]);
+    assert.deepStrictEqual(set({ query: '"heat pump" AND "solar panel"' }), [P("both")]);
+    assert.deepStrictEqual(set({ query: '"heat pump" OR "solar panel" NOT inverter' }), [P("both"), P("heat-pump")]);
+    assert.deepStrictEqual(set({ query: '"no such phrase anywhere" OR "nor this one"' }), []);
+    // Plain words joined by OR behave as before (any of them).
+    assert.deepStrictEqual(set({ query: "boiler OR inverter" }), [P("boiler"), P("solar-panel")]);
+  } finally { s.done(); }
+});
