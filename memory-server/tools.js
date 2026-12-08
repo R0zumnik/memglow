@@ -710,7 +710,7 @@ function createTools({ store, project = store.project, readOnly = true, startedA
     if (!autoSplit || typeof autoSplit.status !== "function" || !structure || typeof structure.status !== "function") return "";
     const as = autoSplit.status();
     const st = structure.status();
-    const issues = st.issues.total - ((st.issues.byRule && st.issues.byRule.D1) || 0); // D1 candidates are listed on the "À regarder" line
+    const issues = st.issues.total - ((st.issues.byRule && st.issues.byRule.D1) || 0); // D1 candidates are listed on the "Needs your eye" line
     const over = as.pendingCount;
     let paren = `auto-split ${as.enabled ? "on" : "off"}`;
     if (archive && typeof archive.status === "function") {
@@ -729,18 +729,28 @@ function createTools({ store, project = store.project, readOnly = true, startedA
    * same as maintenanceLine(). Never a secret — only counts.
    */
   /**
-   * 0.6.0 — the "À regarder" line: ONE compact line naming what needs the owner's eye, and nothing
+   * 0.6.0 — the "Needs your eye" line: ONE compact line naming what needs the owner's eye, and nothing
    * else: the structure issues still standing (count by rule), the D1 possible-duplicate candidates,
    * the last AI error a worker reported. Omitted entirely (empty string) when nothing is pending.
    */
+  const WATCH_LABEL = "Needs your eye:";
+  const WATCH_RULE_WORDS = {
+    R1: ["part listed in the index", "parts listed in the index"],
+    R2: ["part without an Up link", "parts without an Up link"],
+    R3: ["stale hub part list", "stale hub part lists"],
+    R4: ["part listing siblings", "parts listing siblings"],
+    R5: ["orphan note", "orphan notes"],
+    R6: ["note in the wrong index section", "notes in the wrong index section"],
+    R7: ["note with an unknown theme", "notes with an unknown theme"],
+  };
   function watchLine() {
     if (!structure || typeof structure.status !== "function") return "";
     const st = structure.status();
     const byRule = (st.issues && st.issues.byRule) || {};
     const parts = [];
     const rules = Object.keys(byRule).filter((r) => r !== "D1" && byRule[r] > 0).sort();
-    const nIssues = rules.reduce((a, r) => a + byRule[r], 0);
-    if (nIssues) parts.push(`${nIssues} structure issue${nIssues === 1 ? "" : "s"} (${rules.map((r) => `${r} ×${byRule[r]}`).join(", ")})`);
+    // 0.7.2: each rule in a few plain words, its code kept as the handle ("4 parts listed in the index (R1)").
+    for (const r of rules) { const n = byRule[r], w = WATCH_RULE_WORDS[r] || ["structure issue", "structure issues"]; parts.push(`${n} ${w[n === 1 ? 0 : 1]} (${r})`); }
     const nDup = byRule.D1 || 0;
     if (nDup) parts.push(`${nDup} possible duplicate${nDup === 1 ? "" : "s"} (D1)`);
     let lastErr = null;
@@ -754,9 +764,11 @@ function createTools({ store, project = store.project, readOnly = true, startedA
       const st2 = w && typeof w.status === "function" ? w.status().stuck : null;
       if (Array.isArray(st2)) for (const x of st2) stuck.push(x);
     }
-    if (stuck.length) parts.push(`${stuck.length} stuck (same failure 3+ scans): ${stuck.slice(0, 3).map((x) => x.note).join(", ")}${stuck.length > 3 ? ", …" : ""}`);
-    if (lastErr) parts.push(`last AI error: ${String(lastErr.message).replace(/\s+/g, " ").slice(0, 120)}`);
-    return parts.length ? `À regarder : ${parts.join(" · ")}.` : "";
+    const extras = []; // these carry their own commas and colons: set apart with "; "
+    if (stuck.length) extras.push(`${stuck.length} stuck (same failure 3+ scans): ${stuck.slice(0, 3).map((x) => x.note).join(", ")}${stuck.length > 3 ? ", …" : ""}`);
+    if (lastErr) extras.push(`last AI error: ${String(lastErr.message).replace(/\s+/g, " ").slice(0, 120)}`);
+    const all = (parts.length ? [parts.join(", ")] : []).concat(extras);
+    return all.length ? `${WATCH_LABEL} ${all.join("; ")}.` : "";
   }
 
   function weeklyLine() {
@@ -824,10 +836,12 @@ function createTools({ store, project = store.project, readOnly = true, startedA
     const now = Date.now();
     if (now - coreTailCache.at > CORE_TAIL_MAX_AGE_MS) {
       let ml = maintenanceLine();
-      const wl = weeklyLine();
+      let wl = weeklyLine();
       const al = watchLine();
-      // 0.7.1: the "À regarder" line already gives the same structure-issue count, by rule — say it once.
-      if (/ structure issues? \(/.test(al)) ml = ml.replace(/^maintenance: \d+ structure issues?, /, "maintenance: ");
+      // 0.7.1: the "Needs your eye" line already gives the same structure-issue count, by rule — say it once.
+      if (/ \(R\d+\)/.test(al)) ml = ml.replace(/^maintenance: \d+ structure issues?, /, "maintenance: ");
+      // 0.7.2: same for the possible duplicates: the weekly line repeated the very same current count.
+      if (/ \(D1\)/.test(al)) wl = wl.replace(/, \d+ possible duplicates?/, "");
       coreTailCache = { at: now, text: [ml, wl, al].filter(Boolean).join("\n") };
     }
     return coreTailCache.text;

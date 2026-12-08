@@ -1,6 +1,6 @@
 "use strict";
 // 0.6.0: tools.profile, stateView default, removed-lever tolerance, D1 duplicates (no AI), the
-// "À regarder" line, session-start accounting, store polling under fs.watch. No timing assertions.
+// "Needs your eye" line, session-start accounting, store polling under fs.watch. No timing assertions.
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
@@ -117,12 +117,12 @@ function kbWith(files) {
   return root;
 }
 
-test("memory_core \"À regarder\" line: omitted when nothing is pending; lists unfixed structure issues by rule and D1 candidates when there are some", async () => {
+test("memory_core \"Needs your eye\" line: omitted when nothing is pending; lists unfixed structure issues by rule and D1 candidates when there are some", async () => {
   const clean = kbWith({ "MEMORY.md": "---\ntitle: MEMORY\n---\n\n## Work\n\n- [[solo]] — a note\n", "solo.md": "---\ntitle: solo\n---\n\nbody\n" });
   const a = createMemoryServer({ root: clean, watch: false, pollMs: 0, readOnly: false, structure: { enabled: true } });
   try {
     await a.structure.scanOnce();
-    assert.ok(!/À regarder/.test(a.tools.call("memory_core", {}).content[0].text), "nothing pending: no line at all");
+    assert.ok(!/Needs your eye/.test(a.tools.call("memory_core", {}).content[0].text), "nothing pending: no line at all");
   } finally { a.close(); fs.rmSync(clean, { recursive: true, force: true }); }
 
   const messy = kbWith({
@@ -136,9 +136,10 @@ test("memory_core \"À regarder\" line: omitted when nothing is pending; lists u
   try {
     await b.structure.scanOnce();
     const text = b.tools.call("memory_core", {}).content[0].text;
-    const line = text.split("\n").filter((l) => l.startsWith("À regarder"));
+    const line = text.split("\n").filter((l) => l.startsWith("Needs your eye"));
     assert.strictEqual(line.length, 1, text);
-    assert.match(line[0], /structure issues? \(R5 ×\d+/);
+    assert.match(line[0], /^Needs your eye: \d+ orphan notes? \(R5\)/);
+    assert.ok(!/[À×·]/.test(line[0]), "plain ASCII English, like the rest of the digest");
     assert.match(line[0], /1 possible duplicate \(D1\)/);
     assert.ok(!/last AI error/.test(line[0]));
   } finally { b.close(); fs.rmSync(messy, { recursive: true, force: true }); }
