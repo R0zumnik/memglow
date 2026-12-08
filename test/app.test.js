@@ -279,3 +279,18 @@ test("background Light: the counters, legend and Settings switch to a dark ink t
   }
   assert.ok(/\.mem-stage--clair \.mem-options__corps \{ --bn-ink-on-accent: #EAF4F0;/.test(css), "the Settings card keeps its light ink on its dark surface");
 });
+
+test("links at rest: packed into one line-segments buffer, a link with no opacity or no position takes no room", () => {
+  const P = { a: { x: 1, y: 2, z: 3 }, b: { x: 4, y: 5, z: 6 }, c: { x: 7, y: 8, z: 9 }, d: { x: NaN, y: 0, z: 0 } };
+  const liens = [{ s: "a", t: "b", al: 0.1 }, { s: "b", t: "c", al: 0 }, { s: "a", t: "d", al: 0.2 }, { s: "a", t: "zz", al: 0.2 }, { s: "c", t: "a", al: 0.25 }];
+  const pos = new Float32Array(5 * 6), col = new Float32Array(5 * 8);
+  const bouts = (l) => (P[l.s] && P[l.t] ? [P[l.s], P[l.t]] : null);
+  const n = M.ecrireNappe(pos, col, liens, bouts, (l) => l.al, 0.5, 0.6, 0.7);
+  assert.strictEqual(n, 2, "lit/hidden (0), not-yet-placed (NaN) and unknown ends are skipped");
+  assert.deepStrictEqual(Array.from(pos.slice(0, 12)), [1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3]);
+  assert.ok(close(col[3], 0.1) && close(col[7], 0.1) && close(col[11], 0.25) && close(col[15], 0.25), "the resting opacity rides in the colour's alpha, both ends");
+  assert.ok(close(col[0], 0.5) && close(col[5], 0.6) && close(col[14], 0.7));
+  assert.strictEqual(M.ecrireNappe(new Float32Array(6), new Float32Array(8), liens, bouts, (l) => l.al, 1, 1, 1), 1, "never writes past the buffers");
+  const boucle = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function majLiens(t)")[1].split("function majNappe")[0];
+  assert.ok(/l\.__nappe = base > 4e-3 \? base : 0;\s*mat\.visible = false;/.test(boucle), "a link at rest switches its own line off: one draw for all, not one each");
+});

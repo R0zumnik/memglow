@@ -552,6 +552,27 @@ function niveauLien(o) {
   return Math.min(1, Math.max(o.propre || 0, bouts));
 }
 
+/* Links at rest in ONE draw call. Each link used to be its own line object: ≈1400 draw calls per
+   frame for lines that all share one colour and differ only by a faint opacity. ecrireNappe packs
+   every link that `alphaDe` gives an opacity (> 0) into two flat arrays — positions (2 points × xyz)
+   and colours (2 points × rgba) — for a single line-segments object; a link with opacity 0 (lit,
+   hidden, or without positions yet) takes no room. Returns the number of segments written.
+   Pure: `bouts(l)` gives the two ends as [a, b] ({ x, y, z } each) or null. */
+function ecrireNappe(pos, col, liens, bouts, alphaDe, r, g, b) {
+  var n = 0, max = Math.min(Math.floor(pos.length / 6), Math.floor(col.length / 8));
+  for (var i = 0; i < liens.length && n < max; i++) {
+    var l = liens[i], al = alphaDe(l);
+    if (!(al > 0)) continue;
+    var e = bouts(l), p = e && e[0], q = e && e[1];
+    if (!p || !q || !isFinite(p.x + p.y + p.z + q.x + q.y + q.z)) continue;
+    var o = n * 6, c = n * 8;
+    pos[o] = p.x; pos[o + 1] = p.y; pos[o + 2] = p.z; pos[o + 3] = q.x; pos[o + 4] = q.y; pos[o + 5] = q.z;
+    col[c] = col[c + 4] = r; col[c + 1] = col[c + 5] = g; col[c + 2] = col[c + 6] = b; col[c + 3] = col[c + 7] = al;
+    n++;
+  }
+  return n;
+}
+
 /* 3D collision (the bundle has no forceCollide). Two bubbles closer than radiusA + radiusB +
    effective margin are pushed apart (anticipated positions x + vx, correction shared equally).
    The margin is RELATIVE to the spread (margin × spread × 0.75) — it used to be absolute and was
@@ -1082,7 +1103,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, dureeComete, niveauLien, creerCollision,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
@@ -1823,7 +1844,16 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       if (l.__volFin && !enVol) l.__volFin = 0;
       var niv = niveauLien({ propre, actA: a.__act, actB: b.__act, relais: l.__relais, enVol });
       if (niv < 2e-3 && l.__repos === base) continue;
-      l.__repos = niv < 2e-3 ? base : -1;
+      nappeSale = true;
+      if (niv < 2e-3) {
+        // At rest: drawn by the shared object (one draw call for all), its own line switched off.
+        l.__repos = base;
+        l.__nappe = base > 4e-3 ? base : 0;
+        mat.visible = false;
+        continue;
+      }
+      l.__repos = -1;
+      l.__nappe = 0;
       var source = (a.__act || 0) >= (b.__act || 0) ? a : b;
       var c = couleurComete(source);
       couleurLien.setRGB(c[0], c[1], c[2]);
@@ -1831,6 +1861,54 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       mat.opacity = base + (0.95 - base) * niv;
       mat.visible = mat.opacity > 4e-3;
     }
+    majNappe(liste, t);
+  }
+  // The shared object for links at rest (see ecrireNappe). Rewritten when something moved: a tick
+  // of the layout, a link lit or back to rest, a theme shown or hidden, new data — and twice a
+  // second regardless, as a net. Drawn first (renderOrder -2): bubbles and names always sit over
+  // the resting threads. The bundle exports Line but not LineSegments; the renderer picks
+  // "separate segments" from the isLineSegments flag alone, so the flag is set by hand
+  // (test/page-bundle.test.js checks the bundle still reads it).
+  var nappe = null, nappePos = null, nappeCol = null, nappeSale = true, nappeTic = -1, nappeQuand = 0;
+  function boutsLien(l) {
+    var a = noeudDe(l.source), b = noeudDe(l.target);
+    return a && b ? [a, b] : null;
+  }
+  function alphaNappe(l) {
+    if (!(l.__nappe > 0) || !l.__lineObj || !l.__lineObj.parent) return 0;
+    var a = noeudDe(l.source), b = noeudDe(l.target);
+    return a && b && visible(themeDe(a)) && visible(themeDe(b)) ? l.__nappe : 0;
+  }
+  function majNappe(liste, t) {
+    if (!graphe) return;
+    if (!nappeSale && nappeTic === tics && t - nappeQuand < 500) return;
+    if (!nappe || nappePos.array.length < liste.length * 6) {
+      var cap = Math.ceil(liste.length * 1.25) + 16, geoN = new THREE.BufferGeometry();
+      nappePos = new THREE.BufferAttribute(new Float32Array(cap * 6), 3);
+      nappeCol = new THREE.BufferAttribute(new Float32Array(cap * 8), 4);
+      geoN.setAttribute("position", nappePos);
+      geoN.setAttribute("color", nappeCol);
+      if (nappe) {
+        nappe.geometry.dispose();
+        nappe.geometry = geoN;
+      } else {
+        nappe = new THREE.Line(geoN, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
+        nappe.isLineSegments = true;
+        nappe.frustumCulled = false;
+        nappe.renderOrder = -2;
+        nappe.raycast = function() {
+        };
+        graphe.scene().add(nappe);
+      }
+    }
+    var n = ecrireNappe(nappePos.array, nappeCol.array, liste, boutsLien, alphaNappe, GRIS_LIEN.r, GRIS_LIEN.g, GRIS_LIEN.b);
+    nappe.geometry.setDrawRange(0, n * 2);
+    nappe.visible = n > 0;
+    nappePos.needsUpdate = true;
+    nappeCol.needsUpdate = true;
+    nappeSale = false;
+    nappeTic = tics;
+    nappeQuand = t;
   }
   // ---- Phone: portrait under 640 px AND landscape phone (little height, whatever the width). Same
   // query as the COMPACT block of app.css: change one, change the other. Above that, nothing below
@@ -2081,6 +2159,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       var t = typeof l.target === "object" ? l.target : parId[l.target];
       if (!s && typeof l.source === "string") s = parRelaisId(l.source);
       return !!(s && t && visible(themeDe(s)) && visible(themeDe(t)));
+    }).onNodeDrag(function() {
+      nappeSale = true; // the resting threads follow the bubble being dragged
+      if (reduit) majLiens(performance.now());
     }).onNodeDragEnd(function(n) {
       if (fixer) {
         n.fx = n.x;
@@ -2834,6 +2915,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       majFiltres();
       placerNomsThemes();
       graphe.nodeVisibility(graphe.nodeVisibility()).linkVisibility(graphe.linkVisibility());
+      nappeSale = true;
     });
   });
   majFiltres();
@@ -2892,6 +2974,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         garderMasques();
         majFiltres();
         graphe.nodeVisibility(graphe.nodeVisibility()).linkVisibility(graphe.linkVisibility());
+      nappeSale = true;
       }
       activer(n.id, 1);
       ouvrir(n.id, true);
