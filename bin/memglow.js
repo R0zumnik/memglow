@@ -32,6 +32,11 @@ usage:
   memglow repair-chains --root <kb> [--apply] [--report <file>]
                                  repair runaway auto-split chains (dry-run unless --apply; removed notes go to .trash/)
 
+  memglow eval --kb <copy of the notes> [--baseline <file>] [--save-baseline]
+  memglow eval extract           scores from real usage: search hit rates, tokens, latency, a
+                                 maintenance dry-run; compared with a saved baseline
+                                 (see "memglow eval --help" and docs/EVAL.md)
+
 init options:
   --yes, -y           non-interactive: accept every proposal
   --dir <folder>      notes folder (default: detected basic-memory project or Obsidian vault)
@@ -248,6 +253,7 @@ async function run(argv = process.argv.slice(2)) {
   // Its own options (--root, --listen, --stdio…): handed over untouched.
   if (argv[0] === "memory-server") return require("../memory-server/memglow-memory-server").main(argv.slice(1));
   if (argv[0] === "repair-chains") return require("../lib/repair-split-chains").main(argv.slice(1));
+  if (argv[0] === "eval") return require("../lib/eval").main(argv.slice(1));
   const o = parse(argv);
   const cmd = o._[0] || "serve";
   if (o.help || cmd === "help") { process.stdout.write(HELP); return 0; }

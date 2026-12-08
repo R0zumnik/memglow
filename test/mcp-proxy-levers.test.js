@@ -637,6 +637,20 @@ test("mergeRankedIds: dedup by key, a key found by MORE phrasings ranks first, t
   assert.deepStrictEqual(L.mergeRankedIds([["a", null, "a", "b"]], 0), ["a", "b"], "falsy/duplicate entries within one phrasing ignored");
 });
 
+test("mergeRankedIds (0.7.1, reciprocal-rank fusion): one phrasing's FIRST hit is not pushed down by notes that are merely low in two phrasings; a note high in two still wins", () => {
+  // Before: "found by more phrasings first" put v (4th and 5th) above "top", the main query's own first hit.
+  const lists = [["top", "m2", "m3", "v", "m5"], ["p1", "p2", "p3", "p4", "v"]];
+  const order = L.mergeRankedIds(lists, 0);
+  assert.strictEqual(order[0], "top", "the main query's first hit stays first");
+  assert.ok(order.indexOf("v") > order.indexOf("p1"), "low in two phrasings does not beat first in one");
+  assert.ok(order.indexOf("v") < order.indexOf("m5"), "…but found twice still beats the same low rank found once");
+  // High in two phrasings beats first in one.
+  assert.deepStrictEqual(L.mergeRankedIds([["x", "both"], ["both", "y"]], 0).slice(0, 2), ["both", "x"]);
+  // Nothing is lost, each key once; equal scores keep the first phrasing's order.
+  assert.deepStrictEqual(order.slice().sort(), ["m2", "m3", "m5", "p1", "p2", "p3", "p4", "top", "v"]);
+  assert.deepStrictEqual(L.mergeRankedIds([["a"], ["b"]], 0), ["a", "b"]);
+});
+
 test("mergeSearchResults: tier A — plain-text hits reassembled from the SERVER'S OWN blocks, deduped by note id, capped to the largest phrasing's own hit count", () => {
   const idx = fakeIndex({ alice: { id: "alice", label: "Alice" }, bob: { id: "bob", label: "Bob" }, carol: { id: "carol", label: "Carol" } });
   const r0 = { content: [{ type: "text", text: "### alice\npermalink: alice\nsnippet: s1\n\n### bob\npermalink: bob\nsnippet: s2" }] }; // 2 hits
