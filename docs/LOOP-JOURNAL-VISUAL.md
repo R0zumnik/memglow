@@ -265,3 +265,271 @@ objects that exist).
   the opening view, −2.3 % from afar. It also covers note names in "all names" mode.
 - Console errors: 0 on every run, CSP unchanged. The real reduction is still idea 1 below the
   final rubric (one `LineSegments` for the links at rest).
+
+# Round 2 (2026-12-08)
+
+Second night of the loop, same fixed rubric, same knowledge-base copy (543 notes, 874 links), same
+machine. Branch `feat/visual2-loop`, from `release/0.7.2`. Candidates came from the "next ideas"
+above. The Night Shift panel's wording and the translations belong to another agent this round:
+layout and CSS only.
+
+## Instruments this round
+
+The machine was busier than last night (load 8–12 on two cores, two other agents): the full rubric
+pass took **35 minutes**, a single page load with one screenshot 5–9 minutes. So: one full pass for
+the baseline, then per round the cheapest instrument that can see the change —
+`quick.sh` (fresh instance, one page load, the stage screenshot, draw calls per frame at the
+opening view and from afar), `panel.sh` (the panel with canned data, no WebGL, seconds), and
+arithmetic for contrast against known background tints.
+
+## Baseline (0.7.2)
+
+| | Value |
+|---|---|
+| Interactive / first graph paint | 19.8 s / 28.5 s (load 10; not comparable with last night's 5.4 / 9.0) |
+| Draw calls per frame | idle 2059 · pan 2064 · zoom 2035 |
+| Own JS, raw | 276 kB (app.js 144 kB) · CSS 38 kB |
+| Console errors | 0 |
+| Contrast (DOM) | viewer 0 / 611 failing (min 5.34) · wizard 0 / 630 · panel: the 2 danger buttons (2.41 light, 2.83 dark), as last night |
+| Overflow | 0 px at 1280 and 390, viewer, wizard, panel |
+| Focus | visible everywhere at 1280; the phone "Themes" chip is the known artefact |
+| Stars | none |
+
+Subjective, default dark view: hierarchy 4 · readability 4 · coherence 4 · next step 3 (last
+night's final scores, confirmed on this run's screenshots). On the **Light** background, judged
+apart: readability 2 — the counters, the legend and "Settings" are pale ink on a pale sky
+(1.05–1.67:1), invisible in the screenshot.
+
+## Rounds
+
+### Round 2.1 — dark ink on the Light background — KEPT
+
+- **Why**: idea 3 of last night. On "Light" the counters, the legend and "Settings" were pale ink
+  on a pale sky: 1.05–1.67:1, unreadable. Last night's card behind them was reverted because it
+  taxed the default dark view; what differs here: no card, nothing changes on the dark presets.
+- **Change**: `app.js` puts a class on the stage that follows the Background preset (live, on
+  change too); under `.mem-stage--clair` the ink variables of the overlay switch to dark, the
+  search field and the Settings pill go white-on-glass. The Settings card keeps its dark surface
+  and its light ink. A test computes the ratios against every tint of the preset.
+- **Measured** (arithmetic against the preset's tints, then one screenshot): ink 1.05–1.16 →
+  12.5–15.2; dim ink 1.37–1.67 → 7.4–9.1; focus ring 5.0+. Default dark view: byte-identical
+  rules, untouched. CSS +1.2 kB raw. Errors 0.
+- **Subjective** (Light only): readability 2 → 3.5, next step 2 → 3 (search and Settings can be
+  seen at all). Dark view unchanged: 4 / 4 / 4 / 3.
+- **Lesson**: the contrast script reads DOM backgrounds, and this text sits on a canvas — it
+  reported 0 failures two nights in a row for text nobody could read. When the instrument cannot
+  see the background, compute against the known tints instead of trusting its silence.
+- Seen, not done: on Light the sub-theme names are pale theme colours on a white backing — weak.
+
+### Round 2.2 — links at rest in one draw call — KEPT
+
+- **Why**: idea 1 of last night, and the flag left open in the 0.7.2 review: ≈ 1400 of the ≈ 2000
+  draw calls per frame were links, one line object each, all the same colour.
+- **Change**: links at rest are packed into one line-segments buffer (`ecrireNappe`, pure, tested):
+  positions plus an RGBA colour whose alpha is the link's resting opacity. A link that lights up
+  (hover, click, a comet's trace) gets its own line back for as long as it is lit; its own line is
+  switched off at rest. Rewritten only when something moved (layout tick, link state, filter,
+  drag) and twice a second as a net. The bundle does not export `LineSegments`; the renderer keys
+  on the `isLineSegments` flag, set by hand, and a test on the real bundle guards that.
+- **Measured** (draw calls per frame, fresh instance, same notes — not frame time):
+
+  | | before | after |
+  |---|---|---|
+  | opening view | 2061 | 646 (−69 %) |
+  | everything in view (far) | 2053 | 640 |
+  | one theme hidden (Tech) | — | 348 |
+  | a note found, its links lit | — | 373–410 |
+
+  Console errors 0 through hide / show / find. Far-view screenshots before and after are the same
+  picture. app.js +4.5 kB raw. Subjective scores unchanged (4 / 4 / 4 / 3): nothing is meant to
+  look different — bubbles and names now always sit over the resting threads, which reads
+  slightly crisper.
+- **Not claimed**: a frame-time gain. On this machine a frame costs 4–7 s whatever is drawn
+  (software GL, load 8+); the count says the GPU will get a third of the commands, not how much
+  faster it will be.
+- **Lesson**: the cheapest version of an idea may not need what the idea said it needed — "the
+  bundle must export LineSegments" was wrong; reading how the renderer picks its mode (one flag)
+  saved rebuilding a 1.4 MB vendor file. Check the consumer's contract before changing the supplier.
+
+### Round 2.3 — the most linked notes carry their name — KEPT (modest)
+
+- **Why**: idea 2 of last night; the rubric's sentence on readability was "individual notes are
+  still anonymous until hovered".
+- **Change**: the twelve most linked notes (ten links or more — `notesReperes`, pure, tested) show
+  a short name (cut at a word, 26 characters — `nomCourt`) on the same dark backing, with the same
+  on-screen floor and the same declutter pass as the sub-theme names. A sub-theme name outweighs
+  the hub under it. Not in "all names" mode. First try at a 10 px floor read too small next to
+  the 11–16 px sub-theme names; raised to 11 px (a parameter of the same change, not a new one).
+- **Measured**: draw calls at the opening view 646 → 654 (+1.2 %); errors 0; app.js +3.3 kB raw.
+  About 7 of the 12 names show at the opening view, none overlapping, mostly on the rim where
+  there is room ("Florent profile", "Family admin and documents", "Ca savings hub"…).
+- **Subjective**: readability 4 → 4.5 (named entry points inside the clusters). Coherence stays 4:
+  the picture is a little busier, and plain-ink hub names are hard to tell from the tinted
+  sub-theme names once the glow whitens both — a weakness, see next ideas.
+- **Lesson**: on this machine the layout has not settled after three minutes, so every screenshot
+  shows the worst case for labels (a tight ball). A labelling change judged there is judged
+  harshly — good for catching clutter, bad for seeing the benefit. Say which state was judged.
+
+### Round 2.4 — reduced motion keeps the on-screen floors — KEPT
+
+- **Why**: second half of last night's idea 3. With `prefers-reduced-motion` the animation loop
+  is off, and the loop is where the minimum on-screen size of bubbles and names and the declutter
+  lived: names 3 px tall, bubbles as specks. The people who ask for less motion got less text.
+- **Change**: one still pass (`passeReduite`) when the view changes — layout settled, camera
+  moved, stage resized: sizes, then which names fit, then their visibility. At most one per
+  frame. Nothing time-driven enters it: no breathing, no activity swell (the loop body takes
+  `reduit` into account instead of being duplicated).
+- **Measured** (one screenshot each, `reducedMotion: reduce`): readable names 0 → ≈ 30 (sub-themes
+  and hubs), bubbles at their floor. Errors 0. Default mode: the loop is byte-for-byte the same
+  path except two `reduit ?` branches.
+- **Subjective** (reduced motion only): readability 2 → 4. Default view unchanged.
+- **A false alarm worth keeping**: the first two "after" runs timed out (a locator waiting 170 s),
+  right after the change — it looked like a hang caused by the patch. A probe (round-trip time of
+  an `evaluate`, frames counted) showed the page alive at one frame per 5–20 s: the machine's load
+  had gone from 12 to 17 because another agent started its own browser pass.
+- **Lesson**: on a shared machine "it broke right after my change" is a coincidence until a probe
+  says otherwise — measure the machine (load, frames) before reading the failure as a verdict.
+  And screenshots by clip, not by locator: a locator waits for two stable frames, which under load
+  never come.
+
+### Round 2.5 — the linked-note chips can be read — KEPT
+
+- **Why**: candidate 5, "clarity of what to do next", 3/5 two nights running. The functional check
+  of round 2.2 opened a note for the first time in this loop — and the panel's chips, the names
+  of the linked notes one can jump to, were dark on dark. The rubric's contrast pass never opens
+  a note, so it never saw them.
+- **Change** (`app.css`, one rule): the chips used `--bn-accent-teal-ink`, the ink meant for
+  text *on* the accent colour, on the dark well. They take the link colour, a border that shows,
+  and a hover that answers. A test computes the ratio from the stylesheet's own tokens.
+- **Measured**: chip text 1.11:1 → 10.8:1 (hover background 1.36 → 8.8); 24 chips on the test
+  note, all readable in the screenshot; errors 0; CSS +0.3 kB.
+- **Subjective**: next step 3 → 4 (an open note now says where one can go from here). Others
+  unchanged.
+- **Lesson**: a fixed rubric only sees the states it visits. Two nights of "0 contrast failures"
+  covered the page at rest and no opened note, no hover, no Light preset. Add one *used* state
+  (a note open) to the fixed pass — the worst finding of this round came from a functional check
+  made for another reason.
+
+### Round 2.6 — the panel on a phone: only the tabs stay stuck — KEPT
+
+- **Why**: candidate 4 (Night Shift panel: hierarchy, mobile width; layout and CSS only). The
+  panel is already carefully built; measured at 390 × 844 its weak point is room: the sticky
+  header holds three rows — brand, language/theme, tabs — 144 px, 17 % of the screen, for ever.
+- **Change** (`panel.css`, inside the ≤ 640 px block only): the header box dissolves
+  (`display: contents`), its first two rows scroll away with the page, the tabs alone stick on
+  the same blurred glass. Section anchors land at 64 px instead of 150.
+- **Measured** (`panel.sh`, canned data, dark and light, ok and auth-error states): stuck height
+  144 → 52 px (+92 px of content, +11 % of the screen); overflow 0; page height unchanged
+  (10 005 → 10 010 px). A bug fell out: after a tap on "Savings" the highlighted tab was
+  "Maintenance" — the 150 px anchor margin sat exactly on the scroll-spy's 150 px line and lost
+  by a fraction of a pixel; at 64 px the right tab lights (checked: `aria-current` = Savings).
+  Desktop (stuck 100 px, one row + tabs) untouched.
+- **Subjective** (panel, phone): hierarchy 4 → 4.5 (the content has the screen; the tabs are the
+  one thing that stays). Wording untouched.
+- **Not done, on purpose**: on desktop the lane label "Structure guardian" runs over the start of
+  its dotted lane in the "Who worked when" chart. The label gutter is computed in `control.js`,
+  which another agent is editing for wording tonight — left as a next idea.
+- **Resolved artefact**: the two "danger button" contrast failures reported two nights in a row
+  (2.41 / 2.83) are *disabled* buttons at 50 % opacity — nothing to reset on a fresh instance.
+  Disabled controls are exempt; the script now deserves a `:disabled` skip.
+- **Lesson**: "polish" on a page that is already polished starts with a ruler, not with taste —
+  measuring what the fixed parts cost on the smallest screen found the one thing worth changing,
+  and its side effect found a real bug.
+
+### Round 2.7 — darker ink for the sub-theme names on Light — REVERTED
+
+- **Why**: seen in round 2.1 — on Light the sub-theme names are pale tints on a white backing.
+  By arithmetic the bubble tint used for them gives 3.4:1; a darker shade of the same hue
+  (luminance cap 0.10 instead of 0.24) gives 6.6:1.
+- **Measured**: one Light screenshot. The names were as pale as before. The targeted score did
+  not move → reverted, test removed.
+- **Why it failed, found by asking why the pixels disagreed with the arithmetic**: the canvas
+  behind each name was given to the renderer without a colour space. Its sRGB pixels were taken
+  for linear light and encoded once more on output: a 6.6:1 ink left the canvas and a ≈ 2.5:1 ink
+  reached the screen. Darkening the input was pushing on the wrong end.
+- **Lesson**: when a computed contrast and a screenshot disagree, the screenshot is right and the
+  computation is missing a stage. Do not tune the number further — find the stage.
+
+### Round 2.8 — names show the colour they were painted with — KEPT
+
+- **What differs from 2.7**: not a darker ink, the missing stage itself. One line:
+  `tex.colorSpace = "srgb"` on the canvas texture of every name (the background and the halo
+  already declared it). It changes the default dark view too, so both were shot.
+- **Measured**: draw calls 649 at the opening view (unchanged; 654 the round before — one name
+  more or less in view); errors 0; +0.3 kB.
+  *Dark*: sub-theme names were all a washed near-white; they now carry their theme's colour —
+  orange "Housing", green "Admin finance", blue "Career", as in the legend — on a backing that is
+  really 62 % dark; the landmark notes' plain ink reads as a different level, which was the
+  weakness noted in round 2.3. *Light*: names legible (brown, teal, green on white), hub names
+  near-black.
+- **Subjective**: coherence 4 → 4.5 (the names speak the legend's colour code; last night's
+  "the glow washes the names" was mostly this bug, not the glow); hierarchy 4 → 4.5 (theme →
+  sub-theme in its colour → landmark note in plain ink). Light readability 3.5 → 4.
+- **Lesson**: a defect that has "always looked like that" gets explained instead of fixed — last
+  night blamed the glow for washed names and tuned around it with a backing. One assertion that
+  failed to hold (2.7) was worth more than two nights of looking at the same screenshots.
+
+## Final state after round 2 (eight rounds, seven kept)
+
+Full rubric pass on the final tree (viewer desktop and phone, panel; the wizard's files are
+untouched), same script as the baseline apart from screenshots taken by clip.
+
+| | Baseline (0.7.2) | Final |
+|---|---|---|
+| Draw calls per frame (idle · pan · zoom) | 2059 · 2064 · 2035 | **653 · 658 · 624** (−68 %) |
+| Interactive / first graph paint | 19.8 s / 28.5 s at load 10 | 28.4 s / 43.0 s at load 14–16 — the machine, not comparable; no claim either way |
+| Own JS, raw / app.js gzipped | 276.5 kB / 45.1 kB | 285.8 kB (+3.4 %) / 48.2 kB — viewer page on the wire ≈ +0.7 % |
+| CSS, raw | app 38.1 kB · panel 32.5 kB | app 39.5 kB · panel 33.2 kB |
+| Console errors | 0 | 0 (every run of the night) |
+| Contrast (DOM text, at rest) | 0 failing viewer; panel: 2 disabled buttons | same |
+| Contrast the script cannot see | overlay on Light 1.05–1.67 · note chips 1.11 | 7.4–15.2 · 10.8 (both now under test) |
+| Overflow at 1280 / 390 | 0 / 0 | 0 / 0 |
+| Focus visible | all | all |
+| Panel, phone: height stuck at the top | 144 px | 52 px |
+| Stars | none | none |
+| Tests | 1130 | 1152, all pass (`npm test`, once, on the final tree) |
+
+| Subjective (default dark view) | Start | End | Why |
+|---|---|---|---|
+| Hierarchy | 4 | 4.5 | Three levels that look different: theme legend, sub-theme names in their theme's colour, landmark notes in plain ink. The first-run tile still pushes the graph down. |
+| Readability | 4 | 4.5 | The most linked notes are named; names are crisp on a backing that is really dark. Dense centre still busy before the layout settles. |
+| Coherence / beauty | 4 | 4.5 | Names speak the legend's colours instead of a washed near-white; bubbles sit over the threads. Zoomed far out the graph is still a white blob. |
+| Next step | 3 | 4 | An open note shows where one can go (readable chips); the stage itself still gives no hint that a bubble can be clicked. |
+
+Judged apart — **Light** background: readability 2 → 4, next step 2 → 3.5. **Reduced motion**:
+readability 2 → 4. **Panel on a phone**: hierarchy 4 → 4.5.
+
+## Lessons carried forward (round 2)
+
+1. A fixed rubric only sees the states it visits: open a note, switch the preset, ask for reduced
+   motion at least once per night. The two worst defects (1.1:1 chips, washed names) were in
+   states the pass never reached or had always looked at.
+2. When arithmetic and pixels disagree, a stage is missing from the arithmetic — find it, do not
+   tune the input (the reverted 2.7 led straight to the colour-space fix of 2.8).
+3. Read the consumer's contract before changing the supplier: one flag stood in for a rebuilt
+   vendor bundle.
+4. On a shared machine, time-outs right after a change are the machine until a probe says
+   otherwise; take screenshots by clip, not by locator.
+5. Draw calls, bytes and contrast can be measured here; frame time and start-up time cannot be
+   compared between two runs an hour apart (load 10 → 17).
+6. Polish on an already polished page starts with a ruler (what the fixed parts cost on the
+   smallest screen), not with taste.
+
+## Next ideas (not tried)
+
+1. **Fixed pass, three more states**: a note open, the Light preset loaded (not switched live),
+   reduced motion; skip `:disabled` controls in the contrast script; canvas text judged by
+   sampling pixels around it.
+2. **A hint on the stage** that bubbles can be clicked and the view turned (wording — the other
+   agent's ground this round), for "next step" 4 → 5.
+3. **Sub-theme name ink on Light**, darker (3.4:1 today) — now that the colour reaches the screen
+   as painted, the reverted 2.7 would do what its arithmetic says. What differs: the pipeline.
+4. **A landmark note named like its sub-theme** ("Rental building purchase…" under "Rental
+   building purchase") should yield to it; hubs could also be chosen per theme, not globally.
+5. **Zoomed far out** the minimum bubble size plus the glow make one white blob: scale the floor
+   or the glow down with distance.
+6. **"Who worked when" lane labels** (panel, desktop): give the label gutter the width of the
+   longest label (`control.js`), once the wording work has landed.
+7. **Theme-name and ring textures** (`spriteTheme`, `textureAnneau`) also lack a colour-space
+   declaration — check them with one screenshot each before touching them.
+8. Profile start-up and frame time on a machine with a GPU: the links layer should show there.

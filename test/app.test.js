@@ -262,3 +262,79 @@ test("first-visit framing: centre, a sphere holding 95 % of the notes, distance 
   assert.ok(Math.abs(M.cadrage(pts, 50, 0.5).distance / c.distance - 2) < 1e-9);
   assert.ok(M.cadrage([{ x: 1, y: 2, z: 3 }], 50, 1).distance > 0, "a single note still frames");
 });
+
+test("background Light: the counters, legend and Settings switch to a dark ink that reads on every Light tint", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const css = fs.readFileSync(path.join(__dirname, "..", "public", "app.css"), "utf8");
+  const js = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.ok(/classList\.toggle\("mem-stage--clair", !!FONDS\[modeFond\]\.clair\)/.test(js), "the stage carries the preset as a class");
+  const regle = /\.mem-stage--clair \.mem-hud \{ --bn-ink-on-accent: (#[0-9A-F]{6}); --bn-ink-on-accent-dim: (#[0-9A-F]{6}); \}/.exec(css);
+  assert.ok(regle, "ink variables redefined under .mem-stage--clair");
+  const lum = (hex) => M.luminanceRelative(parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255);
+  const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  const clair = M.FONDS.clair;
+  for (const teinte of [clair.uni, clair.centre, clair.milieu, clair.bord]) {
+    assert.ok(ratio(regle[1], teinte) >= 7, "ink on " + teinte);
+    assert.ok(ratio(regle[2], teinte) >= 4.5, "dim ink on " + teinte);
+  }
+  assert.ok(/\.mem-stage--clair \.mem-options__corps \{ --bn-ink-on-accent: #EAF4F0;/.test(css), "the Settings card keeps its light ink on its dark surface");
+});
+
+test("links at rest: packed into one line-segments buffer, a link with no opacity or no position takes no room", () => {
+  const P = { a: { x: 1, y: 2, z: 3 }, b: { x: 4, y: 5, z: 6 }, c: { x: 7, y: 8, z: 9 }, d: { x: NaN, y: 0, z: 0 } };
+  const liens = [{ s: "a", t: "b", al: 0.1 }, { s: "b", t: "c", al: 0 }, { s: "a", t: "d", al: 0.2 }, { s: "a", t: "zz", al: 0.2 }, { s: "c", t: "a", al: 0.25 }];
+  const pos = new Float32Array(5 * 6), col = new Float32Array(5 * 8);
+  const bouts = (l) => (P[l.s] && P[l.t] ? [P[l.s], P[l.t]] : null);
+  const n = M.ecrireNappe(pos, col, liens, bouts, (l) => l.al, 0.5, 0.6, 0.7);
+  assert.strictEqual(n, 2, "lit/hidden (0), not-yet-placed (NaN) and unknown ends are skipped");
+  assert.deepStrictEqual(Array.from(pos.slice(0, 12)), [1, 2, 3, 4, 5, 6, 7, 8, 9, 1, 2, 3]);
+  assert.ok(close(col[3], 0.1) && close(col[7], 0.1) && close(col[11], 0.25) && close(col[15], 0.25), "the resting opacity rides in the colour's alpha, both ends");
+  assert.ok(close(col[0], 0.5) && close(col[5], 0.6) && close(col[14], 0.7));
+  assert.strictEqual(M.ecrireNappe(new Float32Array(6), new Float32Array(8), liens, bouts, (l) => l.al, 1, 1, 1), 1, "never writes past the buffers");
+  const boucle = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function majLiens(t)")[1].split("function majNappe")[0];
+  assert.ok(/l\.__nappe = base > 4e-3 \? base : 0;\s*mat\.visible = false;/.test(boucle), "a link at rest switches its own line off: one draw for all, not one each");
+});
+
+test("landmark notes: the most linked notes, a bounded few, with a short name", () => {
+  const deg = { a: 30, b: 12, c: 12, d: 9, e: 50, f: 10 };
+  assert.deepStrictEqual(Object.keys(M.notesReperes(deg, 12, 10)).sort(), ["a", "b", "c", "e", "f"], "under the minimum: not a landmark");
+  assert.deepStrictEqual(Object.keys(M.notesReperes(deg, 3, 10)).sort(), ["a", "b", "e"], "the most linked first; a tie goes to the lower id");
+  assert.deepStrictEqual(M.notesReperes({}, 12, 10), {});
+  assert.deepStrictEqual(M.notesReperes(null, 12, 10), {});
+  assert.ok(M.REPERES_MAX <= 15, "a few landmarks, not a second layer of noise");
+  assert.strictEqual(M.nomCourt("Our family", 26), "Our family");
+  assert.strictEqual(M.nomCourt("Rental building purchase 2026 agency outreach", 26), "Rental building purchase…");
+  assert.strictEqual(M.nomCourt("Supercalifragilisticexpialidocious note", 12), "Supercalifr…", "no space to cut at: cut in the word");
+  assert.ok(M.nomCourt("A very long title - with a dash and more words", 22).length <= 22);
+  assert.strictEqual(M.nomCourt(null, 10), "");
+  const boucle = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function vivre(t)")[1].split("function majLiens")[0];
+  assert.ok(/hauteurNom\(NOM_REPERE_H, NOM_REPERE_PX, dist, tanDemi, H\)/.test(boucle), "same on-screen floor as the sub-theme names");
+  assert.ok(/rep\.material\.visible = opRep > 4e-3;/.test(boucle), "a landmark name faded out is not drawn");
+});
+
+test("reduced motion: no animation loop, but the name and bubble floors are applied by a still pass on view change", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  const boucle = src.split("function vivre(t)")[1].split("function passeReduite()")[0];
+  assert.ok(/if \(!reduit\) requestAnimationFrame\(vivre\);/.test(boucle), "the loop never reschedules itself under reduced motion");
+  assert.ok(/var act = n\.__env && !reduit \?/.test(boucle) && /var souffle = reduit \? 1 :/.test(boucle), "nothing time-driven enters the still pass");
+  const passe = src.split("function passeReduite()")[1].split("\n  }")[0];
+  assert.ok(/if \(!reduit \|\| !graphePret \|\| passeDemandee\) return;/.test(passe), "only under reduced motion, at most one per frame");
+  assert.ok(/vivre\(t\);\s*trierNomsRelais\(\);\s*vivre\(t\);/.test(passe), "sizes, then declutter, then visibility");
+  assert.ok(/controles\.addEventListener\("change", passeReduite\)/.test(src), "runs when the camera moves");
+});
+
+test("note panel: the linked-note chips are readable (they are where one goes next)", () => {
+  const css = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.css"), "utf8");
+  const hex = (name) => new RegExp("--" + name + ": (#[0-9A-Fa-f]{6})").exec(css)[1];
+  const lum = (h) => M.luminanceRelative(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+  const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  const regle = /\.mem-lien \{[^}]*\}/.exec(css)[0];
+  const encre = /[^-]color: var\(--([\w-]+)\);/.exec(regle)[1], fond = /background: var\(--([\w-]+)\);/.exec(regle)[1];
+  assert.ok(ratio(hex(encre), hex(fond)) >= 4.5, "chip ink on the chip: " + ratio(hex(encre), hex(fond)).toFixed(2));
+  assert.ok(ratio(hex(encre), hex("bn-chip-bg")) >= 4.5, "and on its hover background");
+});
+
+test("names: their canvas is declared sRGB, so a name shows the colour it was painted with", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function spriteTexte(")[1].split("\n  }")[0];
+  assert.ok(/var tex = new THREE\.CanvasTexture\(c\);[\s\S]*?tex\.colorSpace = "srgb";/.test(src), "undeclared, the renderer encodes the pixels twice and every name is washed out");
+});
