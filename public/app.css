@@ -819,3 +819,24 @@ a.bn-btn { text-decoration: none; }
   .mg-setup__remove { margin-left: 0; }
   .mg-setup__client, .mg-setup__provider { padding: var(--bn-space-2); }
 }
+
+/* ==========================================================================
+   TOUCH — phone only (same query as COMPACT), and LAST in this file on purpose: a phone rule
+   written above a base rule of the same weight loses to it (the 36 px "Copy prompt" button and
+   the 8 px row padding of the DENSITY block never applied). Every control is at least 44 × 44 px
+   under the finger. Nothing here applies above 640 px on a computer.
+   ========================================================================== */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .bn-btn, .mg-cost__copy, .mem-options__fermer { min-height: 44px; }
+  .mem-chip { min-height: 44px; padding: 2px 16px; font-size: 15px; }
+  .mem-icon-btn { width: 44px; height: 44px; }
+  .mem-icon-btn svg, .mem-options__ic { width: 18px; height: 18px; }
+  .mem-options > summary { min-width: 44px; min-height: 44px; justify-content: center; padding: 4px 12px; }
+  .mem-filtre { min-height: 44px; padding: 2px 12px; font-size: 14px; }
+  .mem-reglage select { min-height: 44px; }
+  .mem-journal__cliquable { min-height: 44px; }
+  .mg-cost__row, .mg-cost__list--compact .mg-cost__row { min-height: 44px; padding-block: 8px; }
+  .mg-cost__sections summary, .mg-setup__rules-preview summary { padding-block: 14px; }
+  .mg-setup__check, .mg-zones__check, .mg-zones__label, .mg-setup__input { min-height: 44px; }
+  .mg-setup__btns .bn-btn, .mg-setup__add .bn-btn { min-height: 44px; }
+}
