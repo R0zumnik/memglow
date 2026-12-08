@@ -636,22 +636,22 @@ function creerCollision(rayonDe, margeCourante) {
   return force;
 }
 
-/* Scene background presets ("Background" setting): deep (default: radial gradient, vignette,
-   faint fixed star dust), plain (#04120F, the former background), night blue, light. Every DARK
+/* Scene background presets ("Background" setting): deep (default: radial gradient and vignette —
+   no stars, no star dust, on any preset: the owner asked for none), plain (#04120F, the former background), night blue, light. Every DARK
    tint stays very dark (luminance < 0.03, far below the glow threshold 0.58): the glow never
    spreads over the background. "clair" (Light) is the one deliberate exception — a near-white,
    faintly mint-tinted gradient (luminance up to ≈0.93) in the spirit of the project's own light
-   charte — so for it alone: no star dust (etoiles: 0), the glow is raised to a threshold above the
+   charte — so for it alone: the glow is raised to a threshold above the
    background itself and cut almost to nothing (seuilLueur, coefLueur — see the Glow slider wiring
    below), and `clair: true` flags every other place in this file that must darken a colour to stay
    readable on white (teinteLisible, CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX). Data only; the page
    draws it on a canvas. */
 var FONDS = {
-  profond: { uni: "#04120F", centre: "#0B2B25", milieu: "#05160F", bord: "#010504", etoiles: 1, teinteEtoile: [205, 255, 232] },
+  profond: { uni: "#04120F", centre: "#0B2B25", milieu: "#05160F", bord: "#010504" },
   uni: { uni: "#04120F" },
-  nuit: { uni: "#050B18", centre: "#122447", milieu: "#07102A", bord: "#010208", etoiles: 1.4, teinteEtoile: [210, 225, 255] },
+  nuit: { uni: "#050B18", centre: "#122447", milieu: "#07102A", bord: "#010208" },
   clair: {
-    uni: "#EEF6F1", centre: "#F3F9F6", milieu: "#E3F0E8", bord: "#D4E6DA", etoiles: 0, teinteEtoile: [255, 255, 255],
+    uni: "#EEF6F1", centre: "#F3F9F6", milieu: "#E3F0E8", bord: "#D4E6DA",
     clair: true, seuilLueur: 0.97, coefLueur: 0.12
   }
 };
@@ -699,6 +699,56 @@ function opaciteNom(d, seuil) {
 }
 
 /* Saved hidden themes: keep only the themes that exist in this configuration. */
+/* Sub-theme names stay readable at every zoom. A name sprite of world height h, at distance d from
+   the camera, is h · (H/2) / (d · tan(fov/2)) pixels tall: from afar that fell to 3 px and the
+   clusters were anonymous. hauteurNom gives the world height that keeps it at least minPx tall
+   (close up nothing changes); pxNomRelais is that floor, bigger for a bigger group (11 to 16 px).
+   A group of one or two notes gets no floor (0): its name appears when the camera comes close,
+   as before, instead of adding noise to the overview. */
+var NOM_RELAIS_PX_MIN = 11, NOM_RELAIS_PX_MAX = 16, NOM_RELAIS_NB_MIN = 3;
+function pxNomRelais(nb) {
+  if (!(nb >= NOM_RELAIS_NB_MIN)) return 0;
+  return Math.min(NOM_RELAIS_PX_MAX, NOM_RELAIS_PX_MIN + 0.5 * Math.sqrt(Math.max(0, nb || 0)));
+}
+function hauteurNom(h, minPx, d, tanDemiFov, hauteurPx) {
+  if (!(d > 0) || !(hauteurPx > 0) || !(tanDemiFov > 0)) return h;
+  return Math.max(h, minPx * d * tanDemiFov / (hauteurPx / 2));
+}
+/* Names never pile up: given screen boxes { x, y, w, h, poids } (centre, size in px), keep the
+   heaviest first and drop every box that would touch one already kept (marge px of air around).
+   Returns an array of booleans, same order as the input. Pure; ≈50 boxes, so n² is nothing. */
+function desencombrer(boites, marge) {
+  var m = marge == null ? 3 : marge, garde = [], out = [];
+  var ordre = boites.map(function(_, i) { return i; }).sort(function(a, b) { return (boites[b].poids || 0) - (boites[a].poids || 0) || a - b; });
+  for (var i = 0; i < boites.length; i++) out.push(false);
+  for (var k = 0; k < ordre.length; k++) {
+    var b = boites[ordre[k]], libre = !!b && b.w > 0 && b.h > 0;
+    for (var j = 0; libre && j < garde.length; j++) {
+      var g = garde[j];
+      if (Math.abs(b.x - g.x) * 2 < b.w + g.w + 2 * m && Math.abs(b.y - g.y) * 2 < b.h + g.h + 2 * m) libre = false;
+    }
+    if (libre) { garde.push(b); out[ordre[k]] = true; }
+  }
+  return out;
+}
+/* Framing the whole graph: the centre (mean of the points) and the camera distance at which a
+   sphere holding `part` of the points (default 0.95 — a few stragglers may touch the edge, they
+   must not shrink everyone else) fills the smaller side of the stage. Tighter than the library's
+   zoomToFit, which frames the bounding box of everything and left the graph in the middle third.
+   Pure: points are { x, y, z }; fovDeg is the vertical field of view; aspect = width / height. */
+function cadrage(points, fovDeg, aspect, part) {
+  var pts = (points || []).filter(function(p) { return p && isFinite(p.x) && isFinite(p.y) && isFinite(p.z); });
+  if (!pts.length) return null;
+  var cx = 0, cy = 0, cz = 0;
+  pts.forEach(function(p) { cx += p.x; cy += p.y; cz += p.z; });
+  cx /= pts.length; cy /= pts.length; cz /= pts.length;
+  var d = pts.map(function(p) { return Math.hypot(p.x - cx, p.y - cy, p.z - cz); }).sort(function(a, b) { return a - b; });
+  var k = part > 0 && part <= 1 ? part : 0.95;
+  var rayon = Math.max(1, d[Math.min(d.length - 1, Math.ceil(k * d.length) - 1)]);
+  var tanV = Math.tan((fovDeg > 0 && fovDeg < 180 ? fovDeg : 50) * Math.PI / 360);
+  var tan = Math.min(tanV, tanV * (aspect > 0 ? aspect : 1));
+  return { centre: [cx, cy, cz], rayon: rayon, distance: rayon / tan * 1.08 };
+}
 function masquesValides(masques, themes) {
   var out = {};
   Object.keys(masques || {}).forEach(function(k) {
@@ -1034,6 +1084,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, dureeComete, niveauLien, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, opaciteNom, masquesValides, RAYON_INDEX,
+  pxNomRelais, hauteurNom, desencombrer, cadrage,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
   JOURNAL_ACTION_KEYS, SOURCE_LABELS, SOURCE_TRANSLATED_KEYS, CHANNEL_LABELS, CHANNEL_TRANSLATED_KEYS, formatJournalLine, VIEW_SETTINGS, settingsToLocal, settingsFromLocal,
   offsetFor, seedPositions, layoutOf, EN_APP, resolveTextApp, defaultT, appNum, appTime, appDateTime,
@@ -1327,10 +1378,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     n.__mesh = m;
     var g = new THREE.Group();
     g.add(m);
-    var s = spriteTexte(n.label, COULEUR[n.theme] || COULEUR.autre, 30, 700, 4.4);
+    var s = spriteTexte(n.label, COULEUR[n.theme] || COULEUR.autre, 30, 700, 4.4, estClair ? "rgba(255,255,255,0.78)" : "rgba(3,14,11,0.62)");
     s.position.y = r + 3.6;
+    s.userData.ratio = s.scale.x / s.scale.y;
+    s.userData.h = 4.4;
     g.add(s);
     n.__nomRelais = s;
+    if (n.__nomK === void 0) n.__nomK = 1; // declutter level (0 hidden → 1 shown), see trierNomsRelais
     return g;
   }
   var ADDITIF = 2; // THREE.AdditiveBlending (the constant is not exported by the bundle)
@@ -1372,7 +1426,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     // dark presets, dark ink on "Light".
     return spriteTexte(texte, estClair ? "#1E2A26" : "#EAF4F0", 40, 600, 4.2);
   }
-  function spriteTexte(texte, couleur, px, graisse, h) {
+  // `plaque` (optional, a CSS colour): a rounded backing behind the text, for names that sit over
+  // dense bubbles and links (sub-theme names) — the text stays readable whatever glows behind it.
+  function spriteTexte(texte, couleur, px, graisse, h, plaque) {
     var c = document.createElement("canvas");
     var ctx = c.getContext("2d");
     var police = graisse + " " + px + "px system-ui, -apple-system, Segoe UI, sans-serif";
@@ -1382,8 +1438,20 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     c.height = px + 20;
     ctx.font = police;
     ctx.textBaseline = "middle";
+    if (plaque) {
+      var x0 = 2, y0 = 5, w0 = c.width - 4, h0 = c.height - 10, ray = h0 / 2;
+      ctx.fillStyle = plaque;
+      ctx.beginPath();
+      ctx.moveTo(x0 + ray, y0);
+      ctx.arcTo(x0 + w0, y0, x0 + w0, y0 + h0, ray);
+      ctx.arcTo(x0 + w0, y0 + h0, x0, y0 + h0, ray);
+      ctx.arcTo(x0, y0 + h0, x0, y0, ray);
+      ctx.arcTo(x0, y0, x0 + w0, y0, ray);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.shadowColor = "rgba(0,0,0,0.9)";
-    ctx.shadowBlur = 8;
+    ctx.shadowBlur = plaque ? 0 : 8;
     ctx.fillStyle = couleur;
     ctx.fillText(t, 12, c.height / 2);
     var tex = new THREE.CanvasTexture(c);
@@ -1518,6 +1586,28 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   var dernierPas = performance.now();
   var suivi = null;
   var cometes = null;
+  // Which sub-theme names to show: every 200 ms, the names' boxes on screen (projected through the
+  // camera), heaviest group first; a name that would touch a kept one is faded out. Hidden themes
+  // and names behind the camera take no room.
+  var dernierTriNoms = 0, pointNom = new THREE.Vector3();
+  function trierNomsRelais() {
+    if (!camera || !listeRelais.length) return;
+    var W = el.clientWidth || 800, H = el.clientHeight || 600, boites = [];
+    for (var i = 0; i < listeRelais.length; i++) {
+      var r = listeRelais[i], s = r.__nomRelais, b = null;
+      if (s && typeof r.x === "number" && visible(r.theme)) {
+        pointNom.set(r.x, r.y + s.position.y, r.z).project(camera);
+        if (pointNom.z < 1 && Math.abs(pointNom.x) < 1.1 && Math.abs(pointNom.y) < 1.1) {
+          var d = Math.hypot(r.x - camera.position.x, r.y - camera.position.y, r.z - camera.position.z);
+          var px = s.userData.h * (H / 2) / (d * Math.tan((camera.fov || 50) * Math.PI / 360));
+          b = { x: (pointNom.x + 1) * W / 2, y: (1 - pointNom.y) * H / 2, w: px * s.userData.ratio, h: px, poids: r.nb };
+        }
+      }
+      boites.push(b || { x: 0, y: 0, w: 0, h: 0, poids: -1 });
+    }
+    var vus = desencombrer(boites, 3);
+    for (var j = 0; j < listeRelais.length; j++) listeRelais[j].__nomVu = vus[j];
+  }
   function vivre(t) {
     var dt = Math.min(100, t - dernierPas);
     dernierPas = t;
@@ -1551,13 +1641,29 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         if (n.__halo) n.__halo.material.opacity = 0.36 + 0.06 * Math.sin(t * 7e-4) + 0.2 * act;
         if (n.__nom && modeNoms === "actifs") n.__nom.visible = act > 0.06;
         var nom = n.__nom || n.__nomRelais;
+        if (n.__nomRelais) {
+          // Readable from afar: at least 11-16 px tall on screen, lifted so it clears the bubble.
+          var hNom = hauteurNom(4.4, pxNomRelais(n.nb), dist, tanDemi, H);
+          if (nom.userData.h !== hNom) {
+            nom.userData.h = hNom;
+            nom.scale.set(hNom * nom.userData.ratio, hNom, 1);
+          }
+          nom.position.y = m.scale.x + hNom * 0.5 + 1.2;
+          // Names that would overlap a bigger group's name fade out (trierNomsRelais).
+          var kNom = n.__nomVu === false ? 0 : 1;
+          n.__nomK = reduit ? kNom : n.__nomK + (kNom - n.__nomK) * Math.min(1, dt / 180);
+        }
         if (nom && nom.visible) {
-          var op = opaciteNom(dist, seuilNoms);
+          var op = opaciteNom(dist, seuilNoms) * (n.__nomRelais ? n.__nomK : 1);
           if (nom.material.opacity !== op) nom.material.opacity = op;
         }
       }
     }
     if (!document.hidden) {
+      if (sousCats && t - dernierTriNoms > 200) {
+        dernierTriNoms = t;
+        trierNomsRelais();
+      }
       majLiens(t);
       majCibles(t);
     }
@@ -1939,6 +2045,21 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     n.fx = n.fy = n.fz = void 0;
     if (graphe) graphe.d3ReheatSimulation();
   }
+  // First visit (no camera saved on this instance yet): the library opens at a distance guessed
+  // from the number of notes, and the graph was cut by the stage on three sides. Until the person
+  // touches the view, it is framed whole: twice while the layout spreads, once when it settles
+  // (then saved, like any camera). A saved camera, or any gesture, switches this off for good.
+  var cadrageAuto = !(dispoDepart && dispoDepart.camera), CADRAGE_TICS = [40, 120];
+  function cadrer(ms) {
+    if (!graphe || !camera || !controles || !controles.target) return;
+    var c = cadrage(donnees.nodes.filter(function(n) { return visible(themeDe(n)); }), camera.fov, (el.clientWidth || 1) / (el.clientHeight || 1));
+    if (!c) return;
+    // Same viewing direction as now (the view keeps turning), new centre and distance.
+    var p = camera.position, t = controles.target, dx = p.x - t.x, dy = p.y - t.y, dz = p.z - t.z, n = Math.hypot(dx, dy, dz) || 1;
+    if (!(n > 1)) { dx = 0; dy = 0; dz = 1; n = 1; }
+    var q = c.distance / n;
+    graphe.cameraPosition({ x: c.centre[0] + dx * q, y: c.centre[1] + dy * q, z: c.centre[2] + dz * q }, { x: c.centre[0], y: c.centre[1], z: c.centre[2] }, reduit ? 0 : ms);
+  }
   var graphe;
   try {
     graphe = MG.ForceGraph3D({ controlType: "orbit" })(el).backgroundColor("#04120F").showNavInfo(false).nodeId("id").nodeThreeObject(objetNoeud).nodeLabel(function(n) {
@@ -1969,6 +2090,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       planifierDisposition(); // saved view: the bubble stays where it was put, on every device
     }).onEngineTick(function() {
       if (++tics % 8 === 0) placerNomsThemes();
+      if (cadrageAuto && (tics === CADRAGE_TICS[0] || tics === CADRAGE_TICS[1])) cadrer(600);
     }).onEngineStop(function() {
       placerNomsThemes();
       if (reduit) majLiens(performance.now());
@@ -2237,7 +2359,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   }
   // ---- Scene background ("Background" setting, FONDS presets at the top of the file) ----
   // Deep / night blue: a canvas the size of the stage (radial gradient + vignette, light dithering
-  // against gradient banding, fixed star dust drawn from a seed: the same sky every time), redrawn
+  // against gradient banding — and nothing else: no stars), redrawn
   // only when the size or the preset changes. Always a SCENE background — a plain colour, or a
   // texture declared sRGB — never only the renderer's clear colour (see the note below).
   var texFond = null, cleFond = "", minuterieFond = null;
@@ -2287,22 +2409,6 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       }
     }
     ctx.putImageData(img, 0, 0);
-    // Star dust: rare, tiny, pale; denser towards the edges (the vignette keeps the centre clear).
-    var nb = Math.round(w * h / (dpr * dpr) / 5200 * p.etoiles), te = p.teinteEtoile;
-    for (var s = 0; s < nb; s++) {
-      var x = alea() * w, y = alea() * h;
-      var bord = Math.min(1, Math.hypot(x - cx, y - cy) / (R * 0.8));
-      var a = (0.05 + 0.22 * alea() * alea()) * (0.45 + 0.55 * bord);
-      var r = (0.35 + 0.6 * alea() * alea()) * dpr;
-      if (alea() < 0.03) {
-        a = Math.min(0.5, a * 2.2);
-        r *= 1.6;
-      }
-      ctx.fillStyle = "rgba(" + te[0] + "," + te[1] + "," + te[2] + "," + a.toFixed(3) + ")";
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
     var tex = new THREE.CanvasTexture(c);
     tex.colorSpace = "srgb";
     tex.minFilter = THREE.LinearFilter;
@@ -2457,6 +2563,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   }) : null;
   if (suivi) suivi.activer(suivre);
   if (controles && controles.addEventListener) controles.addEventListener("start", function() {
+    cadrageAuto = false;
     if (suivi) suivi.interaction();
   });
   if (caseSuivre) {
@@ -2657,6 +2764,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (restaurationEnCours) {
       restaurationEnCours = false;
       graphe.d3AlphaDecay(DECROISSANCE_ALPHA).warmupTicks(0).cooldownTicks(Infinity);
+    }
+    if (cadrageAuto) {
+      cadrageAuto = false;
+      cadrer(900);
     }
     if (apresReorganiser) {
       apresReorganiser = false;

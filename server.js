@@ -12,6 +12,7 @@ const fs = require("fs");
 const http = require("http");
 const os = require("os");
 const path = require("path");
+const zlib = require("zlib");
 const { loadConfig } = require("./lib/config");
 const { createMemory } = require("./lib/memory");
 const { createCounters, createWriteDedup } = require("./lib/counters");
@@ -222,6 +223,23 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
     res.setHeader("X-Frame-Options", "DENY");
     for (const [k, v] of Object.entries(extra)) res.setHeader(k, v);
   };
+  // Compression (gzip) for the text assets and the graph: the page's scripts are ≈1.9 MB raw
+  // (three.js bundle, app.js, the graph JSON) and ≈0.5 MB gzipped. Only when the client asks for
+  // it (Accept-Encoding), only text types, never the SSE streams. A static file is compressed
+  // once and kept (keyed by size + mtime, so an edited file is compressed again).
+  const gzipAccepted = (req) => /(^|,)\s*gzip\s*(;(?!\s*q=0(\.0*)?\s*(,|$))[^,]*)?(,|$)/i.test(String(req.headers["accept-encoding"] || ""));
+  const COMPRESSIBLE = /^(text\/|application\/(json|javascript))/;
+  const gzCache = new Map(); // file → { key, buf }
+  function gzipStatic(file) {
+    const full = path.join(PUBLIC, file);
+    const st = fs.statSync(full);
+    const key = st.size + ":" + st.mtimeMs;
+    const hit = gzCache.get(file);
+    if (hit && hit.key === key) return hit.buf;
+    const buf = zlib.gzipSync(fs.readFileSync(full), { level: 9 });
+    gzCache.set(file, { key, buf });
+    return buf;
+  }
   const notFound = (res) => { headers(res, { "Content-Type": "text/plain; charset=utf-8" }); res.statusCode = 404; res.end("404"); };
   const json = (res, code, obj) => { headers(res, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }); res.statusCode = code; res.end(JSON.stringify(obj)); };
 
@@ -302,7 +320,7 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
       // Raw JSON in a non-executed <script type="application/json">: "<" escaped so no label can
       // close the tag; never HTML-escaped (textContent would keep the entities).
       .replace("{{config}}", JSON.stringify(cfg).replace(/</g, "\\u003c"))
-      .replace(/{{v:([a-z/.-]+)}}/g, (_, u) => fingerprints["/" + u] || "0");
+      .replace(/{{v:([a-z0-9/.-]+)}}/g, (_, u) => fingerprints["/" + u] || "0");
   }
 
   /**
@@ -868,6 +886,14 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
     if (statics[p] && (p !== "/assistant.js" || assistant)) {
       const [file, type] = statics[p];
       headers(res, { "Content-Type": type, "Cache-Control": url.searchParams.has("v") ? "public, max-age=31536000, immutable" : "no-cache" });
+      if (COMPRESSIBLE.test(type)) {
+        res.setHeader("Vary", "Accept-Encoding");
+        if (gzipAccepted(req)) {
+          let gz = null;
+          try { gz = gzipStatic(file); } catch { gz = null; }
+          if (gz) { res.setHeader("Content-Encoding", "gzip"); res.setHeader("Content-Length", gz.length); return res.end(req.method === "HEAD" ? undefined : gz); }
+        }
+      }
       return fs.createReadStream(path.join(PUBLIC, file)).pipe(res);
     }
     if (assistant && p === "/api/assistant") return json(res, 200, assistant.status());
@@ -881,7 +907,13 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
       req.on("close", () => { off(); clearInterval(beat); assistStreams--; });
       return;
     }
-    if (p === "/api/graph") return json(res, 200, memory.graph());
+    if (p === "/api/graph") {
+      // The one large JSON of the page (≈220 KB for 540 notes): gzipped when the client accepts it.
+      const body = Buffer.from(JSON.stringify(memory.graph()));
+      headers(res, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", Vary: "Accept-Encoding" });
+      if (gzipAccepted(req) && body.length > 1024) { res.setHeader("Content-Encoding", "gzip"); return res.end(zlib.gzipSync(body, { level: 6 })); }
+      return res.end(body);
+    }
     if (p === "/api/cost") return json(res, 200, { ...cost(), alwaysLoaded: alwaysLoaded(), findTime: findTimeNow(), engineSpeed: engineSpeed.summary(), clientTokens: clientTokensNow(), savingsByDay: readDailySavings(dataDir, { now: Date.now() }) });
     if (p === "/api/maintenance/events") return json(res, 200, memoryEventsNow());
     if (p === "/api/maintenance") { maintenanceEnsureStarted(); return json(res, 200, maintenanceStore.read()); }
