@@ -107,7 +107,7 @@ const TOOLS = [
     "Search the notes: words, \"phrases\", AND, OR, NOT / -word, prefix*, tag:name. Accents folded, the title counts most. Paginated.",
     {
       query: S("Optional when a filter is given."),
-      search_type: S("text (default); title or permalink for an exact, prefix or * pattern lookup; semantic or hybrid when an embeddings provider is configured (else same as text)."),
+      search_type: S("text (default); title or permalink for an exact, prefix or * pattern lookup (falls back to partial title matches when nothing matches exactly); semantic or hybrid when an embeddings provider is configured (else same as text)."),
       page: I(1),
       page_size: I(10),
       output_format: fmt("text"),
