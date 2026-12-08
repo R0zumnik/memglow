@@ -1680,11 +1680,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       for (var i = 0; i < tous.length; i++) {
         var n = tous[i], m = n.__mesh;
         if (!m) continue;
-        var act = n.__env ? enveloppe.niveau(n, t) : 0;
+        // Reduced motion: this pass runs once per camera change, not per frame (passeReduite), so
+        // nothing that moves with time may enter it — no activity swell, no breathing.
+        var act = n.__env && !reduit ? enveloppe.niveau(n, t) : 0;
         if (act > 0 && enveloppe.phase(n, t) === "maintien") act *= 1 + 0.08 * Math.sin(t * 6e-3 + n.__phase);
         if (n.__env && enveloppe.finie(n, t)) n.__env = null;
         n.__act = act;
-        var souffle = 1 + 0.07 * Math.sin(t * 11e-4 + n.__phase);
+        var souffle = reduit ? 1 : 1 + 0.07 * Math.sin(t * 11e-4 + n.__phase);
         var dist = cp && n.x != null ? Math.hypot(n.x - cp.x, n.y - cp.y, n.z - cp.z) : 0;
         var pl = plancherRayon(m.userData.rayon, dist, tanDemi, H, m.userData.minPx || 2);
         m.scale.setScalar(pl.rayon * (souffle + 1.6 * act));
@@ -1695,7 +1697,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         else if (!mat.color.equals(m.userData.base)) mat.color.copy(m.userData.base);
         mat.opacity = Math.min(1, m.userData.opacite + act * 0.5 + pl.lointain * 0.3);
         if (n.__cible) {
-          var stc = cible.etat(n, t, false);
+          var stc = cible.etat(n, t, reduit);
           if (stc) colorerCible(n, stc);
         }
         if (n.__halo) n.__halo.material.opacity = 0.36 + 0.06 * Math.sin(t * 7e-4) + 0.2 * act;
@@ -1751,7 +1753,22 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       cometes.tic();
     }
     if (suivi) suivi.tic(dt);
-    requestAnimationFrame(vivre);
+    if (!reduit) requestAnimationFrame(vivre);
+  }
+  /* prefers-reduced-motion: there is no animation loop, so the on-screen floors (bubbles, sub-theme
+     and landmark names) and the declutter were never applied — names kept their world size, 3 px
+     from afar. One still pass when the view changes instead: sizes, then which names fit, then
+     their visibility. At most one per frame; nothing in it depends on time (see vivre). */
+  var passeDemandee = false;
+  function passeReduite() {
+    if (!reduit || !graphePret || passeDemandee) return;
+    passeDemandee = true;
+    requestAnimationFrame(function(t) {
+      passeDemandee = false;
+      vivre(t);
+      trierNomsRelais();
+      vivre(t);
+    });
   }
   function liensDe(id) {
     return donnees.links.filter(function(l) {
@@ -2232,7 +2249,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       if (cadrageAuto && (tics === CADRAGE_TICS[0] || tics === CADRAGE_TICS[1])) cadrer(600);
     }).onEngineStop(function() {
       placerNomsThemes();
-      if (reduit) majLiens(performance.now());
+      if (reduit) {
+        majLiens(performance.now());
+        passeReduite();
+      }
       finSimulation();
     }).onNodeHover(function(n) {
       survol = n || null;
@@ -2946,6 +2966,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   if (boutonReorganiser) boutonReorganiser.addEventListener("click", reorganiser);
   // End of a camera gesture (drag, wheel, pinch): saved 2 s later.
   if (controles && controles.addEventListener) controles.addEventListener("end", planifierCamera);
+  if (reduit && controles && controles.addEventListener) controles.addEventListener("change", passeReduite);
   // Page closed or sent to the background (phone): a last request, which outlives the page.
   function toutEnvoyer() {
     envoyerReglages(true);
@@ -3042,6 +3063,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   function dimensionner() {
     graphe.width(el.clientWidth).height(el.clientHeight);
     planifierFond();
+    passeReduite();
   }
   dimensionner();
   if (window.ResizeObserver) new ResizeObserver(dimensionner).observe(el);
@@ -3070,6 +3092,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       if (!graphePret) {
         graphePret = true;
         if (!reduit) requestAnimationFrame(vivre);
+        else passeReduite();
         ecouter();
       }
       try {

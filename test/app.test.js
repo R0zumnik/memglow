@@ -311,3 +311,14 @@ test("landmark notes: the most linked notes, a bounded few, with a short name", 
   assert.ok(/hauteurNom\(NOM_REPERE_H, NOM_REPERE_PX, dist, tanDemi, H\)/.test(boucle), "same on-screen floor as the sub-theme names");
   assert.ok(/rep\.material\.visible = opRep > 4e-3;/.test(boucle), "a landmark name faded out is not drawn");
 });
+
+test("reduced motion: no animation loop, but the name and bubble floors are applied by a still pass on view change", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  const boucle = src.split("function vivre(t)")[1].split("function passeReduite()")[0];
+  assert.ok(/if \(!reduit\) requestAnimationFrame\(vivre\);/.test(boucle), "the loop never reschedules itself under reduced motion");
+  assert.ok(/var act = n\.__env && !reduit \?/.test(boucle) && /var souffle = reduit \? 1 :/.test(boucle), "nothing time-driven enters the still pass");
+  const passe = src.split("function passeReduite()")[1].split("\n  }")[0];
+  assert.ok(/if \(!reduit \|\| !graphePret \|\| passeDemandee\) return;/.test(passe), "only under reduced motion, at most one per frame");
+  assert.ok(/vivre\(t\);\s*trierNomsRelais\(\);\s*vivre\(t\);/.test(passe), "sizes, then declutter, then visibility");
+  assert.ok(/controles\.addEventListener\("change", passeReduite\)/.test(src), "runs when the camera moves");
+});
