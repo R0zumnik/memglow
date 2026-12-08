@@ -30,6 +30,32 @@ related maintenance bugs. Automatic maintenance stays zero-loss and add-only.
   appears in `status().stuck` of the auto-split and structure workers and on the memory_core
   "À regarder" line.
 
+### Feedback loop — `memglow eval`
+
+#### Added
+
+- **`memglow eval`** (`lib/eval/`, `docs/EVAL.md`): a scorecard measured on real usage, to decide
+  every later change on numbers. `memglow eval extract` builds an eval set from Claude Code
+  transcripts with no manual labelling (each memory search and the note the assistant used next;
+  re-searches and reads of a note the search had not shown are kept as hard cases). `memglow eval
+  --kb <copy>` replays it with the current code: search hit@1/3/10, MRR and miss rate (strict, hub
+  family, with the extra phrasings, usage boost replayed in time order), tokens per resolved lookup
+  and per session start, latency p50/p95, and a dry-run of split / archive / structure on the copy
+  (deterministic stand-in for the AI or recorded verdicts; zero loss re-checked independently,
+  runaway slugs, part sizes, failure rates of the production logs). `--baseline` /
+  `--save-baseline`; exit code 1 on a regression. Read-only, no AI call, nothing leaves the machine.
+- **Regression gate** (`test/eval-loop.test.js`): the eval on a synthetic fixture fails the test
+  run when a gated score drops below `test/fixtures/eval/baseline.json` by more than its tolerance.
+
+#### Changed
+
+- **`memglow_queries`: phrasings are merged by reciprocal-rank fusion** (`lib/levers/multi-query.js`,
+  K = 2) instead of "found by more phrasings first", which pushed the main query's own first hit
+  under notes that were merely low in two phrasings. First change kept by the loop — 80 real
+  multi-phrasing searches: hit@1 17.5% → 22.5%, hit@3 55% → 60%, hit@10 90% → 91.3%, MRR 0.395 →
+  0.451; no other score moved. 26 searches rank the note used higher, 13 lower (mostly by one or
+  two places: notes several phrasings agreed on at middling ranks).
+
 ### Maintenance write path — zero loss
 
 #### Fixed

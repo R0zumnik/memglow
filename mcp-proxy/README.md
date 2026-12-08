@@ -218,8 +218,10 @@ When a call carries it (alongside the tool's own query argument, which always st
 phrasing), the proxy makes one upstream call per phrasing — **sequentially**, never in parallel
 or as a JSON-RPC batch — and merges the hits into ONE answer:
 
-1. **Dedup and rank** by note id: a note found by several phrasings ranks ahead of one found by
-   only one, ties broken by the best (lowest) rank it had in any single phrasing, then by which
+1. **Dedup and rank** by note id, by reciprocal-rank fusion: each phrasing gives a note
+   1 / (2 + its rank), summed. A note found by several phrasings ranks higher than the same rank
+   found once, but several low ranks no longer outweigh one phrasing's first hit (0.7.1, measured
+   on real searches: `docs/EVAL.md`). Ties: the best rank in any single phrasing, then which
    phrasing found it first.
 2. **Cap** to the biggest single phrasing's own hit count ("the upstream's usual result count") —
    several phrasings never balloon the answer past what one search normally returns.
