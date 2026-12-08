@@ -168,3 +168,156 @@ best first:
    title?).
 3. Carry a learned (word → hub) pair over to the parts created when that hub is split, so the
    usage boost survives a split instead of pointing at an emptied hub.
+
+# Round 2 (2026-12-08)
+
+Second night of the loop, on 0.7.2. Same protocol, same split (a hash of the session id, so every
+episode of the first night keeps its side).
+
+**Set and baseline.** `memglow eval extract` again: 241 episodes (2 new, both from the evening of
+2026-12-07; the 239 others unchanged, label for label), 455 reads, evidence included. 172 scored:
+120 to decide, 52 held out. Same 573-note copy. Fresh 0.7.2 baseline: strict 36.6 / 58.7 / 80.2 /
+0.500, miss 19.8%, family 57.0 / 70.9 / 85.5 / 0.656; usage replay 0.519 off, 0.535 on. The set,
+the baseline and every run of the night are in `~/.memglow/eval/engine2-loop/` (the shared
+`episodes.jsonl` was left alone: two other loops were reading it).
+
+## Round 2.0 — two measures the eval did not have: KEPT (tooling)
+
+- **Excerpts** (`search.snippets`). The first night ended on "needs a measure the eval does not
+  have yet". It now reads the `- match:` lines of the first page as served and says, against the
+  query: the share of its words shown, the share of the words the title lacks (`newWords`), how
+  many excerpts show at least one such word (`beyondTitle`), how many are the generated
+  `Up: [[hub]] — split on …` line (`breadcrumb`); the same for the note used, plus whether its
+  excerpt holds a word the assistant went on to write (evidence, n=38: a hint, not a judge).
+- **Usage replay on the family** (`usageReplay.familyOff / familyOn`), for any change that moves
+  a boost between a hub and its parts.
+- **0.7.2 measured.** 1228 first-page hits: 10.3% of excerpts are the breadcrumb, 87.9% show a
+  word the title does not, 42.2% of such words are shown. The note used: 5.0% / 91.0%.
+- **Lesson.** The breadcrumb problem was real but half the size the first night guessed from
+  reading examples: one excerpt in ten, one in twenty for the note that gets opened.
+
+## Round 2.1 — the excerpt says what the title does not: KEPT
+
+- **Hypothesis.** The excerpt line is the one holding most query words, the first on a tie. The
+  breadcrumb is the first line of every part and holds the hub's name, so it wins ties while
+  telling siblings apart in nothing. Count a query word the title already shows for less, and
+  use a breadcrumb only when no other line matches.
+- **Change.** `snippet()` in lib/store/search.js: weight 0.25 for a query word present in the
+  title or file name; a line matching `Up: [[` is the last resort. Ranking code untouched.
+- **Scores (0.7.2 → kept).** All hits: breadcrumb 10.3% → 0, `beyondTitle` 87.9% → 92.7%,
+  `newWords` 42.2% → 44.4%. The note used, to decide: 91.3% → 93.8%; held out: 90.3% → 96.8%
+  (breadcrumb 8.6% → 0). Search answer 562 → 560 tokens. Every rank identical.
+- **Self-critique.** Neighbours of the weight, all hits: 0.75 / 0.5 / 0.25 = 91.5 / 92.0 / 92.7,
+  monotone; 0 was not tried on purpose (a note matched by its title alone would lose its
+  excerpt). Dropping the breadcrumb alone, without the weight, made the note used slightly
+  worse (91.0 → 89.2): the line that replaced it was the next one repeating the title. The share
+  of all query words shown goes down (43.5% → 41.1%): those were title words said twice. The
+  evidence hint lost one episode of 38 (the breadcrumb quoted the part's description, which is
+  also in the frontmatter). The ranking snapshot test pins excerpts: 293 of its 1863 were
+  re-recorded after checking that every order, total and score was identical.
+- **Lesson.** Removing a bad candidate is not enough; say what a good one is. The measure had to
+  count only the words the title lacks, or the breadcrumb would have scored as the best excerpt.
+
+## Round 2.2 — a hub's learned words go on to its parts: REJECTED
+
+- **Hypothesis** (idea 3 of the first night). A learned (word → note) pair keeps boosting a hub
+  after a split has moved the text into parts. Let each part under the note inherit the pair when
+  its own text holds the word (the hub's title and description folded into every part did not
+  count).
+- **Change (reverted).** `computeUsageBoosts` took an `inherit(note, word)` function, given by
+  the search engine from the `part_of` chains. Tried: every word, only the words the hub's title
+  lacks, inherited at full or half weight.
+- **Scores (time-ordered replay, boost on; 0.7.2 = to decide 0.538, held out 0.529; family 0.699
+  / 0.664).** Every word: strict 0.528 (+0 −6) / 0.527 (+1 −1), family 0.698 / 0.662. Distinct
+  words only: 0.531 (+0 −4) / 0.527. Half weight: 0.530 (+0 −4) / 0.527 (+0 −1), family 0.699 /
+  0.662. Nothing improved on either part.
+- **Self-critique.** The set cannot reward this change. A hub that learned words is already in
+  its own family, boosted: handing the boost on can only reorder inside the family, which the
+  family score does not see and the strict score punishes (the recorded positive is the hub).
+  A gain needs episodes recorded after the split whose words were learned before it; the set
+  holds one.
+- **Lesson.** Before building, count the episodes that could show the gain. One is not a test.
+  The patch is kept apart (`round2-inherit-learned-words.patch` in the private folder) for the
+  day the set has a few dozen post-split episodes.
+
+## Round 2.3 — the text of the lines that link to a note, as a search field: REJECTED
+
+- **Hypothesis** (the "body-only words" misses, with a new source rather than a constant). A hub
+  or the index describes a note on the line that links to it (`- [[note]] — what it holds`).
+  Sized first: of 103 not-first episodes with a query word outside the title and frontmatter, 23
+  have such a word on a line linking to the note used (41 words of 476).
+- **Change (reverted).** A field `anchor`: the words of every line that links to that note and to
+  no other, each counted once. Weights 1.5 and 3.
+- **Scores.** To decide: strict MRR 0.496 → 0.502 (+4 −2) at 1.5, 0.505 (+9 −2) at 3; with
+  phrasings 0.439 → 0.427 / 0.424. Held out: 0.511 → 0.512 (+1 −1) at 1.5, 0.511 (+1 −3) at 3;
+  family 0.643 → 0.644 / 0.646. Hard cases hit@10 44% → 48% on the whole set (one episode).
+- **Self-critique.** The gain exists where the weight was chosen and not where it was not, and
+  the phrasings lose what the main query wins. These lines mostly repeat the description, which
+  is already a field at weight 3. A real implementation would also have to rebuild a note's
+  index entry whenever another note's line changes.
+- **Lesson.** The same as rounds 4 to 6 of the first night, from the other side: a new lexical
+  source inside the notes behaves like a new constant. The words that are missing are not
+  written anywhere in the memory.
+
+## Round 2.4 — smaller notes instead of partial reads: ANALYSIS, no change
+
+Question from the token loop: reads are 81% of the spend and a read is as big as its note, so
+would a lower split threshold pay? A temporary copy of the notes was split for real by the engine
+(`splitNote`), the AI replaced by the eval's deterministic stand-in plan (consecutive sections
+packed to 60% of the threshold), pass after pass. Then the 394 plain reads and the 138 lookups
+the search resolves were replayed through the levers. First read: the note the assistant named
+(reads), or the first hit of its family on the page (lookups). While under 80% of the evidence
+was served, the replay opened the part holding most of what was missing: the best possible
+choice, so the follow-up counts are a floor. Zero evidence lost at every threshold.
+
+| threshold | notes | reads: served | with follow-ups | extra calls per read | effective | answer in the first read | lookups: effective | in the first read |
+|---|---|---|---|---|---|---|---|---|
+| none (today) | 573 | 1994 | 2240 | 0.09 | 2672 | 203 of 237 | 3650 | 45 of 47 |
+| 3500 | 662 | 1415 | 1896 | 0.25 | 3152 | 161 of 237 | 4020 | 36 of 47 |
+| 2500 | 839 | 1117 | 1756 | 0.46 | 4053 | 116 of 237 | 4288 | 28 of 47 |
+| 1500 | 1185 | 938 | 1655 | 0.64 | 4853 | 79 of 237 | 4449 | 25 of 47 |
+
+("effective" prices an extra call as a 5000-token turn, as everywhere in the eval. Held-out
+reads alone: 2282 → 2825 → 3516 → 4745, the same slope.)
+
+- **What it shows.** Raw tokens do fall, by 15% at 3500 and 26% at 1500, but every step buys them
+  with extra calls. An extra call would have to cost under about 2100 tokens for 3500 to break
+  even, under 1300 for 2500, under 1100 for 1500. The cause is structural: most reads name a
+  note, the name now belongs to a hub of about 250 tokens, and that hub answered 0 of the 70
+  scored reads that landed on it. A search does land on the right part more often, yet the
+  lookups lose too (the first read holds the answer 36 times of 47 instead of 45).
+- **Limits.** The stand-in cuts by position, an AI would cut by topic (fewer follow-ups); the
+  follow-up choice is the best possible (more in reality); the evidence overstates the need
+  (the token loop saw 64% predicted against 35% observed on the state view). Halving the
+  follow-ups still leaves 3500 at break-even, not ahead.
+- **Recommendation.** Keep the threshold at 5000. Not lower before a read of a hub can serve the
+  part that answers in the same call.
+- **Lesson.** Splitting does not shorten a read, it turns one read into two. The same number as
+  the state view of the token loop, larger: a partial answer costs a second call, and here on
+  every read by name.
+
+## What the refreshed data shows
+
+Two new episodes: no new pattern. The 34 misses were read one by one instead. 25 miss the family
+too, and in 18 of those the note used holds half of the query's words or fewer (13 are
+reformulated or blind episodes whose note is about something else). The strict miss rate has a
+floor near 10 to 12% on this set that no ranking change can cross: it is labelling, not search.
+
+## Where round 2 stopped (4 rounds and one analysis; 1 engine change kept)
+
+Against 0.7.2, whole set: every search score identical (36.6 / 58.7 / 80.2 / 0.500, family MRR
+0.656, usage replay 0.535), excerpts showing a word the title lacks 87.9% → 92.7%, breadcrumb
+excerpts 10.3% → 0, search answer 562 → 560 tokens, lookups, reads and session start unchanged.
+
+Stopped after two more lexical ideas landed inside the noise on the held-out part. Next, best
+first:
+
+1. Serve the answering part with the hub: a read of a hub that follows a search (or carries the
+   query) returns the hub and the best-matching part in one call. Round 2.4 says this is the
+   condition for a lower threshold to pay, and it is measurable with the same replay.
+2. More post-split usage before retrying round 2.2: re-extract in two or three weeks and count
+   the episodes whose note is a part of a hub that learned words earlier.
+3. Clean the labels: score the blind and reformulated episodes only when the note holds most of
+   the query's words, so that the miss rate measures search.
+4. The words that are in no note (6 "vocabulary" misses, "portail" for "gate"): only semantic
+   search or aliases written at note creation can supply them; no lexical field will.
