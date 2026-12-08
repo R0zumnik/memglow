@@ -689,6 +689,28 @@ function costMaintenance(m, T) {
 
 /** The whole panel body, or a short message when there is nothing to show. `T` defaults to the
     page's current language (or this file's English copy outside a browser — see defaultCostT). */
+/** Phone: a list of more than COST_FOLD rows shows its first rows and a "+ n more." button — with
+    a real memory the tile ran for thirty screens. The class and the button are in the page at
+    every width; app.css hides the button and ignores the class above 640 px, so a computer shows
+    every row as before. `shown` remembers, across redraws, the lists the reader unfolded (key:
+    the position of the list in the tile). The archive list is left whole (its rows are ticked). */
+var COST_FOLD = 5;
+function costFold(root, T, shown, doc) {
+  var lists = root.querySelectorAll(".mg-cost__list");
+  Array.prototype.forEach.call(lists, function (ul, i) {
+    if (shown[i] || ul.classList.contains("mg-arch__list")) return;
+    var n = 0;
+    for (var k = 0; k < ul.children.length; k++) if (ul.children[k].tagName === "LI") n++;
+    if (n <= COST_FOLD) return;
+    ul.classList.add("mg-cost__list--folded");
+    var b = doc.createElement("button");
+    b.type = "button";
+    b.className = "bn-btn mg-cost__more";
+    b.setAttribute("data-unfold", String(i));
+    b.textContent = T("cost.moreCount", { n: n - COST_FOLD });
+    ul.parentNode.insertBefore(b, ul.nextSibling);
+  });
+}
 function costRender(c, colors, T) {
   T = T || defaultCostT;
   if (!c || !c.read) return '<p class="mg-cost__empty">' + costEsc(T("cost.notAvailable")) + '</p>';
@@ -714,7 +736,7 @@ function costRender(c, colors, T) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { setAssistant: function (v, label) { costAssistant = !!v; costAssistantLabel = label || "Claude"; costProvider = label || ""; }, costOrganisation: costOrganisation, costAlwaysLoaded: costAlwaysLoaded, costArchive: costArchive, costArchivePrompt: costArchivePrompt, costArchiveGain: costArchiveGain, costStructure: costStructure, costMaintenance: costMaintenance, costEsc: costEsc, costNumber: costNumber, costTokens: costTokens, costDay: costDay, costPercent: costPercent, costSplitPrompt: costSplitPrompt, costRender: costRender, costPartName: costPartName, costGroupName: costGroupName, costDuration: costDuration, costFindTime: costFindTime, costEngineSpeed: costEngineSpeed, costClientTokens: costClientTokens, costClientLabel: costClientLabel, EN_COST: EN_COST, resolveTextCost: resolveTextCost, defaultCostT: defaultCostT, mgBannerKind: mgBannerKind, mgErrorBanner: mgErrorBanner, mgClearBanner: mgClearBanner };
+  module.exports = { setAssistant: function (v, label) { costAssistant = !!v; costAssistantLabel = label || "Claude"; costProvider = label || ""; }, costFold: costFold, COST_FOLD: COST_FOLD, costOrganisation: costOrganisation, costAlwaysLoaded: costAlwaysLoaded, costArchive: costArchive, costArchivePrompt: costArchivePrompt, costArchiveGain: costArchiveGain, costStructure: costStructure, costMaintenance: costMaintenance, costEsc: costEsc, costNumber: costNumber, costTokens: costTokens, costDay: costDay, costPercent: costPercent, costSplitPrompt: costSplitPrompt, costRender: costRender, costPartName: costPartName, costGroupName: costGroupName, costDuration: costDuration, costFindTime: costFindTime, costEngineSpeed: costEngineSpeed, costClientTokens: costClientTokens, costClientLabel: costClientLabel, EN_COST: EN_COST, resolveTextCost: resolveTextCost, defaultCostT: defaultCostT, mgBannerKind: mgBannerKind, mgErrorBanner: mgErrorBanner, mgClearBanner: mgClearBanner };
 }
 
 (function () {
@@ -789,6 +811,7 @@ if (typeof module !== "undefined" && module.exports) {
       var active = document.activeElement;
       var focused = active && body.contains && body.contains(active) && active.getAttribute ? active.getAttribute("data-copy") : null;
       body.innerHTML = costRender(c, colors, T);
+      costFold(body, T, unfolded, document);
       archSync();
       Array.prototype.forEach.call(body.querySelectorAll(".mg-cost__item"), function (li) {
         var row = li.querySelector("[data-note]"), d = li.querySelector("details");
@@ -884,8 +907,17 @@ if (typeof module !== "undefined" && module.exports) {
     archSync();
   });
 
+  var unfolded = {}; // lists the reader unfolded on a phone (costFold), kept across redraws
   body.addEventListener("click", function (e) {
     var t = e.target;
+    var more = t.closest && t.closest("[data-unfold]");
+    if (more) {
+      unfolded[more.getAttribute("data-unfold")] = true;
+      var liste = more.previousElementSibling;
+      if (liste && liste.classList) liste.classList.remove("mg-cost__list--folded");
+      if (more.parentNode) more.parentNode.removeChild(more);
+      return;
+    }
     var org = t.closest && t.closest("[data-copy-org]");
     if (org) {
       var s = orgOf(org.getAttribute("data-copy-org"));
