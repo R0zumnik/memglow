@@ -359,6 +359,14 @@ test("control.js: weekly ledger, worker cards and lanes — figures, per-day bar
   assert.match(svg, /data-tip-t="Auto-split, 00:42"/);
   assert.doesNotMatch(svg, /<script>/);
   assert.match(controlPage.controlLanesSvg({ from: NS_NOW - 86400000, to: NS_NOW, w: 320, workers: m.workers, compact: true, T, lang: "en" }), /fill="var\(--c-night\)"/);
+  // The lanes start after the longest worker name: a name never runs over its own dotted lane.
+  assert.strictEqual(controlPage.controlLaneGutter(["Auto-split", "Auto-archive"], 900), 148, "short names: the gutter that was always there");
+  assert.strictEqual(controlPage.controlLaneGutter(["Automatische Archivierung"], 900, 200), 235, "measured width + dot + air");
+  assert.ok(controlPage.controlLaneGutter(["Automatische Archivierung"], 900) > 19 + 25 * 6, "no measure: estimated from the characters");
+  assert.strictEqual(controlPage.controlLaneGutter(["x"], 600, 900), 228, "never more than 38 % of the chart");
+  const wide = controlPage.controlLanesSvg({ from: NS_NOW - 7 * 86400000, to: NS_NOW, w: 900, workers: m.workers, labelPx: 200, T, lang: "en", aria: "x" });
+  assert.match(wide, /<line x1="235" x2="900"/, "lanes and night bands start at the gutter");
+  assert.doesNotMatch(wide, /<rect x="(?:1\d\d|2[0-2]\d)(?:\.\d)?"/, "no night band under the names");
   assert.strictEqual(controlPage.controlEventClass("split-failed"), "err");
   assert.strictEqual(controlPage.controlEventClass("left"), "minor");
   // A memory server too old to send its timeline: a sentence, not an empty chart.
