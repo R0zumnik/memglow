@@ -218,7 +218,13 @@ test("mobile: a tap beside a bubble opens the note nearest to the finger", () =>
   assert.strictEqual(app.plusProche(pts, 115, 100, 24), 2, "same distance: the one in front wins");
   assert.strictEqual(app.plusProche([], 0, 0, 24), -1);
   // Wired for touch only: a mouse click on the background stays a background click.
-  assert.match(read("public/app.js"), /ev\.pointerType === "touch" \? noteSousLeDoigt\(ev\) : null/);
+  // The note under the finger at the moment of the tap decides — whatever the library reports (a
+  // bubble, a line, the background); a mouse click keeps the library's answer.
+  const src = read("public/app.js");
+  assert.match(src, /onNodeClick\(function\(n, ev\) \{\s*if \(ev && ev\.pointerType === "touch"\) toucher\(n, ev\);\s*else cliquerNoeud\(n\);/);
+  assert.match(src, /onLinkClick\(function\(l, ev\) \{[^}]*if \(ev && ev\.pointerType === "touch"\) toucher\(null, ev\);/);
+  assert.match(src, /onBackgroundClick\(function\(ev\) \{\s*if \(ev && ev\.pointerType === "touch"\) toucher\(null, ev\);\s*else cliquerFond\(\);/);
+  assert.match(src, /function toucher\(n, ev\) \{\s*var sous = noteSousLeDoigt\(ev\);\s*if \(sous\) \{ cliquerNoeud\(sous\); return; \}/);
 });
 
 test("mobile: a long list of the Memory cost tile folds to five rows and a '+ n more.' button", () => {

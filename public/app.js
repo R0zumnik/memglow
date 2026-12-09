@@ -2386,28 +2386,54 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       finSimulation();
     }).onNodeHover(function(n) {
       survol = n || null;
-    }).onNodeClick(cliquerNoeud).onBackgroundClick(function(ev) {
-      // A finger that lands beside a 6 px bubble: open the note nearest to the tap (touch only).
-      var voisine = ev && ev.pointerType === "touch" ? noteSousLeDoigt(ev) : null;
-      if (voisine) {
-        cliquerNoeud(voisine);
-        return;
-      }
-      // Double-click on empty background: back to the overview (like "Recenter"). Two paths: the
-      // native `dblclick` event (wired below; follows the system double-click speed and tolerates a
-      // slight trackpad movement), and this own detection (500 ms) for touch screens.
-      var t = Date.now();
-      if (dernierClicFond && t - dernierClicFond < 500) {
-        recentrerDepuisFond();
-        return;
-      }
-      dernierClicFond = t;
+    }).onNodeClick(function(n, ev) {
+      if (ev && ev.pointerType === "touch") toucher(n, ev);
+      else cliquerNoeud(n);
+    }).onLinkClick(function(l, ev) {
+      // A finger on a line between two bubbles: the library reports the line. Same answer as a
+      // tap on the background (the nearest note, if one is under the finger). A mouse: nothing.
+      if (ev && ev.pointerType === "touch") toucher(null, ev);
+    }).onBackgroundClick(function(ev) {
+      if (ev && ev.pointerType === "touch") toucher(null, ev);
+      else cliquerFond();
     }).showPointerCursor(function(d) {
-      return !!d;
+      return !!d && d.source === undefined; // a note, not a line
     });
   } catch (e) {
     dire(T("error.webgl"));
     return;
+  }
+  // A tap of the finger: what is under it NOW decides. The library answers with its last hover
+  // test — made at most every 50 ms, on a drawn frame, at the last pointer position: a quick tap
+  // got the bubble of the PREVIOUS touch, or a line, or nothing. So: the note nearest to the
+  // finger (noteSousLeDoigt); else the library's bubble if the finger really is on it (a large
+  // bubble, touched on its edge); else the background.
+  function toucher(n, ev) {
+    var sous = noteSousLeDoigt(ev);
+    if (sous) { cliquerNoeud(sous); return; }
+    if (n && surLaBulle(n, ev)) { cliquerNoeud(n); return; }
+    cliquerFond();
+  }
+  function surLaBulle(n, ev) {
+    if (!camera || typeof n.x !== "number") return false;
+    var r = el.getBoundingClientRect(), W = el.clientWidth || 1, H = el.clientHeight || 1;
+    pointDoigt = pointDoigt || new THREE.Vector3();
+    var d = Math.hypot(n.x - camera.position.x, n.y - camera.position.y, n.z - camera.position.z);
+    pointDoigt.set(n.x, n.y, n.z).project(camera);
+    if (!(pointDoigt.z < 1)) return false;
+    var px = rayonDe(n) / Math.max(1e-6, d * Math.tan((camera.fov || 50) * Math.PI / 360)) * H / 2;
+    return Math.hypot((pointDoigt.x + 1) * W / 2 - (ev.clientX - r.left), (1 - pointDoigt.y) * H / 2 - (ev.clientY - r.top)) <= px + 8;
+  }
+  function cliquerFond() {
+    // Double-click on empty background: back to the overview (like "Recenter"). Two paths: the
+    // native `dblclick` event (wired below; follows the system double-click speed and tolerates a
+    // slight trackpad movement), and this own detection (500 ms) for touch screens.
+    var t = Date.now();
+    if (dernierClicFond && t - dernierClicFond < 500) {
+      recentrerDepuisFond();
+      return;
+    }
+    dernierClicFond = t;
   }
   var curseur = document.getElementById("mem-ecart");
   function reglageDefaut(cle, ancien, nouveau) {
