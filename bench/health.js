@@ -25,7 +25,7 @@
  *   start-up   ms to GET /healthz 200, ms to the first tool answer (it waits for the index), the
  *              server's own "indexed in N ms", the worst /healthz answer while starting
  *              (how long the event loop was held), CPU seconds used by then;
- *   memory     peak RSS (VmHWM) 15 s after the first answer, RSS and process.memoryUsage() at
+ *   memory     peak RSS (VmHWM) 15 s after the first answer, RSS 5 s after it, RSS and process.memoryUsage() at
  *              --steady-s, RSS after the load;
  *   idle       CPU % and wake-ups per second (voluntary context switches of the main thread)
  *              over the idle window — nobody talks to the server, bench/health-preload.js has
@@ -149,7 +149,7 @@ async function oneRun(o, runNo) {
   fs.writeFileSync(cfgFile, JSON.stringify(o.workers ? prodConfig(path.join(__dirname, "health-stub-ai.sh")) : {}));
   const wl = workload(root);
   const port = await freePort();
-  const env = { ...process.env, ...PROD_ENV, HOME: path.join(base, "home"), MEMGLOW_HOME: path.join(base, "home"), MEMGLOW_CONFIG: cfgFile, MEMGLOW_DATA_DIR: dataDir, MEMGLOW_URL: "http://127.0.0.1:9", MEMGLOW_HEALTH_SNAP: snapFile, ...o.env };
+  const env = { ...process.env, ...PROD_ENV, HOME: path.join(base, "home"), MEMGLOW_HOME: path.join(base, "home"), MEMGLOW_CONFIG: cfgFile, MEMGLOW_DATA_DIR: dataDir, MEMGLOW_URL: "http://127.0.0.1:9", MEMGLOW_HEALTH_SNAP: snapFile, ...(o.soakS ? { MEMGLOW_HEALTH_GC: "1" } : {}), ...o.env };
   delete env.MEMGLOW_MEMORY_TOKEN; delete env.NODE_OPTIONS;
   fs.mkdirSync(env.HOME, { recursive: true });
   const nodeArgs = [...o.nodeArgs, ...(o.soakS ? ["--expose-gc"] : []), "--require", path.join(__dirname, "health-preload.js")];
@@ -193,6 +193,7 @@ async function oneRun(o, runNo) {
     Object.assign(out, { healthzMs, firstAnswerMs, indexMs: m ? Number(m[2]) : null, worstHealthzMs: r1(worstProbe), startCpuS: atFirst.cpuS, rssAtFirstAnswerMB: r1(atFirst.rssMB) });
     // ---- the workers' first scans, then the start-up snapshot (histogram off from here)
     await sleep(15000);
+    { const at = series.find(([t]) => t >= firstAnswerMs + 5000); if (at) out.rss5sAfterMB = r1(at[1]); }
     const s1 = await snapshot();
     const afterStart = procOf(p.pid);
     Object.assign(out, { peakStartMB: r1(afterStart.peakMB), startLagMaxMs: s1 && s1.lag ? r1(s1.lag.max) : null, cpuAfterStartS: afterStart.cpuS, postStartCpuS: r2(afterStart.cpuS - atFirst.cpuS) });
@@ -271,7 +272,7 @@ async function oneRun(o, runNo) {
 const KEYS = [
   ["healthzMs", "start: /healthz OK (ms)"], ["firstAnswerMs", "start: first tool answer (ms)"], ["indexMs", "start: indexed in (ms, server log)"],
   ["worstHealthzMs", "start: worst /healthz answer (ms)"], ["startLagMaxMs", "start: event-loop delay max (ms)"], ["startCpuS", "start: CPU until first answer (s)"], ["cpuAfterStartS", "start: CPU 15 s after first answer (s)"], ["postStartCpuS", "start: CPU of the 15 s after the first answer (s)"],
-  ["peakStartMB", "memory: peak RSS at start-up (MB)"], ["steadyRssMB", "memory: RSS at steady (MB)"], ["steadyHeapUsedMB", "memory: heap used at steady (MB)"], ["steadyHeapTotalMB", "memory: heap total at steady (MB)"], ["steadyExternalMB", "memory: external at steady (MB)"],
+  ["peakStartMB", "memory: peak RSS at start-up (MB)"], ["rss5sAfterMB", "memory: RSS 5 s after the first answer (MB)"], ["steadyRssMB", "memory: RSS at steady (MB)"], ["steadyHeapUsedMB", "memory: heap used at steady (MB)"], ["steadyHeapTotalMB", "memory: heap total at steady (MB)"], ["steadyExternalMB", "memory: external at steady (MB)"],
   ["rssAfterLoadMB", "memory: RSS after the load (MB)"], ["peakMB", "memory: peak RSS, whole run (MB)"],
   ["idleCpuPct", "idle: CPU (% of one core)"], ["idleWakeupsPerS", "idle: wake-ups per second"],
   ["searchP50", "load: search p50 (ms)"], ["searchP95", "load: search p95 (ms)"], ["readP50", "load: read p50 (ms)"], ["readP95", "load: read p95 (ms)"],
