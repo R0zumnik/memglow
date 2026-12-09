@@ -453,3 +453,10 @@ button, select, input { font: inherit; color: inherit; }
   .tag, .ledger__rules .tag, .src, .badge { font-size: 13px; }
   code { font-size: .875em; }
 }
+
+/* Phone: a danger button that cannot be used yet stays readable. Half-transparent red on the dark
+   card was 2.8:1; it now keeps 86 % of its colour (6:1 dark, 4.8:1 light) and says "not now" with
+   a dashed, neutral border instead of by fading away. */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .btn--danger:disabled { opacity: 1; color: color-mix(in srgb, var(--crit) 86%, var(--surface)); border-style: dashed; border-color: var(--line-2); }
+}
