@@ -18,6 +18,21 @@ independent review of the merged branch. Journals: `docs/LOOP-JOURNAL-{ENGINE,UX
 - Two ranking ideas (a hub's learned words handed to its parts; the text of linking lines as a
   search field) and a lower split threshold were measured and not kept.
 
+### Search engine loop, third night (docs/LOOP-JOURNAL-ENGINE.md, "Round 3")
+
+- **`memglow eval` scores only the labels the words confirm.** A guessed label (`blind`,
+  `reformulated`) or a click through several phrasings counts only when the note used or its
+  family holds more than half of the query's words; the others are scored apart
+  (`search.unconfirmed`). On the private set 16 of 173 episodes, all misses no ranking could
+  fix: strict miss rate 19.7% → 11.5% with the same engine. Latency is also given in CPU time.
+- **Observation searches are about twice as fast** (72–92 ms → 34–51 ms of CPU on the real ones,
+  86 → 17 ms for two words): a line holding none of the query's terms is no longer tokenised.
+  Same hits, scores and order on 944 compared searches.
+- **An edit is about a fifth faster** (22.6 → 18.3 ms of CPU): its acknowledgement no longer
+  builds the whole link graph. Index assembly at start-up 302 → 213 ms.
+- Serving a hub's best-matching part with the hub, and other ways of merging phrasings, were
+  measured and not kept. Every rank is identical to before.
+
 ### UX text loop: the words (docs/LOOP-JOURNAL-UX.md)
 
 - **Structure issues are explained in the panel's language.** `GET /api/maintenance`

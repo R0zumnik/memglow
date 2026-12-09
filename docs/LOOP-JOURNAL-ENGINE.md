@@ -321,3 +321,176 @@ first:
    the query's words, so that the miss rate measures search.
 4. The words that are in no note (6 "vocabulary" misses, "portail" for "gate"): only semantic
    search or aliases written at note creation can supply them; no lexical field will.
+
+# Round 3 (2026-12-09)
+
+Third night, on 0.7.3. Same protocol and split (a hash of the session id). Four changes kept
+(one is tooling, three are speed), two ideas rejected, one analysis. No ranking change: every
+rank is identical to 0.7.3.
+
+**Set.** `memglow eval extract` again: 2 new episodes and 6 new reads (2026-12-08), 694 lines
+unchanged. One transcript of 2026-11-08 has left the disk, taking one episode and one read with
+it: the set is the union of the old file and the new lines (243 episodes, 461 reads), so no
+episode changes side or disappears. Same 573-note copy. 0.7.3 on it, old rule: 173 scored,
+strict 36.4 / 58.4 / 80.3 / 0.499, miss 19.7%, family MRR 0.658, effective tokens per lookup
+3016. Everything is in `~/.memglow/eval/engine3-loop/`.
+
+**The machine.** Three other loops ran on the same two cores. A full eval took 8 min 42 of wall
+time for 37 s of CPU; the scorecard's "start 45915 ms" was 2.5 s of work. Speed is measured in
+CPU time of the process in this round (round 3.0 adds it to the scorecard).
+
+## Round 3.0 — score only the labels the words confirm: KEPT (tooling)
+
+- **Hypothesis** (idea 3 of round 2). About half of the misses are labels, not searches. A rule
+  that removes them, written before looking at which engine change it flatters.
+- **Rule** (`labelConfirmed`, lib/eval/search-eval.js; docs/EVAL.md, "Which labels are scored").
+  A `clicked` episode whose query was sent alone is always scored. Any other label (`blind`,
+  `reformulated`, a click on a page merged from several phrasings) is scored only if the note
+  used or its family holds more than half of the query's distinct words. The others are
+  `unconfirmed`: replayed, listed in `--details`, counted and scored apart
+  (`search.unconfirmed`), in none of the search scores. With phrasings, any phrasing can confirm.
+- **Effect, same engine.** 16 of 173 episodes are unconfirmed (7 reformulated, 1 blind, 8 clicks
+  through phrasings; 14 to decide, 2 held out), all 16 are misses. 157 scored: strict 40.1 /
+  64.3 / 88.5 / 0.550, miss 19.7% → 11.5%; family 63.1 / 78.3 / 94.3 / 0.725; hard cases hit@10
+  44% (n=25) → 64.7% (n=17). To decide (106): 40.6 / 67.0 / 91.5 / 0.561, family MRR 0.750.
+  Held out (51): 39.2 / 58.8 / 82.4 / 0.526, family MRR 0.675.
+- **Self-critique.** The threshold was not tuned: "half or fewer" is round 2's reading of the
+  misses, and it matches the 18 rows found by hand then (16 after sparing plain clicks). The
+  rule has a price, stated in the doc: a real vocabulary miss reached through phrasings
+  ("car gate portail") is unconfirmed too, so a semantic or alias change has to be judged on
+  `search.unconfirmed` and on the phrasings block. Two noisy labels survive it: a title search
+  followed by a read of another note (the index holds every slug, every note holds "memory").
+  The usage replay is left unfiltered: it learns from every episode, as production does.
+  The fixture's own known miss (an English query, a French note, a blind read) is unconfirmed:
+  the fixture now scores 24 episodes and its baseline was saved again on purpose.
+- **Also.** `latency.searchCpuMs` and `loadCpuMs`: the same timings in CPU time.
+- **Lesson.** Half of the "miss rate" was the eval's own labels. Clean the instrument before
+  reading it: the held-out miss rate (17.6%) is now twice the other side's (8.5%), a gap the
+  noise was hiding.
+
+## Round 3.1 — serve the answering part with its hub: REJECTED (simulated, not built)
+
+- **Hypothesis** (idea 1 of round 2, candidate a). When the note opened after a search is a hub,
+  attach its best-matching part (the first part of that hub on the search's page) to the same
+  answer, so that no second call is needed.
+- **Counted first.** On the real hubs of the copy (46 hubs, p50 1285 tokens, not the 250 of
+  round 2.4's stand-in split), with the evidence asked of the whole family: 56 labelled episodes
+  point at a note that has parts; a family member is on the page for 43; the first one is
+  already a part for 31 and the hub for 12, of which 4 have enough evidence to score.
+- **Scores, effective tokens per scored lookup** (an extra call = 5000). Model 1, the assistant
+  opens the first hit of the family: no attachment 7392 (to decide 8345, held out 3898), always
+  attach 8066 (8840 / 5228), only under 600 / 1000 / 1500 / 2500 tokens of hub: 7506 / 7506 /
+  7895 / 7895; answered in the first read 5 of 14 in every variant. Model 2, the assistant opens
+  the hub as it did then (22 scored): 6380 → 6811 (to decide 8313 → 8494, held out 2997 →
+  3866); answered in the first read 9 → 13 of 22, paid with +1700 tokens on 40 of 56 lookups.
+- **Self-critique.** Worse on both sides under both models and at every threshold; the more
+  favourable model gains 4 answers and still loses. The cause is the token loop's round 1 again:
+  the evidence of one read is spread over several parts (after landing on a part, 3 of 10 scored
+  lookups are answered directly), so one attached part rarely carries it. And the reads by name
+  have no query at all: 146 plain reads are of a note that is a hub today, 40 of them within two
+  minutes of a search.
+- **Lesson.** The search already lands on the part 31 times of 43; the hub was the problem of a
+  simulated split, not of this memory. The lower threshold of round 2.4 stays closed: its cost
+  was the reads by name, and nothing ties those to a part.
+
+## Round 3.2 — an observation search skips the lines without a query term: KEPT
+
+- **Found with** CPU time per query on the 243 searches: p50 9 ms, p95 20 ms, and the ten
+  slowest (72 to 92 ms) all ask for `entity_types: ["observation"]`. Every observation of every
+  note was tokenised again on each such search.
+- **Change.** `observationHits` (lib/store/search.js): the index terms that can count for the
+  query are listed once (each term, and every term starting with one of four letters or more,
+  uncapped); an observation whose line holds none of them, read from the word numbers the note
+  already keeps, is skipped before any tokenising.
+- **Scores.** Same hits, same scores, same order on 944 searches compared with 0.7.3 (the set's
+  queries and probes for prefixes, NOT, categories, title searches, date filters), 0 different.
+  The ten observation searches: 72–92 ms → 34–51 ms; a two-word one: 86 → 17 ms. All 243, warm:
+  2834 → 2374 ms of CPU, max 91 → 51 ms; first pass p95 74 → 40 ms. Every rank identical.
+- **Self-critique.** A first version restricted the notes with the index's `candidates()`; it
+  passed the comparison and was still wrong in principle (prefix expansion is capped at 60 terms
+  there). Replaced before commit. Queries full of numbers gain least: "0" and "7" are on most
+  lines.
+- **Lesson.** The p95 hid a whole class: 4% of the searches were eight times slower. Sort by
+  time and read the arguments of the slowest before profiling anything.
+
+## Round 3.3 — document frequencies from the posting lists: KEPT (small)
+
+- **Change.** `buildIndex` counted each term once per note in a second map; the count is the
+  length of the term's list, set once at the end.
+- **Scores.** Same vocabulary and frequencies (hash compared). Assembling the index for 573
+  notes: 302 → 213 ms of CPU (median of 12). Start-up as a whole: 2.5 to 2.7 s before and after,
+  inside its own noise.
+- **Self-critique.** A third of a step that is a tenth of the start. Start-up has no cheap win
+  left: 0.75 s to read and parse, 1.6 s to tokenise (one map lookup per word), 0.2 s to assemble.
+- **Lesson.** The scorecard's "start 15.8 s" was the machine, not the code.
+
+## Round 3.4 — a write does not build the link graph: KEPT
+
+- **Found with** a count of calls (token loop, round 4: 738 edits for 262 searches) and a CPU
+  profile of 30 edits: half of `edit_note` was `store.graph()`, resolving every link of every
+  note to count the resolved links of one, for the acknowledgement.
+- **Change.** `store.lookup()` gives the lookup maps and `resolveLink` without the graph;
+  memory-server/write-tools.js uses it for the acknowledgement and for unique permalinks.
+- **Scores.** Same answers (the write tests, golden files included). CPU time of an edit, three
+  runs of 30: mean 22.3 / 22.9 / 22.6 ms → 17.8 / 19.7 / 17.3 ms; p50 20 / 17 / 18 → 14 / 15 / 15.
+- **Tried and reverted:** posting lists kept as arrays on an incremental update (no conversion
+  to a Set): the first search after an edit 26.9 → 24.9 ms, inside the noise. That search costs
+  about 19 ms more than the next one; the rest is tokenising the edited note and rebuilding the
+  lookup maps.
+- **Not done:** `memory_index_level` takes 140 to 400 ms of CPU per call, uncached. It appears in
+  no transcript of the two months, so it was left alone.
+- **Lesson.** The same as the token loop's: count calls before optimising a call. The edit is
+  the most frequent tool and nobody had timed it.
+
+## Round 3.5 — how phrasings are merged: REJECTED (offline, no code)
+
+- **Hypothesis.** With phrasings, the note used or a part of it is first in one of the lists 57
+  times of 79 and first after the merge 40 times: a better fusion could take some of the 17.
+- **Scores, family MRR, to decide / held out (48 / 31; today 0.658 / 0.643).** RRF K = 1: 0.655 /
+  0.644; K = 4: 0.649 / 0.650; lists of 20: 0.667 / 0.642; of 50: 0.671 / 0.666 with hit@10
+  93.8 → 89.6 to decide; main query weighted 1.5: 0.631 / 0.648; round robin: 0.658 / 0.652; sum
+  of normalised scores: 0.663 / 0.632; first place to the best raw score: 0.679 / 0.660 with +5
+  −5 and +5 −6 episodes.
+- **Lesson.** As many episodes worse as better is noise, whatever the mean says. The fusion is
+  on the same plateau as the BM25 constants; which list is right is not in the ranks.
+
+## The misses that are left (candidate c): ANALYSIS
+
+18 strict misses of 157. Eight are a hub whose text has moved into a part that ranks in the first
+three (the family score counts them as hits). Two are title searches followed by a read of
+another note (label noise the rule cannot see). One is a blind read after a search that had the
+right note first. Seven are real and all different: long queries of five to nine words of which
+the note holds 60 to 80%. No class to fix. The number to watch is the family miss rate, 5.7%
+(9 of 157), of which about 6 are searches.
+
+One more fact from the arguments: 62% of the searches ask for a page smaller than 10 (5 most
+often). Counted on the page really asked for, 135 of 157 are found instead of 139.
+
+## Where round 3 stopped (5 rounds and one analysis; 3 engine changes and 1 tooling change kept)
+
+| | 0.7.3 | now |
+|---|---|---|
+| strict hit@1 / hit@3 / hit@10 / MRR, old labels (173) | 36.4 / 58.4 / 80.3 / 0.499 | identical |
+| the same, confirmed labels (157) | 40.1 / 64.3 / 88.5 / 0.550 | identical |
+| miss rate | 19.7% (11.5% confirmed) | 11.5% |
+| family MRR | 0.658 (0.725 confirmed) | 0.725 |
+| with phrasings, MRR | 0.448 (n=81) | 0.460 (n=79, same ranks) |
+| effective tokens per lookup / answer reachable | 3016 / 95.7% | 3016 / 95.7% |
+| search, CPU: p50 / p95 / max, warm | 9 / 20 / 91 ms | 9 / 20 / 51 ms |
+| observation search, CPU | 72–92 ms | 34–51 ms |
+| edit_note, CPU mean | 22.6 ms | 18.3 ms |
+| index assembly, CPU | 302 ms | 213 ms |
+
+Every search score moves only through the label rule; zero loss unchanged. The new private
+baseline is `baseline-engine3-loop.json`.
+
+Next, best first:
+
+1. Cache `memory_index_level` per store version if it is ever used (140 to 400 ms a call).
+2. The first search after a write (about 19 ms more): rebuild the lookup maps and the hub
+   resolver for the changed note only.
+3. A second rule for title and permalink searches (compare with the title, not the text), once
+   there are more than two such labels to judge it on.
+4. Aliases written at note creation, judged on `search.unconfirmed` (16 episodes, hit@10 0%):
+   the only place a vocabulary gain can show.
+5. Round 2.2 again when the set holds a few dozen post-split episodes.
