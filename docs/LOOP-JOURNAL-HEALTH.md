@@ -37,7 +37,7 @@ the spread of the two sets of runs and nothing else gets worse; tests of the tou
 | load: read p50 / p95 (ms) | 4.5 / 25.9 | 4.4 – 4.5 / 22.3 – 27.7 |
 | load: event-loop delay p99 / max (ms) | 86.7 / 142 | 65.2 – 93.7 / 113 – 191 |
 
-What the profiles said before any change (`--cpu-prof`, `--heap-prof`, a heap snapshot, and a
+What the profiles said before any change (`--cpu-prof`, a heap snapshot, and a
 20 ms timer that records every stall of the event loop over 150 ms, matched to the CPU profile):
 
 - **Retained heap is 46 MB after a full GC**, and it is already tight: the notes' own text 11 MB
@@ -62,3 +62,87 @@ own counter says it **reached its 512 MB limit** (`memory.max_usage_in_bytes` = 
 `failcnt` 8423, 6 MB swapped): that is not the server but the `claude -p` child processes the
 maintenance workers start inside the same container. "302 MB right after start" is the server
 plus one of those children.
+
+## Round 1 — duplicate candidates: each note's part worked out once, not once per pair: KEPT
+
+- **Hypothesis.** `audit()` (the structure worker) takes 1.2 s for 573 notes and runs three times
+  per scan. A third of it is `findDuplicatePairs`: 300 notes compared two by two (45 000 pairs),
+  and each pair ran a RegExp on both ids, built a string, split both ids and did four Map lookups.
+- **Change.** `lib/duplicate-candidates.js`: the leading slug word, the id with "-" appended, the
+  slug words, the words, theme and `part_of` of each note are taken once, before the pair loop.
+  Same checks, same order.
+- **Numbers.** `audit()` alone, 7 repetitions × 3: median 1184 – 1267 ms → 777 – 843 ms, output
+  identical (same hash of the issue list). Server: CPU of the 15 s after the first answer
+  0.81 [0.78 – 0.84] s → 0.49 [0.49 – 0.54] s; whole start-up 4.98 [4.88 – 5.02] → 4.47 [4.45 – 4.56] s.
+  Peak RSS 167.4 [162.2 – 167.6] → 162.4 [162.2 – 165.5] MB: inside the spread, not claimed.
+- **Self-critique.** The scan runs at start and once a day: this is a third of a second of CPU per
+  scan, nothing more. What it really buys is a shorter stall (round 2 is about that stall).
+- **Lesson.** A loop over pairs multiplies whatever is inside by 45 000: look at what a pair
+  recomputes about one note before looking at the algorithm.
+
+## Round 2 — a turn of the event loop between the long steps at the end of start-up: KEPT
+
+- **Hypothesis.** The 3 s stall is not one computation but five in one turn: the last step of the
+  index build, the levers' note index, then the first scan of each worker, started in the very
+  turn that makes the server ready, with `audit()` three times back to back. Letting the event
+  loop turn between them divides the stall without changing any of them.
+- **Change.** `createMemoryServer` (deferred start only, the CLI): one `setImmediate` after the
+  index build and before each worker's `start()`; `scanOnce()` of the structure worker yields
+  before each `audit()`. A worker is not started if the server was closed meanwhile.
+- **Numbers.** Event-loop delay max at start-up 2419 [2173 – 3121] ms → 1251 [1134 – 1496] ms;
+  worst `/healthz` answer 2407 [2132 – 3125] → 1196 [1096 – 1483] ms. CPU until the first answer
+  3.84 [3.69 – 3.97] → 3.52 [3.48 – 3.52] s (the scan no longer runs before it); total CPU
+  unchanged within the spread (4.35 [4.19 – 4.48] vs 4.50 [4.45 – 4.50]).
+- **Self-critique.** The longest single step is still over a second (see round 3); the wall-clock
+  time to the first answer did not move outside the noise (10.9 vs 11.7 s, overlapping).
+- **Lesson.** "Chunked" code is only as smooth as its last, unchunked step and whatever is chained
+  right behind it. Measure the longest turn, not the average one.
+
+## Round 3 — start-up pieces cut by time (12 ms) as well as by count: REVERTED
+
+- **Hypothesis.** The load and the index build yield every 16 notes; 16 big notes in a row hold
+  the loop for up to a second. Ending a piece after 12 ms as well should bring the longest turn
+  down.
+- **Change.** `startAsync` (store) and `warmAsync` (search): a piece also ends once it has run
+  for 12 ms.
+- **Numbers.** Event-loop delay max at start-up 1139 [788 – 1246] ms → 1100 [970 – 1388] ms:
+  nothing. CPU until the first answer 3.45 [3.40 – 3.48] → 3.52 [3.49 – 3.64] s: slightly worse.
+- **Why.** The longest turn is no longer a piece of notes. After round 2 it is, in order: the last
+  step of the index build (`buildIndex`, one block of 0.5 to 1 s), the first `audit()` (0.8 s,
+  1.2 s the first time, before the JIT has warmed up), and loading the modules before the port
+  opens (1 to 1.2 s).
+- **Lesson.** Slicing what is already sliced buys nothing while one unsliced step is longer than
+  any slice. To retry only after `buildIndex` and `audit()` themselves are cut.
+
+## Round 4 — one full GC when the index is ready (with `--expose-gc`): REVERTED
+
+- **Hypothesis.** Loading leaves a heap of about 100 MB for 46 MB kept; V8 gives it back only a
+  minute later, after the workers' scans and the AI child processes have added their own memory.
+  One `global.gc()` right after the first answers (opt-in: only when node runs with
+  `--expose-gc`) would bring RSS down before that.
+- **Change.** `createMemoryServer`: `global.gc()` once, between "ready" and the first scan.
+- **Numbers** (both sides with `--expose-gc`). RSS 5 s after the first answer
+  162.1 [161.5 – 165.2] → 163.7 [161.6 – 165.6] MB; peak 163.8 → 165.4 MB; heap total at 60 s
+  99.8 → 98.5 MB. Nothing moved.
+- **Why.** A forced collection frees objects, not pages: the heap stays committed until V8's own
+  idle-time reducer runs (60 to 80 s after start here — at 60 s the runs split in two groups,
+  122 MB and 165 MB, depending on whether it had run yet).
+- **Lesson.** RSS after start-up is decided by how far the heap was allowed to grow, not by when
+  it is collected. The lever is a cap given to node (see "Settings"), not a call in the code.
+
+## Round 5 — the safety-net rescan asks its stats with callbacks: KEPT (small)
+
+- **Hypothesis.** When nobody talks to the server, all it does is the 15 s rescan, and three
+  quarters of a rescan is 573 `fs.promises.stat` calls. The same stats asked with `fs.stat`
+  callbacks and one promise for the lot cost less (measured alone, 20 scans × 3: 16 – 25 ms of CPU
+  per scan with `fs.promises`, 9 – 15 ms with callbacks; `statSync` would be 5 ms but blocks).
+- **Change.** `lib/store/store.js`: `statAll(files)`, used by the start-up load and the rescan.
+  Still asynchronous, still all at once, same answers (null for a vanished file).
+- **Numbers.** Idle CPU over 60 s: 0.97 [0.90 – 0.98] % → 0.88 [0.82 – 0.90] % of one core. The
+  ranges touch: a real but small gain. Nothing else moved (steady RSS 127.8 → 125.3 MB, inside
+  the spread; latencies inside the spread).
+- **Self-critique.** One tenth of one percent of a core. The rest of the idle cost is the listing
+  itself and comparing 573 stats; going further means rescanning less often, which changes what
+  the safety net guarantees — not done.
+- **Lesson.** `fs.promises` is the comfortable API, not the cheap one: for hundreds of calls in a
+  loop that runs forever, callbacks halve the bill.
