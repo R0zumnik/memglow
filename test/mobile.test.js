@@ -247,3 +247,19 @@ test("mobile: a long list of the Memory cost tile folds to five rows and a '+ n 
   assert.match(css, /\n\.bn-btn\.mg-cost__more \{ display: none; \}/);
   assert.match(css, /@media [^{]*\{\s*\.mg-cost__list--folded > li:nth-child\(n\+6\) \{ display: none; \}/);
 });
+
+test("phone search: matching notes ranked for a list of rows; the list exists only in the phone layout", () => {
+  const nodes = [
+    { id: "a", label: "Garden plan" }, { id: "b", label: "Plan of the week" }, { id: "c", label: "Airplane tickets" },
+    { id: "plan-b", label: "Fallback" }, { id: "e", label: "Planning 2026" }, { id: "f", label: "Other" },
+  ];
+  assert.deepStrictEqual(app.chercherNotes(nodes, " PLAN ", 6).map((n) => n.id), ["b", "e", "a", "c", "plan-b"],
+    "starts with it, then a word starts with it, then contains (name or id)");
+  assert.deepStrictEqual(app.chercherNotes(nodes, "plan", 2).map((n) => n.id), ["b", "e"], "capped");
+  assert.deepStrictEqual(app.chercherNotes(nodes, "  ", 6), [], "nothing typed: no list");
+  assert.deepStrictEqual(app.chercherNotes(nodes, "zzz", 6), []);
+  assert.match(read("public/index.html"), /<ul class="mem-cherche__resultats" id="mem-cherche-resultats" role="listbox"[^>]* hidden>/);
+  const css = read("public/app.css");
+  assert.match(css, /\n\.mem-cherche__resultats \{ display: none; \}/, "hidden outside the phone layout");
+  assert.match(css, /@media \(max-width: 640px\)[^{]*\{\s*\.mem-cherche\.mem-cherche--ouverte \.mem-cherche__resultats:not\(\[hidden\]\) \{\s*display: block;/);
+});

@@ -81,6 +81,8 @@
               <label class="mem-cherche__label" for="mem-cherche-champ" data-i18n="search.label">Find a note</label>
               <input type="search" id="mem-cherche-champ" list="mem-cherche-liste" placeholder="Find a note…" data-i18n-attr="placeholder:search.placeholder" autocomplete="off">
               <datalist id="mem-cherche-liste"></datalist>
+              <!-- Phone only (CSS + app.js): matching notes as 44 px rows above the field. -->
+              <ul class="mem-cherche__resultats" id="mem-cherche-resultats" role="listbox" data-i18n-attr="aria-label:search.label" aria-label="Find a note" hidden></ul>
             </form>
           </div>
         <details class="mem-options" id="mem-options">
