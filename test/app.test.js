@@ -324,6 +324,24 @@ test("a landmark note named like its sub-theme yields to it", () => {
   assert.ok(/nomRedondant\(r\.label, g\.label\)/.test(tri) && /g\.__nomVu !== false && g\.__nomK > 0\.5 && visible\(themeDe\(g\)\)\) s = null;/.test(tri), "the declutter gives such a landmark no room while the sub-theme name shows");
 });
 
+test("dragging a bubble with a mouse leaves no error in the console", () => {
+  // The library's made-up pointerup at the end of a drag: skipped when the controls hold one
+  // pointer with no stored position (a mouse), let through otherwise.
+  assert.strictEqual(M.pointeurFantome({ isTrusted: false }, [1], {}), true);
+  assert.strictEqual(M.pointeurFantome({ isTrusted: false }, [7], { 7: { x: 1, y: 2 } }), false, "a touch drag: position known, as before");
+  assert.strictEqual(M.pointeurFantome({ isTrusted: true }, [1], {}), false, "a real pointerup always goes through");
+  assert.strictEqual(M.pointeurFantome({ isTrusted: false }, [], {}), false);
+  assert.strictEqual(M.pointeurFantome({ isTrusted: false }, [1, 2], {}), false);
+  assert.strictEqual(M.pointeurFantome(null, [1], {}), false);
+  assert.strictEqual(M.pointeurFantome({ isTrusted: false }, [1], null), true);
+  const fs2 = require("node:fs"), path2 = require("node:path");
+  const js = fs2.readFileSync(path2.join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.ok(/pointeurFantome\(ev, controles\._pointers, controles\._pointerPositions\)\) return;/.test(js), "wired on the orbit controls");
+  // The guard leans on three private names of the vendored controls: if a new bundle renames them, say so here.
+  const vendor = fs2.readFileSync(path2.join(__dirname, "..", "public", "vendor", "memglow-graph.js"), "utf8");
+  ["_onPointerUp=", "this._pointers[0]", "this._pointerPositions[e]"].forEach((k) => assert.ok(vendor.includes(k), "vendored controls still have " + k));
+});
+
 test("landmark notes: the most linked notes, a bounded few, with a short name", () => {
   const deg = { a: 30, b: 12, c: 12, d: 9, e: 50, f: 10 };
   assert.deepStrictEqual(Object.keys(M.notesReperes(deg, 12, 10)).sort(), ["a", "b", "c", "e", "f"], "under the minimum: not a landmark");

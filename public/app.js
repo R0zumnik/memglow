@@ -838,6 +838,17 @@ function nomRedondant(nomNote, nomGroupe) {
   if (!a || !b) return false;
   return a === b || a.indexOf(b + " ") === 0;
 }
+/* The graph library ends every bubble drag by sending the orbit controls a made-up "pointerup"
+   (no pointer id). With a mouse the controls still hold the real pointer at that moment, and go
+   looking for a touch position they never stored: "Cannot read properties of undefined (reading
+   'x')" in the console at the end of each drag. The real pointerup follows and releases the
+   pointer properly, so this made-up one has nothing to do: pointeurFantome says when to skip it —
+   a synthetic event, one pointer still held, no position known for it. A touch drag (position
+   known) goes through as before. Pure. */
+function pointeurFantome(ev, pointeurs, positions) {
+  if (!ev || ev.isTrusted !== false || !pointeurs || pointeurs.length !== 1) return false;
+  return !(positions && positions[pointeurs[0]]);
+}
 /* Names never pile up: given screen boxes { x, y, w, h, poids } (centre, size in px), keep the
    heaviest first and drop every box that would touch one already kept (marge px of air around).
    Returns an array of booleans, same order as the input. Pure; ≈50 boxes, so n² is nothing. */
@@ -1208,7 +1219,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, densiteLointaine, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, opaciteNom, masquesValides, RAYON_INDEX,
-  pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
+  pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
   JOURNAL_ACTION_KEYS, SOURCE_LABELS, SOURCE_TRANSLATED_KEYS, CHANNEL_LABELS, CHANNEL_TRANSLATED_KEYS, formatJournalLine, VIEW_SETTINGS, settingsToLocal, settingsFromLocal,
   offsetFor, seedPositions, layoutOf, EN_APP, resolveTextApp, defaultT, appNum, appTime, appDateTime,
@@ -2822,6 +2833,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     });
   }
   var controles = graphe.controls();
+  if (controles && typeof controles._onPointerUp === "function") {
+    var finPointeur = controles._onPointerUp;
+    controles._onPointerUp = function(ev) {
+      if (pointeurFantome(ev, controles._pointers, controles._pointerPositions)) return;
+      return finPointeur.apply(this, arguments);
+    };
+  }
   var caseRotation = document.getElementById("mem-rotation");
   var tourner = lireReglage("rotation", "1") === "1";
   function appliquerRotation() {
