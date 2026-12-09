@@ -1,7 +1,7 @@
 {
   "meta": {
     "memglow_scorecard": 1,
-    "version": "memglow 0.7.0",
+    "version": "memglow 0.7.3",
     "created": "2026-06-01T12:00:00.000Z",
     "set": "fixture",
     "notes": 17
@@ -9,22 +9,31 @@
   "search": {
     "episodes": 26,
     "labelled": 25,
-    "scored": 25,
+    "scored": 24,
     "stale": 0,
-    "n": 25,
-    "hit1": 0.92,
-    "hit3": 0.92,
-    "hit10": 0.96,
-    "mrr": 0.93,
-    "miss": 0.04,
-    "empty": 0.04,
+    "unconfirmed": {
+      "n": 1,
+      "hit1": 0,
+      "hit3": 0,
+      "hit10": 0,
+      "mrr": 0,
+      "miss": 1,
+      "minOverlap": 0.5
+    },
+    "n": 24,
+    "hit1": 0.9583,
+    "hit3": 0.9583,
+    "hit10": 1,
+    "mrr": 0.9688,
+    "miss": 0,
+    "empty": 0,
     "family": {
-      "n": 25,
-      "hit1": 0.96,
-      "hit3": 0.96,
-      "hit10": 0.96,
-      "mrr": 0.96,
-      "miss": 0.04
+      "n": 24,
+      "hit1": 1,
+      "hit3": 1,
+      "hit10": 1,
+      "mrr": 1,
+      "miss": 0
     },
     "clicked": {
       "n": 22,
@@ -35,12 +44,12 @@
       "miss": 0
     },
     "hard": {
-      "n": 3,
-      "hit1": 0.6667,
-      "hit3": 0.6667,
-      "hit10": 0.6667,
-      "mrr": 0.6667,
-      "miss": 0.3333
+      "n": 2,
+      "hit1": 1,
+      "hit3": 1,
+      "hit10": 1,
+      "mrr": 1,
+      "miss": 0
     },
     "multi": {
       "n": 8,
@@ -67,7 +76,7 @@
       }
     },
     "usageReplay": {
-      "cap": 1,
+      "cap": 4,
       "halfLifeDays": 30,
       "off": {
         "n": 25,
@@ -116,10 +125,44 @@
         "hit10": 0.9,
         "mrr": 0.825,
         "miss": 0.1
+      },
+      "familyOff": {
+        "n": 25,
+        "hit1": 0.96,
+        "hit3": 0.96,
+        "hit10": 0.96,
+        "mrr": 0.96,
+        "miss": 0.04
+      },
+      "familyOn": {
+        "n": 25,
+        "hit1": 0.96,
+        "hit3": 0.96,
+        "hit10": 0.96,
+        "mrr": 0.96,
+        "miss": 0.04
       }
     },
-    "notFirstCauses": {
-      "vocabulary": 1
+    "notFirstCauses": {},
+    "snippets": {
+      "hits": 78,
+      "withSnippet": 0.7949,
+      "breadcrumb": 0.0641,
+      "queryWords": 0.5,
+      "beyondTitle": 1,
+      "newWords": 0.9485,
+      "target": {
+        "hits": 24,
+        "withSnippet": 0.9583,
+        "breadcrumb": 0,
+        "queryWords": 0.7396,
+        "beyondTitle": 1,
+        "newWords": 0.9184,
+        "evidence": {
+          "n": 0,
+          "hit": null
+        }
+      }
     },
     "usageBoost": false
   },
@@ -134,9 +177,9 @@
     },
     "perResolvedLookup": {
       "n": 24,
-      "mean": 316,
+      "mean": 317,
       "p50": 219,
-      "p95": 1260
+      "p95": 1256
     },
     "observedInUsage": {
       "n": 25,
@@ -146,12 +189,12 @@
     },
     "lookup": {
       "n": 24,
-      "search": 142,
+      "search": 143,
       "read": 190,
       "fullNote": 182,
-      "served": 332,
-      "toAnswer": 332,
-      "effective": 332,
+      "served": 333,
+      "toAnswer": 333,
+      "effective": 333,
       "followUps": 0,
       "reach": {
         "n": 0,
@@ -165,11 +208,11 @@
     },
     "sessionStart": {
       "memoryCore": 154,
-      "toolsList": 2334,
-      "total": 2488,
-      "toolsListServed": 2448,
+      "toolsList": 2350,
+      "total": 2504,
+      "toolsListServed": 2464,
       "tools": 11,
-      "toolsListFull": 4053,
+      "toolsListFull": 4070,
       "toolsFull": 23
     }
   },

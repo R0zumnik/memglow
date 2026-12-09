@@ -54,6 +54,29 @@ Known biases, to keep in mind when reading a score:
 - The notes are today's, the queries are older. A hub split since has moved its text into parts,
   so the scorecard also gives a "family" score (the note used, or one of its parts).
 
+### Which labels are scored
+
+A label is only as good as the link between the query and the note. One rule decides
+(`labelConfirmed` in `lib/eval/search-eval.js`):
+
+- a `clicked` episode whose query was sent alone is always scored: the page of that very query
+  showed the note and the assistant opened it;
+- any other episode (`blind`, `reformulated`, or a click on a page merged from several phrasings,
+  where another phrasing may have brought the note) is scored only if the note used, or its family
+  (the note and its parts), holds **more than half** of the query's distinct words.
+
+An episode that fails the rule is **unconfirmed**. It is still replayed, its row is in `--details`
+with `unconfirmed: true` and its `overlap`, and the scorecard counts it and gives its hit@10 apart
+(`search.unconfirmed`). It is in none of the search scores: headline, family, hard cases, causes.
+In the "with phrasings" block, any of the phrasings sent can confirm the label.
+
+Why half: on the real set of 2026-12, the unconfirmed episodes were reads made for another reason
+(a note about heating, after a search about garden lights) and clicks reached through a phrasing in
+another language. No ranking of that query could have put that note first, so they only added a
+constant to the miss rate. The price: a real miss whose words are in no note at all ("portail"
+for a note that says "gate") is unconfirmed too when it was not a plain click. A change meant for
+those (aliases, semantic search) is judged on `search.unconfirmed` and on the phrasings block.
+
 ## 2. The scorecard
 
 ```
@@ -74,7 +97,7 @@ tar czf - -C /path/to/knowledge --exclude=.git --exclude=.trash . | tar xzf - -C
 | tokens | search answer + `read_note` of the note used, per resolved lookup (and what the transcripts show was really paid); session start = `memory_core` + `tools/list` |
 | tokens, every read | every `read_note` of the transcripts (most follow no search), replayed as it was asked, `memglow_section` and `memglow_fresh` included: same scores as a lookup, and apart, the reads that asked for a section |
 | tokens, as served | the same lookups replayed through the levers, as a session gets them (`served`, sized as the model receives it: a non-lean answer reaches it JSON-encoded), and **answer still reachable**: the share of lookups whose evidence is in what was served by the search and the first read. When it is not, the replay asks for more the way the assistant would have to (`memglow_section`, then `memglow_fresh`), counts those answers (`toAnswer`) and prices each extra call as a model turn (`effective`, 5000 tokens a turn as in `bench/replay.js`). `lost` = evidence still missing after the whole note was asked for |
-| latency | `search_notes` p50 / p95, start-up time |
+| latency | `search_notes` p50 / p95, start-up time, in wall time and in CPU time of the process (the one to compare on a shared machine: a busy host stretches wall time several times over) |
 | maintenance | dry-run on the copy of split, archive and structure. The AI is replaced by a deterministic stand-in (or `--verdicts <file>` with recorded plans). Zero loss is re-checked line by line, independently of the engine; runaway slugs; part sizes; parts still over the threshold. `splitStress` runs the split at half the threshold for a larger sample. With `--prod-data`, the event logs as failure rates, and how many failures were the same note failing the same way again |
 
 `--json` prints the scorecard as JSON, `--out <file>` saves it, `--details <file>` writes one row

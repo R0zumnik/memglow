@@ -15,7 +15,7 @@ const path = require("path");
 const { episodesOfCalls, extract, hitsOf, slugOf, readEvalSet, writeEvalSet } = require("../lib/eval/extract");
 const { compare, summary, GATES } = require("../lib/eval/scorecard");
 const { runawaySlug, lostLines, standInSplitPlan } = require("../lib/eval/maintenance-eval");
-const { rankMetrics } = require("../lib/eval/search-eval");
+const { rankMetrics, labelConfirmed, overlapOf } = require("../lib/eval/search-eval");
 const evalCli = require("../lib/eval");
 const { makeEvalKb, runFixtureEval, EPISODES, BASELINE, NOW, THRESHOLD } = require("./fixtures/eval-kb");
 
@@ -139,6 +139,19 @@ test("gate policy: a drop beyond the tolerance is a regression, a drop within it
   assert.ok(GATES.every((g) => g.better === "higher" || g.better === "lower"));
 });
 
+test("label rule: a plain click is always scored; a guess, or a click through phrasings, needs more than half of the query's words in the note", () => {
+  const note = new Set(["boiler", "flow", "temperature", "heating"]);
+  assert.strictEqual(overlapOf("boiler flow temperature", note), 1);
+  assert.strictEqual(overlapOf("boiler garden", note), 0.5);
+  assert.strictEqual(overlapOf("", note), 0);
+  assert.strictEqual(labelConfirmed({ label: "clicked", phrasings: [] }, 0), true, "that query's own page showed the note");
+  assert.strictEqual(labelConfirmed({ label: "clicked", phrasings: ["other words"] }, 0.5), false, "the click may be owed to the other phrasing");
+  assert.strictEqual(labelConfirmed({ label: "clicked", phrasings: ["other words"] }, 0.67), true);
+  assert.strictEqual(labelConfirmed({ label: "blind" }, 0.5), false, "half is not most");
+  assert.strictEqual(labelConfirmed({ label: "blind" }, 0.6), true);
+  assert.strictEqual(labelConfirmed({ label: "reformulated", phrasings: [] }, 0.2), false);
+});
+
 // ---- the regression gate ----
 
 let fixtureRun = null;
@@ -156,7 +169,11 @@ test("REGRESSION GATE: the eval on the repository fixture does not score below t
 
 test("fixture scorecard: absolute floors that hold whatever the baseline says", () => {
   const { card, details } = fixture();
-  assert.strictEqual(card.search.scored, 25);
+  // 26 episodes: one unlabelled, one whose label the words do not confirm (a blind read of a
+  // French note after an English query), 24 scored.
+  assert.strictEqual(card.search.scored, 24);
+  assert.strictEqual(card.search.unconfirmed.n, 1);
+  assert.strictEqual(card.search.hard.n, 2, "the two other hard cases are confirmed by their words");
   assert.strictEqual(card.search.stale, 0);
   assert.ok(card.search.hit3 >= 0.8 && card.search.mrr >= 0.8, "search on the fixture");
   assert.ok(card.search.multi.n >= 8 && card.search.multi.hit10 >= card.search.multi.mainOnly.hit10, "extra phrasings never lose a note the main query found");
@@ -176,6 +193,9 @@ test("fixture scorecard: absolute floors that hold whatever the baseline says", 
   const miss = details.find((d) => d.query === "apple pie recipe");
   assert.strictEqual(miss.rank, 0, "an English query over a French note: the fixture's own known miss");
   assert.strictEqual(miss.why.cause, "vocabulary");
+  assert.ok(miss.unconfirmed === true && miss.overlap === 0, "…which no score counts: nothing ties that read to that query");
+  assert.strictEqual(card.search.miss, 0);
+  assert.ok(details.filter((d) => !d.unconfirmed).every((d) => d.label === "clicked" || d.overlap > 0.5));
   assert.ok(!JSON.stringify(card).includes("apple pie"), "the scorecard itself carries no query text");
 });
 
@@ -189,7 +209,7 @@ test("memglow eval CLI: prints the summary, exits 0 against its own baseline and
     const common = ["--kb", kb.root, "--set", EPISODES, "--threshold-tokens", String(THRESHOLD), "--now", new Date(NOW).toISOString()];
     const saved = path.join(tmp, "base.json");
     assert.strictEqual(evalCli.main([...common, "--save-baseline", saved, "--out", path.join(tmp, "card.json"), "--details", path.join(tmp, "details.json")], io), 0);
-    assert.match(lines.join("\n"), /search +25 scored episodes of 26/);
+    assert.match(lines.join("\n"), /search +24 scored episodes of 26 \(0 stale, 1 with a label the words do not confirm/);
     assert.match(lines.join("\n"), /zero loss: yes/);
     assert.ok(JSON.parse(fs.readFileSync(path.join(tmp, "card.json"), "utf8")).meta.memglow_scorecard);
     assert.strictEqual(JSON.parse(fs.readFileSync(path.join(tmp, "details.json"), "utf8")).length, 25);
