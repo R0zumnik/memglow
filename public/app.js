@@ -447,6 +447,24 @@ function setupSearchFold(o) {
   });
   return { open: open, close: close, isOpen: estOuvert };
 }
+/** Notes matching what is typed, best first: a name that starts with it, then a word of the name
+    that starts with it, then a name or an id that contains it; alphabetical inside each rank.
+    nodes = [{ id, label }]; → at most `max` of them ([] for an empty query). */
+function chercherNotes(nodes, q, max) {
+  q = String(q || "").trim().toLowerCase();
+  if (!q) return [];
+  var trouves = [];
+  for (var i = 0; i < nodes.length; i++) {
+    var n = nodes[i], a = String(n.label == null ? "" : n.label).toLowerCase(), b = String(n.id == null ? "" : n.id).toLowerCase();
+    var p = a.indexOf(q), rang = -1;
+    if (p === 0) rang = 0;
+    else if (p > 0 && /[^a-z0-9\u00c0-\uffff]/.test(a.charAt(p - 1))) rang = 1;
+    else if (p > 0 || b.indexOf(q) >= 0) rang = 2;
+    if (rang >= 0) trouves.push({ n: n, rang: rang, a: a });
+  }
+  trouves.sort(function(u, v) { return u.rang - v.rang || (u.a < v.a ? -1 : u.a > v.a ? 1 : 0); });
+  return trouves.slice(0, max || 6).map(function(t) { return t.n; });
+}
 /** A thumb is not a mouse: the point nearest to a tap, within `rayon` px on screen.
     points = [{ x, y, d }] in screen px (d = distance to the camera; null entries are skipped).
     Two points within 4 px of the same distance from the tap: the one nearer to the camera wins
@@ -1177,7 +1195,7 @@ function mgClearBanner(els) {
 
 if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
-  COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche,
+  COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, chercherNotes,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, opaciteNom, masquesValides, RAYON_INDEX,
@@ -3138,16 +3156,48 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     });
     return exact || partiel;
   }
-  if (formCherche && champCherche) {
-    formCherche.addEventListener("submit", function(e) {
-      e.preventDefault();
-      var n = trouver(champCherche.value);
-      if (!n) {
-        champCherche.setCustomValidity(T("search.noMatch"));
-        champCherche.reportValidity();
-        return;
-      }
-      champCherche.setCustomValidity("");
+  // Phone: the matching notes as a list of 44 px rows above the field (the native <datalist> is a
+  // system picker there: tiny on Android, a strip over the keyboard on iOS). A tap on a row opens
+  // the note. On a computer the list stays empty and hidden, and the datalist does the job.
+  var listeCherche = document.getElementById("mem-cherche-resultats");
+  function majResultats() {
+    if (!listeCherche || !champCherche) return;
+    var sur = compact();
+    // One list at a time: the datalist is unplugged in the phone layout.
+    if (sur) champCherche.removeAttribute("list"); else champCherche.setAttribute("list", "mem-cherche-liste");
+    var res = sur ? chercherNotes(donnees.nodes, champCherche.value, 6) : [];
+    listeCherche.textContent = "";
+    res.forEach(function(n) {
+      var li = document.createElement("li"), pt = document.createElement("span"), nom = document.createElement("span");
+      li.setAttribute("role", "option");
+      li.setAttribute("data-id", n.id);
+      pt.className = "mem-cherche__pt";
+      pt.style.background = COULEUR[themeDe(n)] || "";
+      nom.className = "mem-cherche__nom";
+      nom.textContent = n.label;
+      li.appendChild(pt);
+      li.appendChild(nom);
+      listeCherche.appendChild(li);
+    });
+    listeCherche.hidden = !res.length;
+  }
+  if (listeCherche && champCherche) {
+    // The field keeps the focus (and the keyboard) while a row is pressed: no blur, no fold.
+    listeCherche.addEventListener("mousedown", function(e) { e.preventDefault(); });
+    listeCherche.addEventListener("click", function(e) {
+      var li = e.target && e.target.closest ? e.target.closest("[data-id]") : null;
+      var n = li ? parId[li.getAttribute("data-id")] : null;
+      if (!n) return;
+      champCherche.value = "";
+      majResultats();
+      allerA(n);
+      if (champCherche.blur) champCherche.blur();
+    });
+    champCherche.addEventListener("input", majResultats);
+    champCherche.addEventListener("focus", majResultats);
+    if (mqlCompact && mqlCompact.addEventListener) mqlCompact.addEventListener("change", majResultats);
+  }
+  function allerA(n) {
       if (!visible(themeDe(n))) {
         delete masques[themeDe(n)];
         garderMasques();
@@ -3158,6 +3208,19 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       activer(n.id, 1);
       ouvrir(n.id, true);
       if (plierCherche && compact()) plierCherche.close(false);
+  }
+  if (formCherche && champCherche) {
+    formCherche.addEventListener("submit", function(e) {
+      e.preventDefault();
+      var n = trouver(champCherche.value);
+      if (!n) {
+        champCherche.setCustomValidity(T("search.noMatch"));
+        champCherche.reportValidity();
+        return;
+      }
+      champCherche.setCustomValidity("");
+      if (compact()) { champCherche.value = ""; majResultats(); }
+      allerA(n);
     });
     champCherche.addEventListener("input", function() {
       champCherche.setCustomValidity("");
