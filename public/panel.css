@@ -460,3 +460,9 @@ button, select, input { font: inherit; color: inherit; }
 @media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
   .btn--danger:disabled { opacity: 1; color: color-mix(in srgb, var(--crit) 86%, var(--surface)); border-style: dashed; border-color: var(--line-2); }
 }
+
+/* Phone: the one link of the verdict card ("See what is missing") was a 22 px line of text; it is
+   now a 44 px target, the text where it was. */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .verdict a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 2px; }
+}
