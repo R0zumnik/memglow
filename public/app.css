@@ -944,3 +944,10 @@ a.bn-btn { text-decoration: none; }
   .mem-cherche__pt { flex: none; width: 10px; height: 10px; border-radius: 50%; }
   .mem-cherche__nom { min-width: 0; overflow-wrap: anywhere; }
 }
+
+/* Phone: the open search field covers the row of chips — opaque, so "Themes" no longer shows
+   through what is typed, and 44 px high like every other control. */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .mem-cherche.mem-cherche--ouverte input { min-height: 44px; background: #06211B; }
+  .mem-stage--clair .mem-cherche.mem-cherche--ouverte input { background: #FFFFFF; }
+}
