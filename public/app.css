@@ -894,3 +894,19 @@ a.bn-btn { text-decoration: none; }
   .mg-cost__list--folded > li:nth-child(n+6) { display: none; }
   .bn-btn.mg-cost__more { display: inline-flex; margin: 4px 8px 8px; }
 }
+
+/* ==========================================================================
+   THUMB — phone only, last in the file (see TOUCH). The tools go where the thumb is: Themes,
+   search and Settings in a row at the BOTTOM of the graph tile (the counter stays at the top),
+   the legend unfolds upwards from it, and the action buttons (Recenter, Control…) come first in
+   the Settings sheet instead of under sixteen hundred pixels of sliders.
+   ========================================================================== */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  /* The HUD box no longer positions anything: its two children anchor on the tile itself. */
+  .mem-hud { position: static; }
+  .mem-hud__stat { position: absolute; top: var(--bn-space-3); left: var(--bn-space-3); right: var(--bn-space-3); z-index: 2; pointer-events: none; }
+  .mem-hud__outils { position: absolute; left: var(--bn-space-3); right: var(--bn-space-3); bottom: var(--bn-space-3); z-index: 2; }
+  .mem-legende-dd[open] > .mem-legende { top: auto; bottom: calc(100% + var(--bn-space-2)); }
+  .mem-options__corps > .mem-options__poignee, .mem-options__corps > .mem-options__fermer { order: -2; }
+  .mem-options__corps > .mem-options__boutons { order: -1; margin: 0 0 var(--bn-space-3); padding-bottom: var(--bn-space-3); border-bottom: 1px solid var(--bn-line); }
+}
