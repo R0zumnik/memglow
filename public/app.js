@@ -824,6 +824,20 @@ function nomCourt(texte, max) {
   if (i >= max * 0.6) c = c.slice(0, i);
   return c.replace(/[\s,;:.\-–—]+$/, "") + "…";
 }
+/* A landmark note named like a sub-theme ("Rental building purchase 2026" beside "Rental building
+   purchase", "Ca savings hub" beside "Ca savings") says the same thing twice, a few pixels apart:
+   it yields to the sub-theme's name. True when the note's name is the group's name,
+   or starts with it at a word boundary — case, accents and punctuation aside. Pure. */
+function nomRedondant(nomNote, nomGroupe) {
+  var plat = function(t) {
+    t = String(t == null ? "" : t).toLowerCase();
+    if (t.normalize) t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return t.replace(/[^a-z0-9\u00c0-\uffff]+/g, " ").trim();
+  };
+  var a = plat(nomNote), b = plat(nomGroupe);
+  if (!a || !b) return false;
+  return a === b || a.indexOf(b + " ") === 0;
+}
 /* Names never pile up: given screen boxes { x, y, w, h, poids } (centre, size in px), keep the
    heaviest first and drop every box that would touch one already kept (marge px of air around).
    Returns an array of booleans, same order as the input. Pure; ≈50 boxes, so n² is nothing. */
@@ -1194,7 +1208,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, densiteLointaine, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, opaciteNom, masquesValides, RAYON_INDEX,
-  pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
+  pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
   JOURNAL_ACTION_KEYS, SOURCE_LABELS, SOURCE_TRANSLATED_KEYS, CHANNEL_LABELS, CHANNEL_TRANSLATED_KEYS, formatJournalLine, VIEW_SETTINGS, settingsToLocal, settingsFromLocal,
   offsetFor, seedPositions, layoutOf, EN_APP, resolveTextApp, defaultT, appNum, appTime, appDateTime,
@@ -1728,6 +1742,18 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     var W = el.clientWidth || 800, H = el.clientHeight || 600, boites = [];
     for (var i = 0; i < porteurs.length; i++) {
       var r = porteurs[i], s = r.__nomRelais || r.__nomRepere, b = null;
+      // A landmark named like a sub-theme (its own or another: "Ca savings hub" is filed under
+      // "Project") stays silent while that sub-theme's name is showing.
+      if (r.__nomRepere && sousCats) {
+        if (r.__jumeauxDe !== listeRelais) {
+          r.__jumeauxDe = listeRelais;
+          r.__jumeaux = listeRelais.filter(function(g) { return nomRedondant(r.label, g.label); });
+        }
+        for (var u = 0; s && u < r.__jumeaux.length; u++) {
+          var g = r.__jumeaux[u];
+          if (g.__nomVu !== false && g.__nomK > 0.5 && visible(themeDe(g))) s = null;
+        }
+      }
       if (s && typeof r.x === "number" && visible(themeDe(r))) {
         pointNom.set(r.x, r.y + s.position.y, r.z).project(camera);
         if (pointNom.z < 1 && Math.abs(pointNom.x) < 1.1 && Math.abs(pointNom.y) < 1.1) {

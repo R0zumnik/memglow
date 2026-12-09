@@ -311,6 +311,19 @@ test("far away, the floor follows the density: no white blob", () => {
   assert.ok(/plancherRayon\(m\.userData\.rayon, dist, tanDemi, H, \(m\.userData\.minPx \|\| 2\) \* dense\)/.test(boucle), "every bubble's floor goes through the density");
 });
 
+test("a landmark note named like its sub-theme yields to it", () => {
+  assert.strictEqual(M.nomRedondant("Rental building purchase — hub and timeline", "Rental building purchase"), true);
+  assert.strictEqual(M.nomRedondant("Ca savings hub", "Ca savings"), true);
+  assert.strictEqual(M.nomRedondant("HOUSING", "Housing"), true, "case aside");
+  assert.strictEqual(M.nomRedondant("Énergie: suivi", "Energie"), true, "accents and punctuation aside");
+  assert.strictEqual(M.nomRedondant("Machine learning notes", "Mac"), false, "only at a word boundary");
+  assert.strictEqual(M.nomRedondant("Our family", "Household"), false);
+  assert.strictEqual(M.nomRedondant("Family admin and documents", "Admin"), false, "the start, not anywhere");
+  [["", "x"], ["x", ""], [null, undefined]].forEach(([n, g]) => assert.strictEqual(M.nomRedondant(n, g), false));
+  const tri = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function trierNomsRelais()")[1].split("function vivre(t)")[0];
+  assert.ok(/nomRedondant\(r\.label, g\.label\)/.test(tri) && /g\.__nomVu !== false && g\.__nomK > 0\.5 && visible\(themeDe\(g\)\)\) s = null;/.test(tri), "the declutter gives such a landmark no room while the sub-theme name shows");
+});
+
 test("landmark notes: the most linked notes, a bounded few, with a short name", () => {
   const deg = { a: 30, b: 12, c: 12, d: 9, e: 50, f: 10 };
   assert.deepStrictEqual(Object.keys(M.notesReperes(deg, 12, 10)).sort(), ["a", "b", "c", "e", "f"], "under the minimum: not a landmark");
