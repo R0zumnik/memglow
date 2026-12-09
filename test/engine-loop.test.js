@@ -127,3 +127,24 @@ test("round 3.2 (2026-12-09) — an observation search skips the lines holding n
     assert.deepStrictEqual(mixed, ["entity", "observation"]);
   } finally { s.done(); }
 });
+
+test("round 3.3 (2026-12-09) — a write says which of its links resolve without resolving every link of the memory", async () => {
+  const { createMemoryServer } = require("../memory-server/memglow-memory-server");
+  const kb = makeKb();
+  const srv = createMemoryServer({ root: kb.root, readOnly: false, watch: false, pollMs: 0, maxFileBytes: 200 * 1024, fsync: false });
+  try {
+    const text = async (name, args) => (await srv.tools.call(name, args)).content[0].text;
+    const made = await text("write_note", { title: "Round three", directory: "memory/projects", content: "# Round three\n\n- relates_to [[Garden Project]]\n- see [[Nowhere Note]]\n" });
+    assert.match(made, /\n## Relations\n- Resolved: 1\n- Unresolved: 1\n/);
+    assert.strictEqual(srv.store.lookup().outgoing, null, "the link graph was not built for the acknowledgement");
+    const edited = await text("edit_note", { identifier: "main/memory/projects/round-three", operation: "append", content: "- see [[Another Missing Note]]\n" });
+    assert.match(edited, /- Resolved: 1\n- Unresolved: 2\n/);
+    assert.strictEqual(srv.store.lookup().outgoing, null);
+    // A second note with the same title still gets its own permalink (uniquePermalink reads the same maps).
+    const twin = await text("write_note", { title: "Round three", directory: "memory/other", content: "x\n" });
+    assert.match(twin, /permalink: main\/memory\/other\/round-three\n/);
+    // build_context still gets the graph, built on demand.
+    assert.match(await text("build_context", { url: "memory://memory/projects/round-three" }), /Garden Project/);
+    assert.ok(srv.store.graph().outgoing instanceof Map);
+  } finally { srv.close(); kb.cleanup(); }
+});

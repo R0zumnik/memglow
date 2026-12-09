@@ -82,7 +82,7 @@ function createWriteTools({ store, writer, project, overwriteDefault = false, ke
   function semanticSummary(n, { unresolvedNote = false } = {}) {
     const out = [];
     if (lean) {
-      const g = n.relations.length ? store.graph() : null;
+      const g = n.relations.length ? store.lookup() : null;
       const unresolved = g ? [...new Set(n.relations.filter((r) => !g.resolveLink(r.target)).map((r) => r.target))] : [];
       if (unresolved.length) out.push(`unresolved links: ${unresolved.slice(0, 5).join(", ")}${unresolved.length > 5 ? `, +${unresolved.length - 5}` : ""}`);
       return out;
@@ -94,7 +94,7 @@ function createWriteTools({ store, writer, project, overwriteDefault = false, ke
       for (const c of [...cats.keys()].sort()) out.push(`- ${c}: ${cats.get(c)}`);
     }
     if (n.relations.length) {
-      const g = store.graph();
+      const g = store.lookup();
       const unresolved = n.relations.filter((r) => !g.resolveLink(r.target)).length;
       out.push("\n## Relations", `- Resolved: ${n.relations.length - unresolved}`);
       if (unresolved) {
@@ -121,7 +121,7 @@ function createWriteTools({ store, writer, project, overwriteDefault = false, ke
 
   /** A permalink not already declared by another file (basic-memory adds -1, -2… likewise). */
   function uniquePermalink(permalink, rel) {
-    const g = store.graph();
+    const g = store.lookup();
     const taken = (p) => (g.byPermalink.get(p.toLowerCase()) || []).some((n) => n.rel !== rel && n.permalink.toLowerCase() === p.toLowerCase());
     if (!taken(permalink)) return permalink;
     for (let i = 1; i < 10000; i++) if (!taken(`${permalink}-${i}`)) return `${permalink}-${i}`;
