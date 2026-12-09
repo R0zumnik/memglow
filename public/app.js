@@ -586,6 +586,19 @@ function plancherRayon(r, d, tanDemiFov, hauteurPx, minPx) {
   return { rayon: mini, lointain: Math.min(1, (mini / r - 1) / 2) };
 }
 
+/* The floor follows the density. Zoomed out, every bubble sits at its floor: 543 bubbles of 5 px
+   in a graph 90 px wide cover it one and a half times over — one pale blob, no colour, no shape.
+   densiteLointaine is the share of the floor (and of what the floor brings: the whitening, the
+   extra opacity) that still fits: the floor-sized bubbles may cover about an eighth of the disc the
+   graph takes on screen (`rayonPx`, its radius in px). 1 at the opening view of a graph of a few
+   hundred notes and closer; never under PLANCHER_PART_MIN (a bubble stays a dot of ≈ 2 px). Pure. */
+var PLANCHER_COUVERTURE = 0.12, PLANCHER_PX_REF = 2.4, PLANCHER_PART_MIN = 0.38;
+function densiteLointaine(nb, rayonPx) {
+  if (!(nb > 0) || !(rayonPx > 0)) return 1;
+  var px = rayonPx * Math.sqrt(PLANCHER_COUVERTURE / nb);
+  return Math.max(PLANCHER_PART_MIN, Math.min(1, px / PLANCHER_PX_REF));
+}
+
 /* Signal speed: time a comet takes along one link — 1.8 s at the default (×1), bounds 0.3 to 2.
    The ambient flow stays 2.4 times slower than a burst. */
 var DUREE_COMETE = 1800, VITESSE_MIN = 0.3, VITESSE_MAX = 2;
@@ -1179,7 +1192,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, dureeComete, niveauLien, ecrireNappe, creerCollision,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, densiteLointaine, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
@@ -1704,6 +1717,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // camera), heaviest group first; a name that would touch a kept one is faded out. Hidden themes
   // and names behind the camera take no room.
   var dernierTriNoms = 0, pointNom = new THREE.Vector3();
+  var etendue = null; // centre, radius and number of the visible notes (see vivre)
   function trierNomsRelais() {
     if (!camera) return;
     // Sub-theme names and landmark-note names share the room; a group's weight is its number of
@@ -1736,6 +1750,19 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       var cp = camera && camera.position, H = el.clientHeight || 600;
       var tanDemi = camera ? Math.tan((camera.fov || 50) * Math.PI / 360) : 0;
       var seuilNoms = distNoms >= 20 ? Infinity : distNoms * 18 * ecart;
+      // How big the graph is on screen (twice a second: its centre and radius only move with the
+      // layout or a filter), then how much of the floor fits at that size (densiteLointaine).
+      if (!etendue || t - etendue.t > 500 || t < etendue.t) {
+        var vis = donnees.nodes.filter(function(q) { return visible(themeDe(q)); });
+        var cad = cadrage(vis, camera ? camera.fov : 50, 1);
+        etendue = { t: t, c: cad ? cad.centre : null, rayon: cad ? cad.rayon : 0, nb: vis.length };
+      }
+      var dense = 1;
+      if (cp && etendue.c && tanDemi > 0) {
+        var dCentre = Math.hypot(etendue.c[0] - cp.x, etendue.c[1] - cp.y, etendue.c[2] - cp.z);
+        // Inside the graph, or close to it: the floor as it is.
+        if (dCentre > etendue.rayon) dense = densiteLointaine(etendue.nb, etendue.rayon * (H / 2) / (dCentre * tanDemi));
+      }
       for (var i = 0; i < tous.length; i++) {
         var n = tous[i], m = n.__mesh;
         if (!m) continue;
@@ -1747,7 +1774,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         n.__act = act;
         var souffle = reduit ? 1 : 1 + 0.07 * Math.sin(t * 11e-4 + n.__phase);
         var dist = cp && n.x != null ? Math.hypot(n.x - cp.x, n.y - cp.y, n.z - cp.z) : 0;
-        var pl = plancherRayon(m.userData.rayon, dist, tanDemi, H, m.userData.minPx || 2);
+        var pl = plancherRayon(m.userData.rayon, dist, tanDemi, H, (m.userData.minPx || 2) * dense);
         m.scale.setScalar(pl.rayon * (souffle + 1.6 * act));
         var mat = m.material;
         // From afar, a bubble enlarged by the floor gets a little lighter to stay readable.

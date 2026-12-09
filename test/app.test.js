@@ -295,6 +295,22 @@ test("links at rest: packed into one line-segments buffer, a link with no opacit
   assert.ok(/l\.__nappe = base > 4e-3 \? base : 0;\s*mat\.visible = false;/.test(boucle), "a link at rest switches its own line off: one draw for all, not one each");
 });
 
+test("far away, the floor follows the density: no white blob", () => {
+  // 543 notes, graph 267 px in radius (the opening view): the floor as it always was.
+  assert.strictEqual(M.densiteLointaine(543, 267), 1);
+  assert.strictEqual(M.densiteLointaine(100, 120), 1, "a small graph keeps its floor longer");
+  // Zoomed out: smaller dots, so the floor-sized bubbles cover about an eighth of the graph's disc.
+  const k = M.densiteLointaine(543, 120);
+  assert.ok(k < 1 && k > 0.38);
+  assert.ok(close(543 * Math.pow(2.4 * k, 2) / (120 * 120), 0.12), "coverage held at 12 %");
+  assert.ok(M.densiteLointaine(2000, 267) < 1, "a big memory is dense at the opening view already");
+  assert.strictEqual(M.densiteLointaine(543, 20), 0.38, "a bubble stays a dot of about 2 px");
+  assert.ok(M.densiteLointaine(543, 60) <= M.densiteLointaine(543, 90), "monotonic");
+  [[0, 100], [543, 0], [NaN, NaN], [-1, 50]].forEach(([n, r]) => assert.strictEqual(M.densiteLointaine(n, r), 1));
+  const boucle = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function vivre(t)")[1].split("function passeReduite")[0];
+  assert.ok(/plancherRayon\(m\.userData\.rayon, dist, tanDemi, H, \(m\.userData\.minPx \|\| 2\) \* dense\)/.test(boucle), "every bubble's floor goes through the density");
+});
+
 test("landmark notes: the most linked notes, a bounded few, with a short name", () => {
   const deg = { a: 30, b: 12, c: 12, d: 9, e: 50, f: 10 };
   assert.deepStrictEqual(Object.keys(M.notesReperes(deg, 12, 10)).sort(), ["a", "b", "c", "e", "f"], "under the minimum: not a landmark");
