@@ -438,3 +438,18 @@ button, select, input { font: inherit; color: inherit; }
   .block, #overview { scroll-margin-top: 64px; }
   #issues, #setup-steps { scroll-margin-top: 76px; }
 }
+
+/* TYPE — phone, portrait and landscape; last in the file (see TOUCH). One scale instead of a dozen
+   sizes from 11 to 15 px: 16 px for what is read (sentences, descriptions, messages), 15 px for
+   labels, figures' captions and controls, 14 px for secondary lines, 13 px for tags. Nothing
+   smaller. Nothing here applies on a computer. */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  body, .issue p, .step p, .lever p, .drow p, .worker__desc, .line, .statusline__t span, .werr, .restart, .verdict p,
+  .issue h4, .step h4, .confirm { font-size: 16px; }
+  .kv, .kv--wide, .field, .caps, .stack__legend, .rank li, .equiv div, .events, .how, .vital__k, .nav a, .toolink, .server,
+  .hero__when, .hero__tally, .hint, .status, .verdict a, .btn, .btn--small, .small { font-size: 15px; }
+  .vital__s, .chip, .ledger__sub, .ledger__rules, .events time, .rank__sub, .lever__save, .strip__legend, .strip__empty, .foot,
+  .btn--tiny, .tip { font-size: 14px; }
+  .tag, .ledger__rules .tag, .src, .badge { font-size: 13px; }
+  code { font-size: .875em; }
+}
