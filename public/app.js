@@ -465,6 +465,14 @@ function chercherNotes(nodes, q, max) {
   trouves.sort(function(u, v) { return u.rang - v.rang || (u.a < v.a ? -1 : u.a > v.a ? 1 : 0); });
   return trouves.slice(0, max || 6).map(function(t) { return t.n; });
 }
+/** Glow by density, phone layout: the same memory drawn in a fifth of the pixels piles its halos
+    on top of each other, and the centre of the cluster burns to white. → factor for the strength
+    of the glow: 1 when each note has 1600 px² of screen or more (a computer screen with this many
+    notes), down to 0.45 on a small crowded one. aire = canvas area in CSS px², notes = how many. */
+function lueurDensite(aire, notes) {
+  if (!(aire > 0) || !(notes > 0)) return 1;
+  return Math.max(0.45, Math.min(1, Math.sqrt(aire / notes / 1600)));
+}
 /** A thumb is not a mouse: the point nearest to a tap, within `rayon` px on screen.
     points = [{ x, y, d }] in screen px (d = distance to the camera; null entries are skipped).
     Two points within 4 px of the same distance from the tap: the one nearer to the camera wins
@@ -1195,7 +1203,7 @@ function mgClearBanner(els) {
 
 if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
-  COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, chercherNotes,
+  COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, opaciteNom, masquesValides, RAYON_INDEX,
@@ -2798,7 +2806,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (!bloom) return;
     var p = FONDS[modeFond] || FONDS.profond;
     bloom.threshold = typeof p.seuilLueur === "number" ? p.seuilLueur : 0.58;
-    bloom.strength = lueur * (typeof p.coefLueur === "number" ? p.coefLueur : 1);
+    // Phone layout only: less glow when the notes are crowded on a small screen (lueurDensite).
+    var dense = compact() && donnees ? lueurDensite((el.clientWidth || 0) * (el.clientHeight || 0), donnees.nodes.length) : 1;
+    bloom.strength = lueur * (typeof p.coefLueur === "number" ? p.coefLueur : 1) * dense;
   }
   appliquerLueur();
   if (curseurLueur) {
@@ -3254,6 +3264,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   }
   function dimensionner() {
     graphe.width(el.clientWidth).height(el.clientHeight);
+    appliquerLueur();
     planifierFond();
     passeReduite();
   }
@@ -3279,6 +3290,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       restaurerCamera();
       compter();
       remplirListe();
+      appliquerLueur();
       historique(g.activities);
       dire(g.nodes.length ? "" : T("status.noNotes"));
       if (!graphePret) {
@@ -3530,6 +3542,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     graphe.graphData(vue());
     compter();
     remplirListe();
+    appliquerLueur();
     journalChangement(evt);
     if (evt.type !== "removed") {
       eclore(evt.id);

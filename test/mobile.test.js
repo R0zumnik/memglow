@@ -279,3 +279,14 @@ test("Memory cost: the graph being ready or a new language redraws the report, w
   const src = read("public/cost.js");
   assert.doesNotMatch(src, /addEventListener\("memglow:(pret|language)", load\)/);
 });
+
+test("phone: the glow follows the density of notes on the screen, and only in the phone layout", () => {
+  assert.strictEqual(app.lueurDensite(1280 * 720, 543), 1, "a computer screen: the glow as set");
+  const phone = app.lueurDensite(356 * 523, 543);
+  assert.ok(phone > 0.45 && phone < 0.5, "543 notes on a phone: about half (" + phone + ")");
+  assert.strictEqual(app.lueurDensite(356 * 523, 5000), 0.45, "never under 0.45");
+  assert.strictEqual(app.lueurDensite(356 * 523, 40), 1, "a small memory keeps its glow");
+  assert.strictEqual(app.lueurDensite(0, 543), 1);
+  assert.strictEqual(app.lueurDensite(356 * 523, 0), 1);
+  assert.match(read("public/app.js"), /var dense = compact\(\) && donnees \? lueurDensite\(/);
+});
