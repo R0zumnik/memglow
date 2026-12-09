@@ -100,3 +100,30 @@ test("round 2.1 (2026-12-08) — the excerpt of a part is not its 'Up: [[hub]]' 
     assert.match(match("heating project", "heating-project-boiler"), /^Up: \[\[heating-project\]\]/);
   } finally { s.done(); }
 });
+
+test("round 3.2 (2026-12-09) — an observation search skips the lines holding none of its terms, and finds the same observations", () => {
+  const s = setup({
+    "memory/gate.md": "---\ntitle: gate\n---\n## Facts\n\n- [decision] The entrance gate closes after ninety seconds #gate\n- [fact] The photocells were replaced in March (garage side)\n- [todo] Order a second remote\n",
+    "memory/boiler.md": "---\ntitle: boiler\n---\n- [fact] The boiler pressure is 1.5 bar\n- [decision] Gate valve left open\n",
+    "memory/cooking.md": "---\ntitle: cooking\n---\n- [fact] Coriander is never welcome\n",
+  });
+  try {
+    const obs = (args) => s.engine.search({ entity_types: ["observation"], page_size: 50, ...args }).results.map((h) => `${h.note.title}: ${h.observation.content}`).sort();
+    assert.deepStrictEqual(obs({ query: "gate" }), ["boiler: Gate valve left open", "gate: The entrance gate closes after ninety seconds"]);
+    // A prefix of four letters or more still matches ("photocell" for "photocells"), a NOT still excludes.
+    assert.deepStrictEqual(obs({ query: "photo" }), ["gate: The photocells were replaced in March"]);
+    assert.deepStrictEqual(obs({ query: "gate NOT valve" }), ["gate: The entrance gate closes after ninety seconds"]);
+    // A word of the title alone gives no observation; an unknown word gives none.
+    assert.deepStrictEqual(obs({ query: "cooking" }), []);
+    assert.deepStrictEqual(obs({ query: "zzzunknown" }), []);
+    // Without a positive word, every observation is still listed (a category, a filter, a NOT alone).
+    const facts = obs({ categories: ["fact"] });
+    for (const f of ["boiler: The boiler pressure is 1.5 bar", "cooking: Coriander is never welcome", "gate: The photocells were replaced in March"]) assert.ok(facts.includes(f), f);
+    assert.deepStrictEqual(obs({ categories: ["fact"], query: "pressure" }), ["boiler: The boiler pressure is 1.5 bar"]);
+    assert.strictEqual(obs({ query: "NOT gate" }).length, obs({}).length - 2);
+    assert.ok(obs({}).length >= 6);
+    // Mixed with notes, in one page: the note and its observations.
+    const mixed = s.engine.search({ query: "coriander", entity_types: ["entity", "observation"] }).results.map((h) => h.kind).sort();
+    assert.deepStrictEqual(mixed, ["entity", "observation"]);
+  } finally { s.done(); }
+});
