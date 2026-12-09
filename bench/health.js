@@ -14,6 +14,9 @@
  *     --soak-s 0        then a soak of that many seconds: reads, searches and writes, a snapshot
  *                       every 30 s after a forced GC (the server runs with --expose-gc)
  *     --server DIR      another checkout of memglow to measure (default: this one)
+ *     --vs DIR          a second checkout, measured in turn with the first (run 1 of each, run 2
+ *                       of each…), so a change of machine load hits both alike; the report then
+ *                       has two columns
  *     --node-arg ARG    passed to node (repeatable), e.g. --max-old-space-size=128
  *     --env KEY=VALUE   for the server (repeatable)   --no-workers  maintenance workers off
  *     --label NAME  --json  --out FILE (one JSON line appended)  --keep (keep the temp folder)
@@ -58,7 +61,7 @@ function prodConfig(stub) {
 }
 
 function args(argv) {
-  const o = { kb: "", prodData: "", runs: 3, steadyS: 120, idleS: 60, n: 200, soakS: 0, server: path.join(__dirname, ".."), nodeArgs: [], env: {}, workers: true, label: "", json: false, out: "", keep: false };
+  const o = { kb: "", prodData: "", runs: 3, steadyS: 120, idleS: 60, n: 200, soakS: 0, server: path.join(__dirname, ".."), vs: "", nodeArgs: [], env: {}, workers: true, label: "", json: false, out: "", keep: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--kb") o.kb = argv[++i] || "";
@@ -69,6 +72,7 @@ function args(argv) {
     else if (a === "--n") o.n = Math.max(0, Number(argv[++i]) || 0);
     else if (a === "--soak-s") o.soakS = Math.max(0, Number(argv[++i]) || 0);
     else if (a === "--server") o.server = path.resolve(argv[++i] || ".");
+    else if (a === "--vs") o.vs = path.resolve(argv[++i] || ".");
     else if (a === "--node-arg") o.nodeArgs.push(argv[++i] || "");
     else if (a === "--env") { const kv = String(argv[++i] || ""); const k = kv.indexOf("="); if (k > 0) o.env[kv.slice(0, k)] = kv.slice(k + 1); }
     else if (a === "--no-workers") o.workers = false;
@@ -191,7 +195,7 @@ async function oneRun(o, runNo) {
     await sleep(15000);
     const s1 = await snapshot();
     const afterStart = procOf(p.pid);
-    Object.assign(out, { peakStartMB: r1(afterStart.peakMB), startLagMaxMs: s1 && s1.lag ? r1(s1.lag.max) : null, cpuAfterStartS: afterStart.cpuS });
+    Object.assign(out, { peakStartMB: r1(afterStart.peakMB), startLagMaxMs: s1 && s1.lag ? r1(s1.lag.max) : null, cpuAfterStartS: afterStart.cpuS, postStartCpuS: r2(afterStart.cpuS - atFirst.cpuS) });
     // ---- idle window, ending at --steady-s
     const idleFrom = Math.max(since() + 500, (o.steadyS - o.idleS) * 1000);
     await sleep(Math.max(0, idleFrom - since()));
@@ -266,7 +270,7 @@ async function oneRun(o, runNo) {
 
 const KEYS = [
   ["healthzMs", "start: /healthz OK (ms)"], ["firstAnswerMs", "start: first tool answer (ms)"], ["indexMs", "start: indexed in (ms, server log)"],
-  ["worstHealthzMs", "start: worst /healthz answer (ms)"], ["startLagMaxMs", "start: event-loop delay max (ms)"], ["startCpuS", "start: CPU until first answer (s)"], ["cpuAfterStartS", "start: CPU 15 s after first answer (s)"],
+  ["worstHealthzMs", "start: worst /healthz answer (ms)"], ["startLagMaxMs", "start: event-loop delay max (ms)"], ["startCpuS", "start: CPU until first answer (s)"], ["cpuAfterStartS", "start: CPU 15 s after first answer (s)"], ["postStartCpuS", "start: CPU of the 15 s after the first answer (s)"],
   ["peakStartMB", "memory: peak RSS at start-up (MB)"], ["steadyRssMB", "memory: RSS at steady (MB)"], ["steadyHeapUsedMB", "memory: heap used at steady (MB)"], ["steadyHeapTotalMB", "memory: heap total at steady (MB)"], ["steadyExternalMB", "memory: external at steady (MB)"],
   ["rssAfterLoadMB", "memory: RSS after the load (MB)"], ["peakMB", "memory: peak RSS, whole run (MB)"],
   ["idleCpuPct", "idle: CPU (% of one core)"], ["idleWakeupsPerS", "idle: wake-ups per second"],
@@ -282,17 +286,24 @@ function summarize(runs) {
 
 async function main() {
   const o = args(process.argv.slice(2));
-  const runs = [];
+  const runs = [], runsB = [];
   for (let i = 1; i <= o.runs; i++) {
     process.stderr.write(`bench/health.js: run ${i}/${o.runs}…\n`);
     runs.push(await oneRun(o, i));
+    if (o.vs) runsB.push(await oneRun({ ...o, server: o.vs }, i));
   }
   const load = os.loadavg().map((x) => r2(x));
-  const report = { label: o.label, at: new Date().toISOString(), node: process.version, cpus: os.cpus().length, loadavg: load, steadyS: o.steadyS, idleS: o.idleS, n: o.n, soakS: o.soakS, nodeArgs: o.nodeArgs, workers: o.workers, summary: summarize(runs), runs };
+  const report = { label: o.label, at: new Date().toISOString(), node: process.version, cpus: os.cpus().length, loadavg: load, steadyS: o.steadyS, idleS: o.idleS, n: o.n, soakS: o.soakS, nodeArgs: o.nodeArgs, workers: o.workers, summary: summarize(runs), runs, ...(o.vs ? { vs: { summary: summarize(runsB), runs: runsB } } : {}) };
   if (o.out) fs.appendFileSync(o.out, JSON.stringify(report) + "\n");
   if (o.json) { process.stdout.write(JSON.stringify(report, null, 1) + "\n"); return; }
-  const L = [`memglow health${o.label ? " — " + o.label : ""}: ${runs[0].notes} notes, ${o.runs} run(s), node ${process.version}, load average ${load.join(" ")}`, "", "| measure | median | min – max |", "|---|---|---|"];
-  for (const [k, name] of KEYS) { const v = report.summary[k]; if (v) L.push(`| ${name} | ${v.median} | ${v.min} – ${v.max} |`); }
+  const L = [`memglow health${o.label ? " — " + o.label : ""}: ${runs[0].notes} notes, ${o.runs} run(s), node ${process.version}, load average ${load.join(" ")}`, ""];
+  if (o.vs) {
+    L.push("| measure | --server: median [min – max] | --vs: median [min – max] |", "|---|---|---|");
+    for (const [k, name] of KEYS) { const v = report.summary[k], w = report.vs.summary[k]; if (v && w) L.push(`| ${name} | ${v.median} [${v.min} – ${v.max}] | ${w.median} [${w.min} – ${w.max}] |`); }
+  } else {
+    L.push("| measure | median | min – max |", "|---|---|---|");
+    for (const [k, name] of KEYS) { const v = report.summary[k]; if (v) L.push(`| ${name} | ${v.median} | ${v.min} – ${v.max} |`); }
+  }
   for (const r of runs) if (r.soak) {
     const s = r.soak;
     L.push("", `soak (run ${r.run}): ${s.seconds} s, ${s.ops} operations (${s.opsPerS}/s), ${s.failed} failed; heap after GC ${s.heapFirstMB} → ${s.heapLastMB} MB (slope of the second half ${s.heapSlopeMBh} MB/h), RSS ${s.rssFirstMB} → ${s.rssLastMB} MB (${s.rssSlopeMBh} MB/h); worst answer: search ${s.worstMs.search} ms, read ${s.worstMs.read} ms, write ${s.worstMs.write} ms`);
