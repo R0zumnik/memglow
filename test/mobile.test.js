@@ -263,3 +263,13 @@ test("phone search: matching notes ranked for a list of rows; the list exists on
   assert.match(css, /\n\.mem-cherche__resultats \{ display: none; \}/, "hidden outside the phone layout");
   assert.match(css, /@media \(max-width: 640px\)[^{]*\{\s*\.mem-cherche\.mem-cherche--ouverte \.mem-cherche__resultats:not\(\[hidden\]\) \{\s*display: block;/);
 });
+
+test("Memory cost: the graph being ready or a new language redraws the report, without fetching it again", () => {
+  const cost = require("../public/cost.js");
+  assert.strictEqual(cost.costOnEvent(true, false), "draw");
+  assert.strictEqual(cost.costOnEvent(true, true), "draw", "a refresh in flight will draw again when it lands");
+  assert.strictEqual(cost.costOnEvent(false, true), "wait", "the first load is on its way: no second request");
+  assert.strictEqual(cost.costOnEvent(false, false), "fetch", "nothing yet and nothing coming");
+  const src = read("public/cost.js");
+  assert.doesNotMatch(src, /addEventListener\("memglow:(pret|language)", load\)/);
+});
