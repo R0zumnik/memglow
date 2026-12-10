@@ -441,3 +441,15 @@ test("seen from close, a big bubble keeps its theme's colour instead of burning 
   assert.strictEqual(M.teinteProche(0.9, 40, 0.97), 1, "Light: the threshold is above every bubble, nothing changes");
   [[0, 30, seuil], [NaN, 30, seuil], [0.7, NaN, seuil], [0.7, 30, 0]].forEach((a) => assert.strictEqual(M.teinteProche(...a), 1));
 });
+
+test("zoomed out, the resting threads thin out with the graph's size on screen: no pale mat", () => {
+  assert.strictEqual(M.densiteLiens(874, 290), 1, "the opening view of the reference graph: as it was");
+  assert.strictEqual(M.densiteLiens(874, 600), 1, "closer: as it was");
+  const mid = M.densiteLiens(874, 125);
+  assert.ok(mid > 0.4 && mid < 0.5, "half the radius, about half the ink: " + mid);
+  assert.strictEqual(M.densiteLiens(874, 30), 0.3, "never under the floor: the web still shows from afar");
+  assert.strictEqual(M.densiteLiens(120, 100), 1, "a small memory has room for its threads");
+  assert.ok(M.densiteLiens(3000, 267) < 0.5, "a big memory is thinned at the opening view already");
+  assert.ok(M.densiteLiens(874, 100) <= M.densiteLiens(874, 150), "monotonic");
+  [[0, 100], [874, 0], [NaN, NaN], [-1, 50]].forEach(([n, r]) => assert.strictEqual(M.densiteLiens(n, r), 1));
+});

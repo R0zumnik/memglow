@@ -653,6 +653,18 @@ function densiteLointaine(nb, rayonPx) {
   return Math.max(PLANCHER_PART_MIN, Math.min(1, px / PLANCHER_PX_REF));
 }
 
+/* The resting threads follow the density too. A thread is one pixel wide whatever the zoom: the
+   threads that read as a light web across the opening view pile up into a pale mat once the graph
+   is half as wide — the ink per pixel grows as threads / radius. densiteLiens is the share of
+   their resting opacity that keeps that ink at what LIENS_PAR_PX threads per pixel of on-screen
+   radius give (the opening view of a graph of a few hundred notes: 1); never under
+   LIENS_PART_MIN, so the web still shows from afar. A lit link is not concerned. Pure. */
+var LIENS_PAR_PX = 3.3, LIENS_PART_MIN = 0.3;
+function densiteLiens(nbLiens, rayonPx) {
+  if (!(nbLiens > 0) || !(rayonPx > 0)) return 1;
+  return Math.max(LIENS_PART_MIN, Math.min(1, rayonPx * LIENS_PAR_PX / nbLiens));
+}
+
 /* Signal speed: time a comet takes along one link — 1.8 s at the default (×1), bounds 0.3 to 2.
    The ambient flow stays 2.4 times slower than a burst. */
 var DUREE_COMETE = 1800, VITESSE_MIN = 0.3, VITESSE_MAX = 2;
@@ -1272,7 +1284,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, distanceVisee, VISEE_DISTANCE, teinteProche, densiteLointaine, dureeComete, niveauLien, ecrireNappe, creerCollision,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, distanceVisee, VISEE_DISTANCE, teinteProche, densiteLointaine, densiteLiens, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
@@ -1852,12 +1864,19 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         var cad = cadrage(vis, camera ? camera.fov : 50, 1);
         etendue = { t: t, c: cad ? cad.centre : null, rayon: cad ? cad.rayon : 0, nb: vis.length };
       }
-      var dense = 1;
+      var dense = 1, fils = 1;
       if (cp && etendue.c && tanDemi > 0) {
         var dCentre = Math.hypot(etendue.c[0] - cp.x, etendue.c[1] - cp.y, etendue.c[2] - cp.z);
         // Inside the graph, or close to it: the floor as it is.
-        if (dCentre > etendue.rayon) dense = densiteLointaine(etendue.nb, etendue.rayon * (H / 2) / (dCentre * tanDemi));
+        if (dCentre > etendue.rayon) {
+          var rayonPx = etendue.rayon * (H / 2) / (dCentre * tanDemi);
+          dense = densiteLointaine(etendue.nb, rayonPx);
+          // The resting threads thin out with the same on-screen radius (densiteLiens): one
+          // opacity on their shared object, nothing rewritten.
+          if (nappe) fils = densiteLiens(nappeNb, rayonPx);
+        }
       }
+      if (nappe && Math.abs(nappe.material.opacity - fils) > 0.01) nappe.material.opacity = fils;
       // The glow is a blur in screen pixels: the same halo that sits around one bubble up close
       // covers the whole graph once it is small — it follows the density too (appliquerLueur).
       if (Math.abs(dense - densiteVue) > 0.01 || (dense === 1) !== (densiteVue === 1)) {
@@ -2138,7 +2157,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // the resting threads. The bundle exports Line but not LineSegments; the renderer picks
   // "separate segments" from the isLineSegments flag alone, so the flag is set by hand
   // (test/page-bundle.test.js checks the bundle still reads it).
-  var nappe = null, nappePos = null, nappeCol = null, nappeSale = true, nappeTic = -1, nappeQuand = 0;
+  var nappe = null, nappePos = null, nappeCol = null, nappeSale = true, nappeTic = -1, nappeQuand = 0, nappeNb = 0;
   function boutsLien(l) {
     var a = noeudDe(l.source), b = noeudDe(l.target);
     return a && b ? [a, b] : null;
@@ -2172,6 +2191,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     }
     var n = ecrireNappe(nappePos.array, nappeCol.array, liste, boutsLien, alphaNappe, GRIS_LIEN.r, GRIS_LIEN.g, GRIS_LIEN.b);
     nappe.geometry.setDrawRange(0, n * 2);
+    nappeNb = n;
     nappe.visible = n > 0;
     nappePos.needsUpdate = true;
     nappeCol.needsUpdate = true;
