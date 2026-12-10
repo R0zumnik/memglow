@@ -499,8 +499,9 @@ Next, best first:
 
 Fourth night, on 0.7.4. Same set, same split, same 573-note copy as round 3 (no new extraction:
 the set of 2026-12-09 is one day old); the label rule of round 3.0. The starting code gives the
-scorecard of `baseline-engine3-loop.json` to the digit. Four changes kept, all speed or tokens;
-one change reverted, two ideas counted and not built. No ranking change: every rank, score and
+scorecard of `baseline-engine3-loop.json` to the digit. Four changes kept, all speed or tokens,
+and one of them corrected after the health bench caught what it cost elsewhere (round 4.7); one
+change reverted, two ideas counted and not built. No ranking change: every rank, score and
 excerpt is identical to 0.7.4, so there was nothing to confirm on the held-out part; the gate
 was the same ranks on all 173 episodes and no line of the scorecard worse. Scripts and runs are
 in `~/.memglow/eval/engine4-loop/`.
@@ -525,15 +526,17 @@ the CPU time of the loop it covers.
   server passes the store's note, which is replaced when its file changes. Which targets exist
   is still decided at each call. The server also keeps the set of hub titles for the store's
   current version.
-- **Numbers.** `detect()` on the 573 notes, one note changed before each call, both versions in
-  one process (35 calls): median 199 → 25 ms, same report. In the server (one run of each code,
+- **Numbers.** `detect()` on the 573 notes, one note changed before each call, the 0.7.4 code and
+  the new one in one process (40 calls): median 104 → 25 ms, same report. (The first measure of
+  this round said 199 → 25: its "before" was this round's own code called without `ref`, which
+  parsed every note twice. See round 4.7.) In the server (one run of each code,
   ten calls: orders of magnitude): `memory_core` after an edit 145 → 29 ms (7 ms when
   `memory_index_level` was asked first); `memory_index_level` level 0 and 1 between two changes
   237 and 159 → 1 ms. Same text at every level (hash compared).
 - **Self-critique.** The 25 ms that remain are the lines of every note copied and filtered at
   each call (`detect()` hands out arrays a caller may change). The structure worker's `audit()`
-  calls `detect()` with its own records and does not pass `ref`: it runs once a day, and was not
-  touched.
+  calls `detect()` with its own records and does not pass `ref`: it runs once a day, and was
+  thought untouched. It was not: round 4.7.
 - **Lesson.** "Nobody calls this tool" was true and beside the point: the cost was in a function
   two tools share. Look for who else calls the slow function before filing it as unused.
 
@@ -648,30 +651,56 @@ episodes. Not built; the two labels stay documented as noise (1.3 points of hit@
 - **Lesson.** An oracle run is cheap and answers "could this ever show?" before anything is
   built. Here it also showed that the question was about who writes, not about the engine.
 
-## bench/health.js: could not finish under the night's load
+## Round 4.7 — bench/health.js finds what round 4.1 cost the structure worker: FIXED
 
-One attempt, the working tree against a copy of 0.7.4 (`--vs`), two runs, a 90 s soak. It
-stopped in the first run on a request that got no answer in 120 s: the server of the 0.7.4
-side, which had been given 2 s of CPU in more than two minutes (load average 22 to 24 at that
-moment). No figure came out of it, so none is quoted. The speed claims of this round rest on
-the runs above (old and new code in turn, in CPU time), not on the health bench; it is to be
-run again on a quiet machine before the numbers of the health journal are compared.
+- **First attempt, under the night's load.** The working tree against a copy of 0.7.4 (`--vs`).
+  It stopped in the first run on a request that got no answer in 120 s (the 0.7.4 side had been
+  given 2 s of CPU in two minutes, load average 22 to 24). No figure came out of it. The first
+  full `npm test` of the round was lost the same way: 13 failures in tests that start a child
+  process or race a timer, then a hang, load average up to 58.
+- **Second attempt, on a quiet machine** (load 2 to 6), three runs of each side, a 90 s soak,
+  then the same again with the two sides swapped. Better in both orders: search under light
+  load p50 14.2 → 8.3 and 14.7 → 12.5 ms, a write in the soak p50 29.2 → 25.3 and 30.1 → 23.6
+  ms. Worse in both orders: the CPU of the 15 s after the first answer 1.01 → 1.10 and 1.02 →
+  1.12 s, and the soak's read p99 86 → 140 and 75 → 159 ms.
+- **Cause.** Round 4.1 asked `parsedOf()` twice per note: once for its lines, once for the hub
+  it declares. With `ref` the second call is a cache hit. Without `ref`, as in the structure
+  worker's `audit()`, nothing is kept, so every note was parsed twice at each `detect()`: about
+  100 ms more per call, three calls per scan, on the event loop while reads wait.
+- **Change.** `detect()` keeps each note's parse for the length of the call. The round 4.1 test
+  now counts how often a note's text is read without `ref` (6 times before, 3 now).
+- **Numbers.** `detect()` in one process: 0.7.4 104 ms, now 109 ms without `ref`, 25 ms with it.
+  Third run of the bench, 0.7.4 against the fixed code: CPU of the 15 s after the first answer
+  0.98 [0.90 – 1.01] against 1.00 [0.98 – 1.16] s; soak read p99 114 [102 – 116] against
+  125 [56 – 137] ms; write p50 21.8 → 18.7 ms; soak search p95 25.3 → 21.3 ms. No line
+  separates against the new code any more.
+- **Self-critique.** The soak's read p99 moved from 75 to 114 ms for the same 0.7.4 code
+  between two runs: it is too noisy to prove the fix by itself; the CPU line and the count of
+  reads do. Round 4.1's own check compared the new code with and without `ref`, so the doubled
+  path was its "before" and looked like a gain of 174 ms instead of 79.
+- **Lesson.** A cache makes the cached path fast and can make the uncached one slower; measure
+  the callers that do not use it, against the code before the change, not against the new code
+  with the switch off. And the bench that starts the whole server found in ten minutes what
+  four targeted measures had not looked at.
 
-## Where round 4 stopped (4 changes kept, 1 reverted, 2 ideas counted and not built)
+## Where round 4 stopped (4 changes kept and 1 fix, 1 reverted, 2 ideas counted and not built)
 
 | | 0.7.4 | now |
 |---|---|---|
 | every search score (strict, family, phrasings, usage replay, excerpts) | — | identical, +0 −0 on 173 episodes |
 | session start, tokens (quiet server) | 2597 (memory_core 247) | 2573 (memory_core 223) |
 | the weekly line on the production logs, 21 days | 19.9 tokens | 17.9 tokens |
-| hub detection, one note changed, CPU | 199 ms | 25 ms |
+| hub detection, one note changed, CPU | 104 ms | 25 ms (109 ms for a caller without `ref`) |
 | memory_core after an edit, CPU | 145 ms | 29 ms |
 | memory_index_level, levels 0 and 1, between two changes | 159–237 ms | 1 ms |
 | lookup maps after an edit, CPU | 11.7 ms | 0.6 ms |
 | edit_note, mean CPU (three pairs of runs) | 20.5 / 19.9 / 27.4 ms | 12.1 / 16.6 / 11.5 ms |
 | the 243 searches of the set, CPU per round (three pairs) | 3453 / 3032 / 3258 ms | 2971 / 2665 / 3078 ms |
+| bench/health.js, search under light load, p50 (three runs of the bench) | 14.2 / 14.7 / 10.4 ms | 8.3 / 12.5 / 9.9 ms |
+| bench/health.js, a write in the soak, p50 | 29.2 / 30.1 / 21.8 ms | 25.3 / 23.6 / 18.7 ms |
 
-Scorecard against the starting code: no regression, one line improved (session start). The
+Scorecard against the starting code: no regression, one line improved (session start); it was
+run before the fix of round 4.7, which changes no answer (same `detect()` report, tests). The
 private baseline of the round is `baseline-engine4-loop.json` (search, tokens and latency; the
 maintenance block was not run again, no change touches it).
 
@@ -679,14 +708,14 @@ Stopped because the profiles have no cheap line left: what remains in an edit, a
 session start is the work itself (tokenising the edited note, scoring, the excerpt's pass over
 the body). Next, best first:
 
-1. Run `bench/health.js --vs` on a quiet machine: the edit and search gains should show in the
-   soak's write and search percentiles, and it is the only measure of latency under real HTTP.
+1. Run `bench/health.js --vs` with both orders as part of every round that touches speed, not
+   at the end: it is the only measure that starts the workers.
 2. Aliases written blind (round 4.6): a small set of notes created after the change, aliases
    written without the questions, then `search.unconfirmed` on later episodes. The engine needs
    nothing; the cost is tokens in a tool description or a worker's AI call.
-3. `detect()` for the structure worker's `audit()`: the same `ref` as round 4.1 would take the
-   parsing out of its three passes over every note (0.8 s each, share of `detect()` not measured);
-   it runs at start-up and once a day.
+3. `detect()` for the structure worker's `audit()`: the same `ref` as round 4.1 would take about
+   80 ms out of each of its three passes over every note (0.8 s each); it runs at start-up and
+   once a day.
 4. The 25 ms left in hub detection: lines that hold no link copied at every call.
 5. From round 3, unchanged: round 2.2 again when the set holds a few dozen post-split
    episodes; a label rule for title searches when there are more than two labels to judge.
