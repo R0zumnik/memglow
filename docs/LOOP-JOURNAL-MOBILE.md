@@ -926,4 +926,4 @@ start-up.
 
 ## Test suite at the end of round 5
 
-TESTLINE_MOBILE
+Not run by the loop: it was cut off by the model usage limit after round 5 was committed. The full suite runs on release/0.7.6 instead.
