@@ -469,3 +469,33 @@ test("landmark notes are dealt by theme, in turns: no theme takes them all, none
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
   assert.match(src, /notesReperes\(degre, REPERES_MAX, REPERES_DEGRE_MIN, function\(id\)/, "the viewer deals them by theme");
 });
+
+test("first visit, with a mouse: one short line of words on the stage, in every language, gone at the first gesture", () => {
+  const fs = require("node:fs"), path = require("node:path"), pub = path.join(__dirname, "..", "public");
+  // Shown only when it can teach something.
+  assert.strictEqual(M.astuceUtile({ camera: false, vue: null, souris: true, compact: false }), true);
+  assert.strictEqual(M.astuceUtile({ camera: true, vue: null, souris: true, compact: false }), false, "someone already moved this view");
+  assert.strictEqual(M.astuceUtile({ camera: false, vue: "1", souris: true, compact: false }), false, "dismissed once: for good");
+  assert.strictEqual(M.astuceUtile({ camera: false, vue: null, souris: false, compact: false }), false, "no mouse: the line talks about a mouse");
+  assert.strictEqual(M.astuceUtile({ camera: false, vue: null, souris: true, compact: true }), false, "phone layout: never");
+  assert.strictEqual(M.astuceUtile(null), false);
+  // In the page, hidden until app.js says so; never in the way of a click.
+  const html = fs.readFileSync(path.join(pub, "index.html"), "utf8"), css = fs.readFileSync(path.join(pub, "app.css"), "utf8");
+  assert.match(html, /<p class="mem-astuce" id="mem-astuce" data-i18n="stage\.hint" hidden>/);
+  const rule = css.match(/\n\.mem-astuce \{([^}]*)\}/)[1];
+  assert.match(rule, /pointer-events: none/);
+  assert.match(css, /@media not \(\(hover: hover\) and \(pointer: fine\)\) \{ \.mem-astuce \{ display: none; \} \}/);
+  assert.ok(css.includes("@media " + M.COMPACT_QUERY + " { .mem-astuce { display: none; } }"), "hidden on the phone layout by CSS too");
+  // Readable on every background: light ink on its own dark pill, over the darkest and the lightest tint.
+  const ink = [234, 244, 240], pill = [4, 18, 15], a = 0.78;
+  const ratio = (fg, bg) => { const L = (c) => M.luminanceRelative(c[0] / 255, c[1] / 255, c[2] / 255); const x = L(fg), y = L(bg); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  assert.match(rule, /background: rgba\(4, 18, 15, \.78\)/);
+  assert.match(rule, /color: #EAF4F0/);
+  for (const tint of [[11, 43, 37], [212, 230, 218], [255, 255, 255]]) assert.ok(ratio(ink, pill.map((v, i) => v * a + tint[i] * (1 - a))) >= 4.5, "tint " + tint);
+  // Very short, everywhere.
+  for (const code of ["en", "fr", "de", "es", "pt-BR", "ja", "ko", "zh-CN"]) {
+    const t = JSON.parse(fs.readFileSync(path.join(pub, "i18n", code + ".json"), "utf8"))["stage.hint"];
+    assert.ok(typeof t === "string" && t.length >= 8 && t.length <= 70, code + ": " + t);
+    assert.strictEqual(t.split(" · ").length, 3, code + ": three gestures");
+  }
+});

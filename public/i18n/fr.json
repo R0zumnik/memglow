@@ -17,6 +17,7 @@
   "search.label": "Trouver une note",
   "search.placeholder": "Trouver une note…",
   "search.noMatch": "Aucune note correspondante.",
+  "stage.hint": "Glisser pour tourner · molette pour zoomer · cliquer une note",
 
   "settings.summary": "Réglages",
   "settings.close": "Fermer les réglages",

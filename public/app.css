@@ -84,6 +84,22 @@ a { color: var(--bn-accent-teal); }
   .mem-canvas:not(.mem-canvas--survol) canvas { cursor: grab !important; }
   .mem-canvas:not(.mem-canvas--survol) canvas:active { cursor: grabbing !important; }
 }
+/* First visit, with a mouse: the cursor only speaks once the mouse is on the stage, so one short
+   line says it in words — turn, zoom, open. A dark pill with light ink on every background (as the
+   Settings card), out of the way at the bottom, never in the way of a click. app.js shows it when
+   nobody has moved this view yet and removes it for good at the first gesture on the graph. */
+.mem-astuce {
+  position: absolute; left: 50%; bottom: var(--bn-space-4); transform: translateX(-50%); z-index: 2;
+  margin: 0; padding: 6px 14px; border-radius: 999px; white-space: nowrap; pointer-events: none;
+  max-width: calc(100% - 2 * var(--bn-space-4)); box-sizing: border-box; overflow: hidden; text-overflow: ellipsis;
+  background: rgba(4, 18, 15, .78); border: 1px solid rgba(234, 244, 240, .18); color: #EAF4F0;
+  font-size: .82rem; line-height: 1.4; transition: opacity .4s;
+}
+.mem-astuce[hidden] { display: none; }
+.mem-astuce--part { opacity: 0; }
+@media not ((hover: hover) and (pointer: fine)) { .mem-astuce { display: none; } }
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) { .mem-astuce { display: none; } }
+@media (prefers-reduced-motion: reduce) { .mem-astuce { transition: none; } }
 
 .mem-hud {
   position: absolute;
