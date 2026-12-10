@@ -442,6 +442,19 @@ test("seen from close, a big bubble keeps its theme's colour instead of burning 
   [[0, 30, seuil], [NaN, 30, seuil], [0.7, NaN, seuil], [0.7, 30, 0]].forEach((a) => assert.strictEqual(M.teinteProche(...a), 1));
 });
 
+test("the name of a note an assistant touches keeps a readable height on screen", () => {
+  assert.strictEqual(M.NOM_CIBLE_H, 5.8, "world height: as it was, so a close view is unchanged");
+  assert.ok(M.NOM_CIBLE_PX >= 13 && M.NOM_CIBLE_PX <= 16);
+  const tan = Math.tan(25 * Math.PI / 180), H = 576, px = (h, d) => h * (H / 2) / (d * tan);
+  assert.ok(px(5.8, 1232) < 3.1, "it was 3 px tall at the opening view");
+  assert.ok(close(px(M.hauteurNom(M.NOM_CIBLE_H, M.NOM_CIBLE_PX, 1232, tan, H), 1232), M.NOM_CIBLE_PX, 1e-6), "now at its floor");
+  assert.strictEqual(M.hauteurNom(M.NOM_CIBLE_H, M.NOM_CIBLE_PX, 90, tan, H), 5.8, "from close (a note open): its world size");
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  const maj = src.split("function majCibles(t) {")[1].split("\n  }\n")[0];
+  assert.match(maj, /hauteurNom\(NOM_CIBLE_H, NOM_CIBLE_PX, Math\.hypot\(n\.x - cp\.x, n\.y - cp\.y, n\.z - cp\.z\), tanC, hVue\)/);
+  assert.match(maj, /o\.nom\.scale\.set\(hC \* o\.nom\.userData\.ratio, hC, 1\);/);
+});
+
 test("seen from close a bubble is shaded like a ball; at the opening view nothing changes", () => {
   [0, 2.4, 5.4, 6, NaN, -3].forEach((px) => assert.strictEqual(M.ombreProche(px), 0, "no shade at " + px + " px: every bubble of the opening view"));
   assert.strictEqual(M.ombreProche(20), 1);
