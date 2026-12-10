@@ -77,6 +77,24 @@ constant to the miss rate. The price: a real miss whose words are in no note at 
 for a note that says "gate") is unconfirmed too when it was not a plain click. A change meant for
 those (aliases, semantic search) is judged on `search.unconfirmed` and on the phrasings block.
 
+### Aliases
+
+A word that is in no note cannot be found by any ranking; an `aliases:` key in a note's
+frontmatter is the one place it can be written (the key is searched like any other frontmatter
+value). What the aliases are worth is measured by taking them away (`aliasReplay` in
+`lib/eval/search-eval.js`, block `search.aliases` of the scorecard): every labelled episode is
+ranked twice by the same engine, on the notes as they are and on the same notes without that key.
+The block gives, with and without, the scores of the episodes whose note (or a part of it) carries
+aliases, the count of episodes that got better and worse on every other note (an alias can take a
+place on someone else's page), and the unconfirmed labels apart, where a vocabulary gain shows
+first. It is not in the gate, and it is absent while no note carries the key.
+
+The test is only honest for aliases written **blind**, before the question was asked: by the
+assistant when it creates a note, or by a worker, never by someone who has read the eval set.
+`--aliases-since DATE` keeps the episodes recorded from the day the aliases started to be
+written. Read the better / worse counts, not the means: a few dozen such episodes are needed
+before the numbers say anything (docs/LOOP-JOURNAL-ENGINE.md, rounds 4.6 and 5.4).
+
 ## 2. The scorecard
 
 ```

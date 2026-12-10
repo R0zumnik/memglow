@@ -242,3 +242,50 @@ test("excerpt measure: what a served '- match:' line tells, against the query an
   assert.deepStrictEqual([b.breadcrumb, b.beyond, b.newShown, b.newCould], [false, true, 1, 1]);
   assert.ok(Math.abs(a.queryWords - 2 / 3) < 1e-9 && Math.abs(b.queryWords - 1 / 3) < 1e-9);
 });
+
+// Engine loop, round 5: what the `aliases:` frontmatter key is worth, measured by taking it away.
+test("alias measure: the same engine with and without the notes' aliases — gains on the notes that carry them, losses elsewhere, nothing written", () => {
+  const { aliasReplay } = require("../lib/eval/search-eval");
+  const { createMemoryServer } = require("../memory-server/memglow-memory-server");
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "memglow-eval-aliases-"));
+  const note = (title, fm, body) => ["---", `title: ${title}`, ...fm, "---", "", body, ""].join("\n");
+  const files = {
+    "memory/car-gate.md": note("car-gate", ["aliases: [portail, barrier]"], "The motor of the gate in front of the house, and its remote."),
+    "memory/garden-shed.md": note("garden-shed", ["aliases: [boiler]"], "Tools, the mower and the paint."),
+    "memory/heating.md": note("heating", [], "The boiler and its burner: pressure, reset, yearly service."),
+    "memory/router.md": note("router", [], "Ports, the firewall and the guest network."),
+  };
+  for (const [rel, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); }
+  const before = Object.fromEntries(Object.keys(files).map((rel) => [rel, fs.readFileSync(path.join(root, rel), "utf8")]));
+  const srv = createMemoryServer({ root, readOnly: true, watch: false, pollMs: 0, log: () => {} });
+  try {
+    const ep = (id, query, positive, t) => ({ id, query, label: "blind", positives: [positive], t });
+    const episodes = [
+      ep("old", "portail", "car-gate", Date.parse("2026-01-01")), // before the aliases were written
+      ep("gain", "portail", "car-gate", Date.parse("2026-03-01")), // found only through the alias
+      ep("loss", "boiler", "heating", Date.parse("2026-03-02")), // the shed's borrowed word takes a place
+      ep("same", "firewall ports", "router", Date.parse("2026-03-03")),
+      { id: "none", query: "anything", label: "none", positives: [], t: Date.parse("2026-03-04") },
+    ];
+    const r = aliasReplay({ store: srv.store, episodes, unconfirmed: new Set(["gain"]), since: Date.parse("2026-02-01") });
+    assert.strictEqual(r.notes, 2);
+    assert.strictEqual(r.since, "2026-02-01");
+    assert.strictEqual(r.all.n, 3, "the episode before `since` and the unlabelled one are left out");
+    const row = (id) => r.rows.find((x) => x.id === id);
+    assert.deepStrictEqual([row("gain").without, row("gain").with], [0, 1], "found through the alias only");
+    assert.strictEqual(row("loss").without, 1);
+    assert.ok(row("loss").with >= 1, "still found: the note holds the word itself");
+    assert.deepStrictEqual([row("same").without, row("same").with], [1, 1]);
+    assert.deepStrictEqual([r.onAliasNotes.n, r.onAliasNotes.better, r.onAliasNotes.worse], [1, 1, 0]);
+    assert.strictEqual(r.onAliasNotes.without.hit10, 0);
+    assert.strictEqual(r.onAliasNotes.with.hit10, 1);
+    assert.strictEqual(r.elsewhere.n, 2);
+    assert.strictEqual(r.elsewhere.better, 0);
+    assert.deepStrictEqual([r.unconfirmed.n, r.unconfirmed.without.hit10, r.unconfirmed.with.hit10], [1, 0, 1]);
+    // The live engine still sees the aliases, and no file changed.
+    assert.match(srv.tools.call("search_notes", { query: "portail" }).content[0].text, /car-gate/);
+    for (const rel of Object.keys(files)) assert.strictEqual(fs.readFileSync(path.join(root, rel), "utf8"), before[rel]);
+    // No note carries aliases: nothing to measure, and the block says so.
+    assert.deepStrictEqual(aliasReplay({ store: { notes: () => srv.store.notes().filter((n) => !/gate|shed/.test(n.rel)), version: () => 1, project: "main" }, episodes }), { notes: 0, since: null });
+  } finally { srv.close(); fs.rmSync(root, { recursive: true, force: true }); }
+});
