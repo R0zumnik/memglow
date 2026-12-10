@@ -32,8 +32,9 @@ memglow memory-server --root ~/knowledge --listen 127.0.0.1:8000 --read-write \
 
 New to memglow, with no memory server yet? The [quick start of the README](../README.md#quick-start)
 is shorter: `memglow init` prints this command for your folder. A `--root` that does not exist is
-created when `--read-write` is given (and said in the log); read-only, the server starts and warns
-that there is nothing to read.
+created when `--read-write` is given, it is under your home folder and its parent folder exists
+(said in the log); otherwise, and always read-only, the server starts and warns that there is
+nothing to read, so a mistyped path is never turned into a new, empty memory.
 
 1. Point it at a **read-only copy** of your notes folder (or the real one — it never writes
    without `--read-write`) and run it alongside basic-memory, unused by any client yet: a

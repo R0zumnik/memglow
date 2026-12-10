@@ -13,22 +13,34 @@ const { ensureRoot } = require("../memory-server/memglow-memory-server");
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "memglow-first-run-"));
 
-test("memory server: a missing --root is created when writes are on, only warned about read-only, refused when it is a file", () => {
+test("memory server: a missing --root is created when writes are on (one folder, under the home folder), only warned about otherwise, refused when it is a file", () => {
   const home = tmp();
   try {
     const root = path.join(home, "knowledge");
-    const ro = ensureRoot(root, true);
+    const ro = ensureRoot(root, true, home);
     assert.strictEqual(ro.created, false);
     assert.match(ro.message, /WARNING: the notes folder .*knowledge does not exist/);
     assert.ok(!fs.existsSync(root), "a read-only server creates nothing");
-    const rw = ensureRoot(root, false);
+    const rw = ensureRoot(root, false, home);
     assert.strictEqual(rw.created, true);
     assert.match(rw.message, /created the notes folder/);
     assert.ok(fs.statSync(root).isDirectory());
-    assert.deepStrictEqual(ensureRoot(root, false), { created: false });
+    assert.deepStrictEqual(ensureRoot(root, false, home), { created: false });
     fs.writeFileSync(path.join(home, "file"), "x");
-    assert.match(ensureRoot(path.join(home, "file"), false).error, /is a file, not a folder/);
-    assert.match(ensureRoot(path.join(home, "file", "sub"), false).error, /cannot be created/);
+    assert.match(ensureRoot(path.join(home, "file"), false, home).error, /is a file, not a folder/);
+    assert.match(ensureRoot(path.join(home, "file", "sub"), false, home).message, /WARNING: .* is not created/);
+    // 0.7.6 review: a typo'd path is never built: not a tree of folders, not outside the home folder.
+    const deep = ensureRoot(path.join(home, "a", "b"), false, home);
+    assert.strictEqual(deep.created, false);
+    assert.match(deep.message, /its parent folder does not exist/);
+    assert.ok(!fs.existsSync(path.join(home, "a")));
+    const other = tmp();
+    try {
+      const outside = ensureRoot(path.join(other, "knowlege"), false, home);
+      assert.strictEqual(outside.created, false);
+      assert.match(outside.message, /outside your home folder/);
+      assert.ok(!fs.existsSync(path.join(other, "knowlege")));
+    } finally { fs.rmSync(other, { recursive: true, force: true }); }
   } finally { fs.rmSync(home, { recursive: true, force: true }); }
 });
 

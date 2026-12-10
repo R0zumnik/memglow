@@ -415,14 +415,23 @@ function runStdio(rpc, input = process.stdin, output = process.stdout, onEnd = (
  * Before 0.7.6 a missing folder started "0 notes indexed" and every write then failed with
  * "Path is not allowed: it resolves outside the project".
  */
-function ensureRoot(root, readOnly) {
+function ensureRoot(root, readOnly, home = require("os").homedir()) {
   const fs = require("fs");
   let st = null;
   try { st = fs.statSync(root); } catch { st = null; }
   if (st && st.isDirectory()) return { created: false };
   if (st) return { created: false, error: `--root ${root} is a file, not a folder of notes` };
   if (readOnly) return { created: false, message: `WARNING: the notes folder ${root} does not exist, there is nothing to read. Check --root, or start with --read-write to have it created.` };
-  try { fs.mkdirSync(root, { recursive: true }); }
+  // 0.7.6 review: only the last folder of a path under the home folder is created. A typo in a
+  // path elsewhere (a mounted volume, a NAS share: "/volume1/docker/knowlege") must not quietly
+  // start an empty memory beside the real one, nor build a tree of folders.
+  const parent = path.dirname(root);
+  let parentOk = false;
+  try { parentOk = fs.statSync(parent).isDirectory(); } catch { parentOk = false; }
+  const rel = home ? path.relative(path.resolve(home), root) : "";
+  const underHome = !!home && !!rel && !rel.startsWith("..") && !path.isAbsolute(rel);
+  if (!underHome || !parentOk) return { created: false, message: `WARNING: the notes folder ${root} does not exist, and it is not created (${underHome ? "its parent folder does not exist either" : "it is outside your home folder"}): check --root, or create the folder first.` };
+  try { fs.mkdirSync(root); }
   catch (e) { return { created: false, error: `the notes folder ${root} does not exist and cannot be created (${e.code || e.message})` }; }
   return { created: true, message: `created the notes folder ${root} (it did not exist)` };
 }
@@ -443,7 +452,7 @@ function main(argv = process.argv.slice(2), env = process.env) {
   const root = path.resolve(o.root);
   // First run: a notes folder that does not exist yet. With writes on it is created (an empty
   // memory is a fine start); read-only, the server says so instead of indexing nothing in silence.
-  const rootState = ensureRoot(root, o.readOnly);
+  const rootState = ensureRoot(root, o.readOnly, env.HOME || require("os").homedir());
   if (rootState.error) { process.stderr.write(`memglow-memory-server: ${rootState.error}\n`); return 1; }
   if (rootState.message) log(`memglow memory server: ${rootState.message}`);
   const t0 = Date.now();
