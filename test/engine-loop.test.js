@@ -335,3 +335,28 @@ test("round 4.4 (2026-12-10) — an excerpt splits the note into lines once at m
     assert.strictEqual(s.ids({ query: "tomatoes watering" })[0], "main/memory/projects/tomatoes");
   } finally { s.done(); }
 });
+
+test("round 5.1 (2026-12-10) — the structure worker's audit hands hub detection the store's note, so a note is parsed once per version of it", () => {
+  const starAudit = require("../lib/star-audit");
+  const mk = (slug, raw) => ({ slug, base: slug, title: slug, raw, dir: "memory/p", rel: `memory/p/${slug}.md`, frontmatter: {}, description: "" });
+  const notes = [
+    mk("MEMORY", "# MEMORY\n\n## P\n- [[hub]] — the hub\n"),
+    mk("hub", "---\ntitle: hub\n---\n\n## Parts\n- [[hub-a]] — a\n"),
+    mk("hub-a", "---\ntitle: hub-a\npart_of: hub\n---\n\nText of a, no line back up.\n"),
+  ];
+  const records = starAudit.recordsFrom(notes);
+  records.forEach((r, i) => assert.strictEqual(r.ref, notes[i], "the record carries the store's own note"));
+  const first = starAudit.audit({ notes: records, indexId: "MEMORY" });
+  assert.ok(first.some((i) => i.rule === "R2" && i.note === "hub-a"), "the part with no line up is still reported");
+  // The same notes again (the next pass of a scan): same issues, and no note's text is parsed again.
+  const again = starAudit.audit({ notes: starAudit.recordsFrom(notes), indexId: "MEMORY" });
+  assert.deepStrictEqual(again, first);
+  // A note whose file changed is a new object in the store: it is read again, the others are not.
+  const changed = notes.slice();
+  changed[2] = mk("hub-a", "---\ntitle: hub-a\npart_of: hub\n---\n\nUp: [[hub]]\n\nText of a.\n");
+  const after = starAudit.audit({ notes: starAudit.recordsFrom(changed), indexId: "MEMORY" });
+  assert.ok(!after.some((i) => i.rule === "R2"), "the new text is what is judged");
+  // Records without `ref` (the eval, older callers) give the same issues.
+  const plain = starAudit.recordsFrom(notes).map(({ ref, ...r }) => { void ref; return r; });
+  assert.deepStrictEqual(starAudit.audit({ notes: plain, indexId: "MEMORY" }), first);
+});
