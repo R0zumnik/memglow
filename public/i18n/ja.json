@@ -17,6 +17,7 @@
   "search.label": "ノートを検索",
   "search.placeholder": "ノートを検索…",
   "search.noMatch": "一致するノートがありません。",
+  "stage.hint": "ドラッグで回転 · スクロールでズーム · ノートをクリック",
 
   "settings.summary": "設定",
   "settings.close": "設定を閉じる",
