@@ -136,7 +136,7 @@ The same gate runs in the test suite on the invented fixture
 
 1. **Propose.** Start from the scorecard: the worst block, or the most frequent "not first
    because" cause. State what should move and by how much before touching the code.
-2. **Measure.** `memglow eval --kb <copy> --baseline <baseline> --details after.json`.
+2. **Measure.** `memglow eval --kb <copy> --baseline <baseline> --details ~/.memglow/eval/after.json`.
 3. **Challenge.** Try to break your own change before anyone else does:
    - diff `--details` before and after and list the episodes that got worse, not just the average;
    - check the subsets a change can hide behind: hard cases, notes never read before, the main
