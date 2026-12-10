@@ -1746,6 +1746,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // and names behind the camera take no room.
   var dernierTriNoms = 0, pointNom = new THREE.Vector3();
   var etendue = null; // centre, radius and number of the visible notes (see vivre)
+  var densiteVue = 1; // densiteLointaine at the current camera: 1 up close, less when the graph is small on screen
   function trierNomsRelais() {
     if (!camera) return;
     // Sub-theme names and landmark-note names share the room; a group's weight is its number of
@@ -1802,6 +1803,12 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         var dCentre = Math.hypot(etendue.c[0] - cp.x, etendue.c[1] - cp.y, etendue.c[2] - cp.z);
         // Inside the graph, or close to it: the floor as it is.
         if (dCentre > etendue.rayon) dense = densiteLointaine(etendue.nb, etendue.rayon * (H / 2) / (dCentre * tanDemi));
+      }
+      // The glow is a blur in screen pixels: the same halo that sits around one bubble up close
+      // covers the whole graph once it is small — it follows the density too (appliquerLueur).
+      if (Math.abs(dense - densiteVue) > 0.01 || (dense === 1) !== (densiteVue === 1)) {
+        densiteVue = dense;
+        appliquerLueur();
       }
       for (var i = 0; i < tous.length; i++) {
         var n = tous[i], m = n.__mesh;
@@ -2824,7 +2831,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (!bloom) return;
     var p = FONDS[modeFond] || FONDS.profond;
     bloom.threshold = typeof p.seuilLueur === "number" ? p.seuilLueur : 0.58;
-    bloom.strength = lueur * (typeof p.coefLueur === "number" ? p.coefLueur : 1);
+    bloom.strength = lueur * (typeof p.coefLueur === "number" ? p.coefLueur : 1) * densiteVue;
   }
   appliquerLueur();
   if (curseurLueur) {
