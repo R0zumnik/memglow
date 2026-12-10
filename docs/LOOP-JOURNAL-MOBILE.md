@@ -539,3 +539,182 @@ a comparison**; no round touched the renderer.
 (`mobile.test.js`): the ranking of the search list, the single request for the cost report, the
 glow by density, and the wiring of the touch tap (the existing tap test was updated to it).
 `CHANGELOG.md` was not touched: its 0.7.3 section is dated and pinned.
+
+---
+
+# Round 3 (2026-12-10)
+
+Third run, from `release/0.7.4`. Same rubric, same instrument (Chromium build 1248, software
+WebGL), same knowledge base copy. **A round 0 on the tap instrument, then four changes measured,
+four kept; two candidates not done.** The machine was shared with two other loops and a test
+suite the whole time (load 10 to 40): a frame took 2 to 50 seconds, one tap run 15 to 40 minutes.
+The loop was told to wrap up before its final full pass of the rubric — said plainly below.
+Screenshots and data: `~/.claude/jobs/02575a2b/tmp/design/mobile3-loop/` (`round-0`,
+`taps-*`, `sheet-base`, `sheet-head`).
+
+## Round 0 — a tap instrument that can be believed (`taps3.js`)
+
+On 0.7.4 one reviewer measured "tap 14 px beside" 0 / 4, the next 4 / 4 and 9 / 9. Four faults of
+`taps.js`, each one fixed in `taps3.js`:
+
+| Fault of the old instrument | What `taps3.js` does |
+|---|---|
+| A warm-up tap at a fixed point, which could open a note | No tap: the automatic framing is switched off by the controls' own `start` event |
+| The verdict was "a panel is open within 7 s, with some title" — a note took 5.7 to 11.7 s to arrive here, so a tap could be read as a miss and its note as the answer to the *next* tap | The verdict is the note the page *asks the server for* after the tap, by id; nothing goes on before that answer has arrived and the panel is closed; requests arriving between two taps are counted (0 in every run) |
+| The camera was wherever the last opened note had sent it | One fixed camera (centroid of the notes, straight in front, 420 away), set again before every tap |
+| "At rest" meant the camera only | Every bubble pinned, then all screen positions read twice, two frames apart: drift 0.00 px, printed with each tap. `PIN=0` leaves the layout free — it turned out to be the interesting case |
+| "Empty background" was measured from the centres of the bubbles | From their edges (drawn radius): the one "background tap that opened a note" was a tap on the rim of a large bubble — the page was right |
+
+It also records, at pointerdown, pointerup and in the frame after, where every bubble is.
+
+Spread on 0.7.4, layout pinned, two fresh instances: exact **8 / 8 and 5 / 5**, 14 px beside
+**6 / 6 and 4 / 4**, empty background 2 / 2 valid and 3 / 3, exact tap after a real pinch
+**4 / 4 and 2 / 2**, first tap right in both. The same bubbles at the same pixels in both runs.
+So on a layout at rest 0.7.4 has no tap fault, and the 0 / 4 was the instrument.
+
+## Baseline (release/0.7.4, commit cc76fcd)
+
+Tap targets 0 / 67 viewer, 0 / 24 panel; overflow 0 everywhere; viewer text 46 % under 16 px,
+none under 14; panel 34 % and 1 %, smallest 13 px; contrast 0 / 0; 664 602 bytes on the wire;
+errors 0; pinch, drag, search with the keyboard up, note scroll, back, sheet actions 7 / 7: pass.
+Timing at DPR 3, CPU ×4, load 13: interactive 89.8 s, first graph paint 133.5 s — the machine,
+not the code. The wizard picture timed out at that load (harness, not the page). The rubric's own
+two tap checks found no candidate bubble from the overview: `taps3.js` replaces them.
+
+Added to the rubric (`sheet.js`), with their baseline: where "Close settings" is when the sheet
+opens and after scrolling; how much of what is behind a chip shows through, and the worst
+contrast of its label over the brightest thing that can be behind it; requests made by the panel
+when the page comes back to the front; the same computed styles at 1280 px.
+
+## Rounds
+
+| # | Change | Target, before → after | Verdict |
+|---|---|---|---|
+| 0 | Tap instrument (`taps3.js`) | 0 / 4 or 9 / 9 depending on the day → the same answer twice, drift printed | kept (instrument) |
+| 1 | A tap opens the note the finger came **down** on | layout still hot: exact taps right **4 / 11 → 8 / 8**; first tap after a pinch: opens a neighbour → opens the note | kept |
+| 2 | "Close settings" sticks to the bottom right of the sheet | centre at y = 304 of 844, gone once the sheet scrolls → **y = 792, on screen at every scroll position**; landscape y = 88 → 314 of 390 | kept |
+| 3 | Themes, search and Settings chips nearly opaque | shows through 45 % (the gear: **100 %**) → 8 %; worst contrast of the label 3.77 (gear 1.12) → **14.1** | kept |
+| 4 | The panel reloads when the page comes back to the front | requests on return 0 → 1, scroll kept | kept |
+| — | Fold the panel's long lists | not done: see below | — |
+| — | Pull to refresh in the panel | not done: replaced by round 4 | — |
+
+### Round 1 — the first tap after a zoom: cause found, fixed — KEPT
+
+- **Cause.** Lifting a finger from a bubble ends a zero-length *drag*, and the library ends every
+  drag by restarting the layout. It reports the tap one frame later — after a step of that
+  layout. If the layout is still hot, the bubble has left the finger by then. Measured with the
+  layout free (`PIN=0`): same camera at pick, pointerdown, pointerup and in the frame after, and
+  the wanted bubble **16 to 90 px away in that one frame**. The page then found nothing under the
+  finger, or the neighbour that had slid there: after a pinch, "Nas services" jumped from
+  (143, 268) to (210, 327) and "Ha risk audit" arrived at (151, 267) — and was opened.
+- **Why "the first tap", and why here.** The library stops a layout after 15 seconds of wall
+  clock, whatever its state. At one frame every two seconds that is a handful of steps: the
+  layout freezes hot, each tap on a bubble thaws it for a few steps, and after two or three taps
+  it has cooled. A phone at 60 frames a second cools within those 15 seconds — so there the fault
+  needs a hot layout: the first seconds of a first visit, "Rearrange", a slow or busy phone.
+- **Change** (`viseDoigt`, pure, tested): at `pointerdown` of a touch, the page notes the note
+  under the finger; the tap opens that one if it is the same finger and it has not travelled
+  12 px. Nothing under the finger at that moment: the round-2 path, as before. Mouse: untouched.
+- **Measured**, layout free, exact taps: 0.7.4 **0 / 3, 2 / 4, 2 / 4** (first two wrong in every
+  run) → **4 / 4 and 4 / 4**, with the same jumps recorded under the finger (28, 35, 16, 78 px).
+  Paired tap after a pinch, same bubble, same 90 px jump: neighbour opened → right note opened.
+  Layout pinned (no regression): exact 6 / 6, beside 4 / 4, background 3 / 3. Errors 0.
+- **Left open, and it is not this fault**: the *second* tap-after-pinch of a run opened nothing,
+  before and after the change, with the bubble not moving at all (3 of 3 such taps). The tap never
+  reaches the page. Suspect, read in the vendored code and not proven: the library marks "dragging"
+  on any touch move with pressure and only clears it for a pointer it saw pressed — a pinch whose
+  fingers do not lift in the same instant would leave it set, and the next tap is swallowed.
+
+### Round 2 — Close settings under the thumb — KEPT
+
+Last child of the sheet (`order`), `position: sticky` at its bottom right, 160 × 48, the look of
+"Close" on a note. Opens with the sheet not scrolled (0 px), focus on it, 7 action buttons still
+visible, none under it; a tap on it closes from the end of the sheet (before: it was 1 600 px up);
+focus back on the gear; back still closes. **Cost**: it covers the right end of one row of
+sliders at a time (scrolling moves the row out); the sheet is 12 px longer.
+
+### Round 3 — chips that can be read over the graph — KEPT
+
+The gear had **no background at all** in the dark presets (its rule never had one; the light
+preset gave it one). Three chips, one background: 92 % dark, 94 % light. Boxes unchanged
+(44 px), overflow 0.
+
+### Round 4 — the panel is fresh when you come back to it — KEPT
+
+The minute timer skips a hidden page, so a phone unlocked after an hour showed hour-old figures
+for up to a minute; "back" from the viewer restores the page as it was left. `controlRefreshOnReturn`
+(pure, tested): a quiet reload on `visibilitychange` and on a restored `pageshow` — not while a
+field is being typed in, not twice in a row. This is what a pull-to-refresh would have been for,
+without a gesture to learn (the browser's own pull-to-refresh still reloads the page). Not
+phone-only code; nothing visible changes.
+
+### Not done
+
+- **Fold the panel's long lists.** Measured first: the panel already folds its lists (issues
+  beyond the first, automatic ones, dismissed ones, advanced levers, thresholds). On the test
+  instance its 6 975 px are three cards of prose and fields: levers 1 171 px, set-up steps 895,
+  schedule 627. Folding those hides text a person needs once, and needs a panel connected to a
+  memory server to judge — this instance is not.
+- **A final full pass of the rubric.** Not run (wrap-up asked while the machine was at load 30).
+  What stands in its place: the targeted checks above on the final commit, overflow 0 on the
+  viewer in portrait and landscape, console errors 0 in every run, and the test suite.
+
+## Desktop 1280 (sanity)
+
+`sheet.js` on 0.7.4 and on the final commit, same sequence: identical computed styles — Close
+`display: none`, chip, magnifier and gear backgrounds and borders unchanged, HUD box 468 × 544,
+Settings box 300 × 384, 246 controls, overflow 0.
+
+## Rubric, start to end of round 3
+
+| | Baseline (0.7.4) | Final |
+|---|---|---|
+| Tap targets under 44 px, text, contrast, bytes | 0 / 67 · 0 / 24; 46 % and 34 % under 16 px; 0 / 0; 664 602 | not measured again (see "Not done"); the changed controls are 160 × 48 and 44 × 44 |
+| Horizontal scroll | 0 | 0 (viewer portrait and landscape) |
+| Console errors | 0 | 0 |
+| Exact tap, layout at rest | 13 / 13 | 6 / 6 |
+| Tap 14 px beside, layout at rest | 10 / 10 | 4 / 4 |
+| Empty background opens nothing | 5 / 5 | 3 / 3 + 2 / 2 |
+| Exact tap, layout hot | **4 / 11** | **8 / 8** |
+| First tap after a pinch, layout hot | opens a neighbour | **opens the note** |
+| Second tap after a pinch, layout hot | nothing | nothing — open |
+| Close settings | y = 304, lost on scroll | **y = 792, always on screen** |
+| Chips: what is behind shows through | 45 %, gear 100 % | **8 %** |
+| Panel on return | minute-old | **reloaded** |
+| Desktop 1280 | — | same computed styles and boxes |
+
+| Subjective | Baseline | Final | Why |
+|---|---|---|---|
+| Readability | 4.5 | 4.5 | Unchanged text; the three chips are now legible over any bubble. |
+| Thumb reach | 4 | 4.5 | The last control out of reach, Close settings, is under the thumb. |
+| Clarity | 4.5 | 4.5 | A tap opens what was tapped while the graph settles; one tap after a pinch can still be lost. |
+| Beauty | 4 | 4 | Three chips that look alike; the floating Close hides the end of one slider row. |
+
+## Lessons of round 3
+
+1. **Judge a tap by what the page asks for, not by what shows up in time.** A timeout is a
+   verdict on the machine: at 6 to 12 s per note, "nothing within 7 s" and "another note" were
+   the same late answer.
+2. **"At rest" has to be said of everything that can move** — camera, layout, and the layout
+   *after the gesture itself*: the tap restarts it. Pinning the layout made the instrument
+   trustworthy; un-pinning it found the bug. Keep both modes.
+3. **Record the frame, not the outcome**: bubble positions at pointerdown, pointerup and one
+   frame later turned "cause unknown, three runs of three" into one line of numbers.
+4. **Read what the library does at the *end* of a gesture.** Round 2 read the click path; the
+   fault was in the drag path the same touch also takes.
+5. **A wall-clock limit means different things at different frame rates** (the 15 s cooldown):
+   a slow renderer is not only slower, it reaches states a fast one never shows — worth using on
+   purpose, and worth saying when a number comes from such a state.
+6. A `sed` on a value that looks unique (`bottom: 0;`) changed two other rules: edit by anchor,
+   and read the diff of every commit before measuring it.
+7. On a shared machine, measure early: the same run cost 8 minutes at load 5 and 40 at load 30.
+
+## Next ideas (after round 3)
+
+1. **The tap swallowed after a pinch**: reproduce with fingers lifted one after the other; if the
+   library's "dragging" flag is the cause, clear it when the last finger lifts.
+2. **The 15 s cooldown on a slow phone**: let the layout finish by steps, not by seconds, so a
+   slow device does not freeze it hot.
+3. Run the full rubric once on the final commit on a quiet machine.
+4. Panel folding, judged on a connected panel (journal, proposals) rather than the set-up state.
+5. Still open from round 2: keyboard for the search list; the glow floor on a real OLED screen.
