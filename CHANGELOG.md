@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.7.5 (unreleased)
+
+Three improvement loops on 0.7.4 (search engine, phone, desktop visuals), then an independent
+review of the merged branch. Journals: `docs/LOOP-JOURNAL-{ENGINE,MOBILE,VISUAL}.md`. Search
+ranking is unchanged: every hit, score, order and excerpt is identical to 0.7.4 (173 labelled
+episodes, checked again on the merged branch).
+
+### Search engine loop (docs/LOOP-JOURNAL-ENGINE.md, "Round 4")
+
+- **Hub detection is kept per version of the notes.** A note is parsed once per version of it,
+  and the hub titles are kept until the store changes: `memory_index_level` between two changes
+  159–237 ms → 1 ms, `memory_core` after an edit 145 → 29 ms of CPU. A caller that keeps
+  nothing (the structure audit) parses each note once per call, as before (a first version
+  parsed it twice; fixed in the same loop).
+- **The weekly line of `memory_core` names only what happened**: a count of zero is not said
+  ("maintenance this week: 2 split, 1 structure fix, 2 AI calls."), and a week with nothing has
+  no line. Session start 2597 → 2573 tokens on a quiet server.
+- **An edit carries the lookup maps over** instead of rebuilding them for every note (11.7 →
+  0.6 ms of CPU); a note added, removed, moved, renamed, or a title or permalink changed,
+  rebuilds them as before.
+- **An excerpt splits the note into lines once**, and the archive discount is read from the
+  note's index entry: the 243 searches of the set take about a tenth less CPU.
+- Review: `test/release-075.test.js` plays a write, an edit, a move, a rename, a title change
+  and a delete through the tools, then a file created, edited, renamed and removed on disk and
+  seen by the watcher, and compares the hub list, the lookup maps and the link graph with a
+  server started from scratch after each one.
+
+### Phone loop (docs/LOOP-JOURNAL-MOBILE.md, "Round 3")
+
+- **A tap opens the note the finger came down on**, not what the layout slid under it one frame
+  later (layout still moving: exact taps right 4 of 11 → 8 of 8 on the test renderer).
+- **The tap that follows a pinch is no longer thrown away** (0 of 5 → 5 of 5 with the fingers
+  lifted one after the other). The vendored graph bundle is untouched; the fix leans on four of
+  its names, which a test checks.
+- **"Close settings" sticks to the bottom right of the sheet**, under the thumb, at every scroll
+  position.
+- **The Themes, search and Settings chips are nearly opaque** over the graph (the graph showed
+  through 45% → 8%; worst contrast of a label 3.8:1 → 14:1).
+- **The panel reloads quietly when the page comes back to the front** (phone unlocked, back from
+  the viewer): one reload, never while a field is being typed in, at most once in five seconds.
+
+### Desktop visual loop (docs/LOOP-JOURNAL-VISUAL.md, "Round 4")
+
+- **Panel: the week's ledger is two independent columns** from 641 px up (no hole beside a tall
+  line), and **a worker's last events follow its facts** instead of the bottom of the card.
+- **A hub that is found is looked at from further away**, and **a big bubble seen from close
+  keeps its theme's colour** (the found hub: 101 px wide and pale cyan → 52 px and its theme's
+  green).
+- **Zoomed out, the resting threads thin out** with the graph's size on screen (near-white
+  pixels at mid zoom 31% → 16%). Not on the Light background, where thinned threads vanish.
+- **Landmark notes are dealt by theme, in turns**: every theme has a named entry point (3 of 5
+  themes → 5 of 5).
+- **A first-visit line on the stage** ("Drag to turn · scroll to zoom · click a note"), in the
+  eight languages, with a mouse only; gone for good at the first gesture or the first note opened.
+- **Seen from close, the legend and "Settings" sit on glass** (a translucent backing, no
+  `backdrop-filter`), and the counters get a dark edge: legend ink over a bright bubble 1.8:1 →
+  4.4:1.
+
 ## 0.7.4 — 2026-12-10
 
 Four improvement loops on 0.7.3 (search engine, phone, desktop visuals, runtime health), then an
