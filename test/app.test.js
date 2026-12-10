@@ -504,3 +504,20 @@ test("first visit, with a mouse: one short line of words on the stage, in every 
     assert.strictEqual(t.split(" · ").length, 3, code + ": three gestures");
   }
 });
+
+test("seen from close, the legend and Settings sit on glass and the counters keep a dark edge (desktop layout only)", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const css = fs.readFileSync(path.join(__dirname, "..", "public", "app.css"), "utf8");
+  const bloc = css.split("@media (min-width: 641px) and (min-height: 501px), (min-width: 641px) and (orientation: portrait) {")[1];
+  assert.ok(bloc, "scoped to what is not the phone layout (COMPACT_QUERY's complement)");
+  const b = bloc.split("\n}\n")[0];
+  assert.match(b, /\.mem-legende \{[^}]*margin: -4px -10px; padding: 4px 10px;[^}]*background: rgba\(4, 18, 15, \.72\)/, "the glass is drawn in the legend's own margin: nothing moves");
+  assert.match(b, /\.mem-options > summary \{ background: rgba\(4, 18, 15, \.72\); \}/, "same glass as the search field");
+  assert.match(b, /\.mem-hud__stat \{ text-shadow:/);
+  assert.match(b, /\.mem-stage--clair \.mem-legende \{ background: rgba\(255, 255, 255, \.72\); \}/, "Light: light glass under the dark ink");
+  // Dim legend ink on the glass, whatever passes behind: against the glass over black and over a white bubble.
+  const L = (c) => M.luminanceRelative(c[0] / 255, c[1] / 255, c[2] / 255), ratio = (x, y) => (Math.max(L(x), L(y)) + 0.05) / (Math.min(L(x), L(y)) + 0.05);
+  const sur = (fond, a, verre) => verre.map((v, i) => v * a + fond[i] * (1 - a));
+  const before = ratio([169, 201, 191], [255, 255, 255]), after = ratio([169, 201, 191], sur([255, 255, 255], 0.72, [4, 18, 15]));
+  assert.ok(before < 2 && after > 4.3, "over a burning bubble: " + before.toFixed(2) + " -> " + after.toFixed(2));
+});
