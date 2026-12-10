@@ -323,6 +323,10 @@ test("far away, the floor follows the density: no white blob", () => {
   [[0, 100], [543, 0], [NaN, NaN], [-1, 50]].forEach(([n, r]) => assert.strictEqual(M.densiteLointaine(n, r), 1));
   const boucle = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function vivre(t)")[1].split("function passeReduite")[0];
   assert.ok(/plancherRayon\(m\.userData\.rayon, dist, tanDemi, H, \(m\.userData\.minPx \|\| 2\) \* dense\)/.test(boucle), "every bubble's floor goes through the density");
+  // The glow (a blur in screen pixels) follows it too, on every preset, with the Glow slider.
+  const js = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.ok(/bloom\.strength = lueur \* \(typeof p\.coefLueur === "number" \? p\.coefLueur : 1\) \* densiteVue;/.test(js));
+  assert.ok(/densiteVue = dense;\s*appliquerLueur\(\);/.test(boucle), "re-applied when the density moves, not every frame");
 });
 
 test("a landmark note named like its sub-theme yields to it", () => {
