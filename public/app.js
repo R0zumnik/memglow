@@ -874,14 +874,40 @@ function hauteurNom(h, minPx, d, tanDemiFov, hauteurPx) {
    until hovered. The most linked notes (the hubs: at least `min` links, the `max` first) carry
    their name all the time, with the same on-screen floor and the same declutter as the sub-theme
    names — at their smallest size (11 px), plain ink, so the sub-theme names stay the upper level.
-   notesReperes: { id: true } from a table of link counts; ties go to the lower id (stable).
+   notesReperes: { id: true } from a table of link counts; ties go to the lower id (stable); with
+   `groupeDe` (id → theme) the places are dealt by theme, in turns.
    nomCourt: a long title is cut at a word and ends with "…". Both pure. */
 var REPERES_MAX = 12, REPERES_DEGRE_MIN = 10, NOM_REPERE_PX = 11, NOM_REPERE_H = 3.6, NOM_REPERE_LONGUEUR = 26;
-function notesReperes(degres, max, min) {
+function notesReperes(degres, max, min, groupeDe) {
   var out = {};
-  Object.keys(degres || {}).filter(function(id) { return degres[id] >= min; }).sort(function(a, b) {
+  var ids = Object.keys(degres || {}).filter(function(id) { return degres[id] >= min; }).sort(function(a, b) {
     return degres[b] - degres[a] || (a < b ? -1 : a > b ? 1 : 0);
-  }).slice(0, Math.max(0, max)).forEach(function(id) { out[id] = true; });
+  });
+  max = Math.max(0, max);
+  if (typeof groupeDe !== "function") {
+    ids.slice(0, max).forEach(function(id) { out[id] = true; });
+    return out;
+  }
+  // By theme, in turns: the most linked note of each theme, then the second of each, and so on
+  // until `max`. Taken globally, the landmarks all went to the one or two themes with the most
+  // links (six of twelve in Home, none in Work): a theme with fewer links was left without a
+  // single named entry point. Themes are served in the order of their best note.
+  var files = {}, ordre = [];
+  ids.forEach(function(id) {
+    var g = String(groupeDe(id));
+    if (!files[g]) { files[g] = []; ordre.push(g); }
+    files[g].push(id);
+  });
+  for (var tour = 0, n = 0, pris = true; pris && n < max; tour++) {
+    pris = false;
+    for (var i = 0; i < ordre.length && n < max; i++) {
+      var id = files[ordre[i]][tour];
+      if (id === void 0) continue;
+      out[id] = true;
+      n++;
+      pris = true;
+    }
+  }
   return out;
 }
 function nomCourt(texte, max) {
@@ -1509,7 +1535,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       degre[s] = (degre[s] || 0) + 1;
       degre[t] = (degre[t] || 0) + 1;
     });
-    reperes = notesReperes(degre, REPERES_MAX, REPERES_DEGRE_MIN);
+    var themeParId = {};
+    data.nodes.forEach(function(n) { themeParId[n.id] = themeDe(n); });
+    reperes = notesReperes(degre, REPERES_MAX, REPERES_DEGRE_MIN, function(id) { return themeParId[id] || ""; });
   }
   var geo = new THREE.SphereGeometry(1, 20, 14);
   var BLANC = new THREE.Color("#FFFFFF");
