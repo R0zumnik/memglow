@@ -51,7 +51,7 @@ const OLD_SECTION = `## 2020-01-01 Old incident\n${"word ".repeat(500)}\n`;
  * is actually about (R4, archive, duplicates — the three that DO cache). */
 function writeKb(root) {
   const files = {
-    "memory/project/ops.md": `---\ntitle: ops\ntheme: project\n---\n\n## Current status\nStill going.\n\n${OLD_SECTION}`,
+    "memory/project/ops.md": `---\ntitle: ops\ntheme: project\n---\n\n## Current status\nStill going. ${"word ".repeat(400)}\n\n${OLD_SECTION}` /* engine loop round 5: the old section stays under maxShare, or the archive worker does not ask about the note */,
     "memory/project/coffee-a.md": `---\ntitle: Espresso Grind Timing Notes\ndescription: Grind size and timing notes for espresso brewing\ntheme: project\n---\n\nBody A.\n`,
     "memory/project/coffee-b.md": `---\ntitle: Espresso Grind Timing Guide\ndescription: Grind size and timing guide for espresso brewing\ntheme: project\n---\n\nBody B.\n`,
     "memory/project/hub.md": `---\ntitle: hub\ntheme: project\n---\n\n## Parts\n- [[a]] — a\n- [[b]] — b\n- [[c]] — c\n`,
