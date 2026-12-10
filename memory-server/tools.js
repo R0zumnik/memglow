@@ -733,7 +733,9 @@ function createTools({ store, project = store.project, readOnly = true, startedA
    * workers' own event logs), only when autoSplit/structure were both handed to createTools()
    * (same gate as maintenanceLine() above — "" otherwise, so output is unchanged for any caller
    * that does not wire this in). archive/duplicates/structure are each optional on top of that,
-   * same as maintenanceLine(). Never a secret — only counts.
+   * same as maintenanceLine(). Never a secret — only counts. Engine loop, round 4: only the
+   * counts above zero are named ("maintenance this week: 5 split, 52 AI calls."), and the line
+   * is left out when all are zero.
    */
   /**
    * 0.6.0 — the "Needs your eye" line: ONE compact line naming what needs the owner's eye, and nothing
@@ -778,7 +780,7 @@ function createTools({ store, project = store.project, readOnly = true, startedA
     return all.length ? `${WATCH_LABEL} ${all.join("; ")}.` : "";
   }
 
-  function weeklyLine() {
+  function weeklyLine({ duplicates = true } = {}) {
     if (!autoSplit || typeof autoSplit.recentEvents !== "function" || !structure || typeof structure.recentEvents !== "function") return "";
     const since = weeklyReport.weeklyReportSince(Date.now());
     const evOf = (w) => (w && typeof w.recentEvents === "function" ? w.recentEvents(since) : []);
@@ -786,8 +788,13 @@ function createTools({ store, project = store.project, readOnly = true, startedA
       autoSplitEvents: evOf(autoSplit), structureEvents: evOf(structure), archiveEvents: evOf(archive),
       duplicateCandidates: structure.status().issues.byRule.D1 || 0,
     });
-    return `maintenance this week: ${wk.notesSplit} split, ${wk.structureFixes} structure fix${wk.structureFixes === 1 ? "" : "es"}, `
-      + `${wk.sectionsArchived} archived, ${wk.duplicatesFound} possible duplicate${wk.duplicatesFound === 1 ? "" : "s"}, ${wk.aiCalls} AI call${wk.aiCalls === 1 ? "" : "s"}.`;
+    // Engine loop, round 4: a count of zero is not said ("0 split, 0 archived…" told the reader
+    // nothing at every session start), and a week where nothing happened has no line at all.
+    const items = [
+      [wk.notesSplit, "split", "split"], [wk.structureFixes, "structure fix", "structure fixes"], [wk.sectionsArchived, "archived", "archived"],
+      [duplicates ? wk.duplicatesFound : 0, "possible duplicate", "possible duplicates"], [wk.aiCalls, "AI call", "AI calls"],
+    ].filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+    return items.length ? `maintenance this week: ${items.join(", ")}.` : "";
   }
 
   /**
@@ -843,12 +850,11 @@ function createTools({ store, project = store.project, readOnly = true, startedA
     const now = Date.now();
     if (now - coreTailCache.at > CORE_TAIL_MAX_AGE_MS) {
       let ml = maintenanceLine();
-      let wl = weeklyLine();
       const al = watchLine();
       // 0.7.1: the "Needs your eye" line already gives the same structure-issue count, by rule — say it once.
       if (/ \(R\d+\)/.test(al)) ml = ml.replace(/^maintenance: \d+ structure issues?, /, "maintenance: ");
       // 0.7.2: same for the possible duplicates: the weekly line repeated the very same current count.
-      if (/ \(D1\)/.test(al)) wl = wl.replace(/, \d+ possible duplicates?/, "");
+      const wl = weeklyLine({ duplicates: !/ \(D1\)/.test(al) });
       coreTailCache = { at: now, text: [ml, wl, al].filter(Boolean).join("\n") };
     }
     return coreTailCache.text;
