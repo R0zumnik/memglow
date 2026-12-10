@@ -356,6 +356,16 @@ test("dragging a bubble with a mouse leaves no error in the console", () => {
   ["_onPointerUp=", "this._pointers[0]", "this._pointerPositions[e]"].forEach((k) => assert.ok(vendor.includes(k), "vendored controls still have " + k));
 });
 
+test("with a mouse the stage shows what can be done: open hand on the background, pointing hand on a bubble", () => {
+  const fs2 = require("node:fs"), path2 = require("node:path");
+  const js = fs2.readFileSync(path2.join(__dirname, "..", "public", "app.js"), "utf8"), css = fs2.readFileSync(path2.join(__dirname, "..", "public", "app.css"), "utf8");
+  assert.ok(/el\.classList\.toggle\("mem-canvas--survol", !!n\)/.test(js), "the stage knows when a bubble is under the pointer");
+  const bloc = /@media \(hover: hover\) and \(pointer: fine\) \{([^@]*?)\n\}/.exec(css);
+  assert.ok(bloc, "mouse only: a touch screen has no cursor to show");
+  assert.ok(/\.mem-canvas:not\(\.mem-canvas--survol\) canvas \{ cursor: grab !important; \}/.test(bloc[1]));
+  assert.ok(/\.mem-canvas:not\(\.mem-canvas--survol\) canvas:active \{ cursor: grabbing !important; \}/.test(bloc[1]));
+});
+
 test("landmark notes: the most linked notes, a bounded few, with a short name", () => {
   const deg = { a: 30, b: 12, c: 12, d: 9, e: 50, f: 10 };
   assert.deepStrictEqual(Object.keys(M.notesReperes(deg, 12, 10)).sort(), ["a", "b", "c", "e", "f"], "under the minimum: not a landmark");
