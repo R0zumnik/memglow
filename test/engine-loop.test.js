@@ -226,3 +226,69 @@ test("round 4.2 (2026-12-10) — the weekly line of memory_core names only what 
     assert.strictEqual(estimateTokens(quiet.text + before) - estimateTokens(quiet.text), 25, "what a quiet week used to cost at every session start");
   } finally { kb.cleanup(); }
 });
+
+test("round 4.3 (2026-12-10) — after an edit the lookup maps are carried over, and are what a rebuild gives; any other change rebuilds", () => {
+  const fs = require("fs");
+  const path = require("path");
+  const s = setup({
+    "memory/twins/one.md": "---\ntitle: Twin\n---\nfirst twin\n",
+    "memory/twins/two.md": "---\ntitle: Twin\npermalink: main/memory/twins/second\n---\nsecond twin\n",
+    "memory/clash/a.md": "---\ntitle: Clash A\npermalink: main/memory/clash\n---\na\n",
+    "memory/clash/b.md": "---\ntitle: Clash B\npermalink: main/memory/clash\n---\nb\n",
+  });
+  // What a store started from scratch on the same folder holds: every map as key → paths, in order.
+  const shape = (st) => {
+    const d = st.lookup();
+    const map = (m) => [...m].map(([k, a]) => [k, a.map((n) => n.rel)]).sort((x, y) => (x[0] < y[0] ? -1 : 1));
+    return { list: d.list.map((n) => n.rel), byPermalink: map(d.byPermalink), byPath: map(d.byPath), byTitle: map(d.byTitle), bySlug: map(d.bySlug), collisions: d.collisions };
+  };
+  const check = (what) => {
+    const fresh = createStore({ root: s.kb.root, watch: false, pollMs: 0, maxFileBytes: 200 * 1024 }).start();
+    try { assert.deepStrictEqual(shape(s.store), shape(fresh), what); } finally { fresh.stop(); }
+    // No note of an earlier version is left anywhere in the maps.
+    const d = s.store.lookup(), current = new Set(d.list);
+    for (const m of [d.byPermalink, d.byPath, d.byTitle, d.bySlug]) for (const a of m.values()) for (const n of a) assert.ok(current.has(n), `${what}: a stale note for ${n.rel}`);
+    for (const n of d.list) assert.strictEqual(s.store.resolve(n.permalink).permalink, n.permalink);
+  };
+  let size = 0;
+  const change = (rel, text) => { s.kb.write(rel, text + "\n" + "x".repeat(++size) + "\n"); s.store.scan(); }; // another size each time: the scan sees it
+  try {
+    check("at start");
+    let maps = s.store.lookup().byTitle;
+    const carried = (what, yes) => { const now = s.store.lookup().byTitle; assert.strictEqual(now === maps, yes, what); maps = now; check(what); };
+
+    change("memory/people/bob.md", "Bob now plays tennis.\nHe is a friend of [[alice]].");
+    carried("the text of a note without frontmatter", true);
+    assert.match(s.store.resolve("bob").raw, /tennis/);
+    assert.deepStrictEqual(s.ids({ query: "tennis" }), ["main/memory/people/bob"], "the search sees the new text");
+    change("memory/twins/one.md", "---\ntitle: Twin\n---\nfirst twin, edited");
+    carried("one of two notes with the same title", true);
+    assert.match(s.store.resolve("Twin").raw, /first twin, edited/);
+    change("memory/clash/b.md", "---\ntitle: Clash B\npermalink: main/memory/clash\n---\nb, edited");
+    carried("one of two notes declaring the same permalink", true);
+    assert.strictEqual(s.store.collisions().length, 1);
+    change("memory/people/alice.md", fs.readFileSync(path.join(s.kb.root, "memory/people/alice.md"), "utf8").replace("status: active", "status: away"));
+    carried("a frontmatter key that is not a lookup key", true);
+    // Two notes edited before anyone asks: still carried over.
+    s.kb.write("memory/people/bob.md", "Bob, twice.\n" + "y".repeat(++size));
+    s.kb.write("memory/twins/two.md", "---\ntitle: Twin\npermalink: main/memory/twins/second\n---\nsecond twin, edited\n" + "y".repeat(++size));
+    s.store.scan();
+    carried("two notes edited in one scan", true);
+
+    change("memory/twins/one.md", "---\ntitle: Twin no more\n---\nfirst twin");
+    carried("a title changed", false);
+    assert.strictEqual(s.store.resolve("Twin").rel, "memory/twins/two.md");
+    change("memory/people/bob.md", "---\npermalink: main/memory/people/robert\n---\nBob.");
+    carried("a permalink declared", false);
+    change("memory/people/carol.md", "Carol is new.");
+    carried("a note added", false);
+    fs.rmSync(path.join(s.kb.root, "memory/people/carol.md"));
+    s.store.scan();
+    carried("a note removed", false);
+    fs.renameSync(path.join(s.kb.root, "memory/twins/two.md"), path.join(s.kb.root, "memory/twins/deux.md"));
+    s.store.scan();
+    carried("a note renamed", false);
+    change("memory/twins/deux.md", "---\ntitle: Twin\npermalink: main/memory/twins/second\n---\nsecond twin, edited again");
+    carried("and the next edit is carried over again", true);
+  } finally { s.done(); }
+});
