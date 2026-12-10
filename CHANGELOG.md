@@ -1,5 +1,64 @@
 # Changelog
 
+## 0.7.6 (unreleased)
+
+Three improvement loops on 0.7.5 (search engine and workers, viewer on desktop and phone,
+product: first run, docs, security), then an independent review of the merged branch. Journals:
+`docs/LOOP-JOURNAL-{ENGINE,VISUAL,MOBILE,PRODUCT}.md`, latest rounds. Search ranking is
+unchanged: every rank, score and excerpt is identical to 0.7.5 (`memglow eval` on the private
+set, run on both trees; the gate passes).
+
+### Engine loop (docs/LOOP-JOURNAL-ENGINE.md, "Round 5")
+
+- **The structure worker's audit hands hub detection the store's note** (`ref`), so a note is
+  parsed once per version, not once per pass: `audit()` on 435 notes 123 → 78 ms of CPU.
+- **The archive worker does not ask the AI about a note nothing can be archived from**: when no
+  set of the old dated sections fits between `minTokens` and `maxShare` (an exact subset sum of
+  the same tests the worker applies to the AI's answer), the note is skipped. On the 82 recorded
+  production decisions: 82 → 63 AI calls, the 16 archivings unchanged.
+- **The workers' `claude -p` children run one at a time** (a queue in `lib/ai-provider.js`;
+  HTTP providers are not queued): three workers at the daily scan were three children of about
+  210 MB at once. Review: a child killed on timeout now lets go of its pipes, so a grandchild
+  that left its process group and holds stdout can no longer keep the line forever (test added).
+- **`memglow eval` measures what a note's aliases are worth** by ranking every episode with and
+  without them (`search.aliases`, `--aliases-since DATE`). Not in the gate.
+
+### Viewer loop (docs/LOOP-JOURNAL-VISUAL.md and LOOP-JOURNAL-MOBILE.md, "Round 5")
+
+- **While a note is open, the threads that do not touch it step back** (35 % of their opacity),
+  its own threads are drawn at 0.4 at least; reduced motion gets this too.
+- **Seen from close, a bubble is shaded like a ball** (an occlusion ramp, strength 0 at the
+  opening view).
+- **On Light, the first-visit line sits on white glass** with dark ink; it **stays above the
+  fold** when the themes tile pushes the stage down.
+- **The five theme-name sprites, never shown, are gone.**
+- **The layout stops when it has cooled** (d3's own end), not after 15 s of wall clock; a slow
+  device still gets its automatic framing 15 s in.
+- **A gesture takes the camera from a flight in progress** (the first pinch of a first visit
+  was undone frame after frame).
+- **The name over a note an assistant touches is readable** at the opening view (2.8 → 13.9 px).
+- **Phone: "Close settings" is the foot of the sheet**, as wide as the rows; it no longer hides
+  the right end of a row.
+
+### Product loop (docs/LOOP-JOURNAL-PRODUCT.md)
+
+- **`memglow init` starts `~/notes`** when it finds no basic-memory project and no Obsidian
+  vault, creates a `--dir` that does not exist, and prints the memory server and `claude mcp`
+  commands with this computer's real paths.
+- **The memory server creates a missing `--root`** when it may write. Review: only one folder,
+  under the home folder, whose parent exists; a typo'd path elsewhere (a mounted volume, a NAS
+  share) is warned about and never built. Read-only, it warns and creates nothing.
+- **`memglow doctor`** counts the notes whose file name the viewer does not show, says an empty
+  folder is normal for a new memory, and finds a memory server on 127.0.0.1:8000 even when it is
+  not linked to the viewer.
+- **`memglow eval` refuses to write its private outputs** (the eval set, `--details`,
+  `--lookups`) inside a git repository unless the path is git-ignored there
+  (`--allow-in-repo` overrides); they are written mode 600 even over an existing file.
+- **README: 1913 → 451 lines**, quick start first; the reference moved verbatim to
+  `docs/memory-server.md`, `docs/memory-cost.md`, `docs/assistant.md`, `docs/viewer.md`,
+  `docs/integrations.md` and `docs/configuration.md`. The README keeps the old anchors that
+  other pages link to (`test/docs-links.test.js` checks every relative link and anchor).
+
 ## 0.7.5 — 2026-12-10
 
 Three improvement loops on 0.7.4 (search engine, phone, desktop visuals), then an independent
