@@ -292,3 +292,39 @@ test("round 4.3 (2026-12-10) — after an edit the lookup maps are carried over,
     carried("and the next edit is carried over again", true);
   } finally { s.done(); }
 });
+
+test("round 4.4 (2026-12-10) — an excerpt splits the note into lines once at most; the archive discount is read from the note's index entry", () => {
+  const { snippet, isArchiveNote } = require("../lib/store/search");
+  const body = "Up: [[Garden Project]] — split on tomatoes\n\n" + Array.from({ length: 40 }, (_, i) => `line ${i} about tomatoes${i % 7 === 0 ? " and watering" : ""}`).join("\n") + "\nthe watering of tomatoes in august\n";
+  const s = setup({
+    "memory/projects/tomatoes.md": "---\ntitle: Tomatoes\n---\n" + body,
+    "memory/archive/tomatoes-2019.md": "---\ntitle: Tomatoes\n---\n" + body,
+    "memory/projects/tomatoes-archive.md": "---\ntitle: Tomatoes\n---\n" + body,
+    "memory/projects/tomatoes-old.md": "---\ntitle: Tomatoes\nstatus: archived\n---\n" + body,
+  });
+  try {
+    const note = s.store.resolve("main/memory/projects/tomatoes");
+    let reads = 0;
+    const counted = Object.create(note, { lines: { get() { reads++; return note.lines; } } });
+    assert.strictEqual(snippet(counted, ["tomatoes", "watering", "august"]), snippet(note, ["tomatoes", "watering", "august"]));
+    assert.strictEqual(reads, 1, "many lines match, each better than the one before: still one split");
+    assert.match(snippet(note, ["tomatoes", "watering", "august"]), /watering of tomatoes in august/);
+    reads = 0;
+    assert.strictEqual(snippet(counted, ["zzzabsent"]), "");
+    assert.strictEqual(reads, 0, "no line matches: no split at all");
+    assert.strictEqual(snippet(note, ["garden"]), snippet(counted, ["garden"]), "the breadcrumb as a last resort, as before");
+
+    // Same text four times: against a search without the discount, the live note keeps its score
+    // and the three archive-like ones (folder, slug, status) get 0.6 of theirs.
+    const scores = (engine) => new Map(engine.search({ query: "tomatoes watering" }).results.map((h) => [h.note.permalink, h.score]));
+    const on = scores(s.engine), off = scores(createSearch(s.store, null, null, 1));
+    let archived = 0;
+    for (const [permalink, score] of off) {
+      const isArchive = isArchiveNote(s.store.resolve(permalink));
+      if (isArchive) archived++;
+      assert.ok(Math.abs(on.get(permalink) - score * (isArchive ? 0.6 : 1)) < 1e-9, permalink);
+    }
+    assert.strictEqual(archived, 3);
+    assert.strictEqual(s.ids({ query: "tomatoes watering" })[0], "main/memory/projects/tomatoes");
+  } finally { s.done(); }
+});
