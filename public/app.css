@@ -97,6 +97,9 @@ a { color: var(--bn-accent-teal); }
 }
 .mem-astuce[hidden] { display: none; }
 .mem-astuce--part { opacity: 0; }
+/* On "Light" the dark pill was the one dark slab on a pale stage: there it is the white glass of
+   the legend and of the search field, with their dark ink. */
+.mem-stage--clair .mem-astuce { background: rgba(255, 255, 255, .8); border-color: rgba(16, 36, 31, .3); color: #10241F; }
 @media not ((hover: hover) and (pointer: fine)) { .mem-astuce { display: none; } }
 @media (max-width: 640px), (max-height: 500px) and (orientation: landscape) { .mem-astuce { display: none; } }
 @media (prefers-reduced-motion: reduce) { .mem-astuce { transition: none; } }

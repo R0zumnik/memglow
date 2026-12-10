@@ -524,6 +524,12 @@ test("first visit, with a mouse: one short line of words on the stage, in every 
   assert.match(rule, /background: rgba\(4, 18, 15, \.78\)/);
   assert.match(rule, /color: #EAF4F0/);
   for (const tint of [[11, 43, 37], [212, 230, 218], [255, 255, 255]]) assert.ok(ratio(ink, pill.map((v, i) => v * a + tint[i] * (1 - a))) >= 4.5, "tint " + tint);
+  // On "Light": dark ink on white glass, like the legend there — over the preset's tints and over the darkest thing a bubble can be.
+  const clair = css.match(/\n\.mem-stage--clair \.mem-astuce \{([^}]*)\}/)[1];
+  assert.match(clair, /background: rgba\(255, 255, 255, \.8\)/);
+  assert.match(clair, /color: #10241F/);
+  assert.ok(css.indexOf(".mem-stage--clair .mem-astuce {") > css.indexOf("\n.mem-astuce {"), "after the base rule");
+  for (const tint of [[212, 230, 218], [243, 249, 246], [0, 0, 0]]) assert.ok(ratio([16, 36, 31], [255, 255, 255].map((v, i) => v * 0.8 + tint[i] * 0.2)) >= 7, "Light, behind the glass: " + tint);
   // Gone at the first press or wheel turn on the graph, and when a note opens (it would sit over a close view).
   const js = fs.readFileSync(path.join(pub, "app.js"), "utf8");
   assert.match(js, /el\.addEventListener\("pointerdown", retirerAstuce, true\)/);
