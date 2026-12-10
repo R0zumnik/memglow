@@ -624,6 +624,22 @@ function distanceVisee(rayon, tanDemiFov) {
   return Math.max(VISEE_DISTANCE, rayon / (2 * VISEE_PART * tanDemiFov));
 }
 
+/* A bubble seen from close keeps its theme's colour. The glow adds a blurred copy of every bright
+   pixel: around a small bubble that is a halo; inside a bubble wider than the blur it is the
+   bubble's own light added once more — green and blue hit the ceiling, and a Family-green hub came
+   out as the same pale cyan disc as a Tech one. teinteProche is the factor that brings such a
+   bubble's light just under the glow's threshold (it stops feeding its own glow and shows the
+   colour of the legend): 1 under PROCHE_PX_MIN px of radius — every bubble of the opening view —
+   then eased in up to PROCHE_PX_MAX. `lum`: the colour's relative luminance, linear. Pure. */
+var PROCHE_PX_MIN = 6, PROCHE_PX_MAX = 20, PROCHE_MARGE = 0.03;
+function teinteProche(lum, pxRayon, seuil) {
+  if (!(lum > 0) || !(pxRayon > PROCHE_PX_MIN) || !(seuil > 0)) return 1;
+  var cible = Math.max(0, seuil - PROCHE_MARGE) / lum;
+  if (cible >= 1) return 1;
+  var u = Math.min(1, (pxRayon - PROCHE_PX_MIN) / (PROCHE_PX_MAX - PROCHE_PX_MIN));
+  return 1 + (cible - 1) * u * u * (3 - 2 * u);
+}
+
 /* The floor follows the density. Zoomed out, every bubble sits at its floor: 543 bubbles of 5 px
    in a graph 90 px wide cover it one and a half times over — one pale blob, no colour, no shape.
    densiteLointaine is the share of the floor (and of what the floor brings: the whitening, the
@@ -1256,7 +1272,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, distanceVisee, VISEE_DISTANCE, densiteLointaine, dureeComete, niveauLien, ecrireNappe, creerCollision,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, distanceVisee, VISEE_DISTANCE, teinteProche, densiteLointaine, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
@@ -1870,6 +1886,16 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         if (n.__cible) {
           var stc = cible.etat(n, t, reduit);
           if (stc) colorerCible(n, stc);
+        }
+        // Seen from close, a bubble wider than the glow's blur keeps its colour (teinteProche).
+        // Not the index: the "sun" is meant to burn. The colour is rebuilt from its base on the
+        // next frame (above), so the factor never accumulates.
+        if (bloom && !n.__halo && dist > 0 && tanDemi > 0) {
+          var pxR = m.scale.x * (H / 2) / (dist * tanDemi);
+          if (pxR > PROCHE_PX_MIN) {
+            var kP = teinteProche(0.2126 * mat.color.r + 0.7152 * mat.color.g + 0.0722 * mat.color.b, pxR, bloom.threshold);
+            if (kP < 1) mat.color.multiplyScalar(kP);
+          }
         }
         if (n.__halo) n.__halo.material.opacity = 0.36 + 0.06 * Math.sin(t * 7e-4) + 0.2 * act;
         if (n.__nom && modeNoms === "actifs") n.__nom.visible = act > 0.06;

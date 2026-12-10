@@ -428,3 +428,16 @@ test("flying to a note: a hub is looked at from further away, an ordinary note f
   assert.ok(M.distanceVisee(20, tan) > M.distanceVisee(10, tan), "monotonic");
   [[0, tan], [NaN, tan], [5, 0], [undefined, undefined]].forEach(([r, t]) => assert.strictEqual(M.distanceVisee(r, t), M.VISEE_DISTANCE));
 });
+
+test("seen from close, a big bubble keeps its theme's colour instead of burning to pale cyan", () => {
+  const seuil = 0.58, lumFamily = 0.72; // Family green written today, linear luminance
+  assert.strictEqual(M.teinteProche(lumFamily, 5.4, seuil), 1, "the biggest hub at the opening view: untouched");
+  assert.strictEqual(M.teinteProche(lumFamily, 2, seuil), 1);
+  const k = M.teinteProche(lumFamily, 26, seuil);
+  assert.ok(close(k * lumFamily, seuil - 0.03), "a wide bubble sits just under the glow's threshold: " + k);
+  const mid = M.teinteProche(lumFamily, 13, seuil);
+  assert.ok(mid < 1 && mid > k, "eased in between 6 and 20 px");
+  assert.strictEqual(M.teinteProche(0.4, 40, seuil), 1, "a colour already under the threshold is left alone");
+  assert.strictEqual(M.teinteProche(0.9, 40, 0.97), 1, "Light: the threshold is above every bubble, nothing changes");
+  [[0, 30, seuil], [NaN, 30, seuil], [0.7, NaN, seuil], [0.7, 30, 0]].forEach((a) => assert.strictEqual(M.teinteProche(...a), 1));
+});
