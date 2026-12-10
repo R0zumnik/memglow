@@ -184,3 +184,39 @@ test("isAuthError (0.5.4 bug fix): recognises a bad credential from any provider
   assert.strictEqual(ai.isAuthError(""), false);
   assert.strictEqual(ai.isAuthError(undefined), false);
 });
+
+// Engine loop, round 5: the children of a command-line provider run one after the other.
+test("claude-code: calls made at the same time run ONE child at a time, in the order asked; a failing call does not hold the line", async () => {
+  const fakeDir = tmp("memglow-ai-fakeclaude-line-");
+  const dataDir = tmp("memglow-ai-claude-data-");
+  const trace = path.join(dataDir, "trace.log");
+  // A fake `claude` that writes when it starts and ends, stays 150 ms, and fails when told to.
+  fs.writeFileSync(path.join(fakeDir, "claude"), [
+    "#!" + process.execPath,
+    "const fs=require('fs');",
+    "if(process.argv.includes('--help')){process.stdout.write('--restricted --tools stream-json --include-partial-messages dontAsk --no-session-persistence --system-prompt --strict-mcp-config --disallowedTools');process.exit(0)}",
+    "let input='';process.stdin.setEncoding('utf8');process.stdin.on('data',d=>input+=d);",
+    "process.stdin.on('end',()=>{",
+    `  fs.appendFileSync(${JSON.stringify(trace)},'start '+input+'\\n');`,
+    "  setTimeout(()=>{",
+    `    fs.appendFileSync(${JSON.stringify(trace)},'end '+input+'\\n');`,
+    "    if(input==='bad'){process.exit(3)}",
+    "    process.stdout.write(JSON.stringify({type:'result',subtype:'success',is_error:false,result:JSON.stringify({id:input})})+'\\n');",
+    "  },150);",
+    "});",
+  ].join("\n"), { mode: 0o755 });
+  try {
+    const cfg = { provider: "claude-code", model: "haiku" };
+    const env = { PATH: fakeDir, HOME: os.tmpdir() };
+    const ids = ["a", "bad", "c", "d"];
+    const before = ai._childStats.peak;
+    const results = await Promise.all(ids.map((id) => ai.run(cfg, { system: "s", prompt: id }, { env, dataDir })));
+    assert.deepStrictEqual(results.map((r) => r.ok), [true, false, true, true], "the failed call fails alone");
+    assert.deepStrictEqual(results.filter((r) => r.ok).map((r) => JSON.parse(r.text).id), ["a", "c", "d"]);
+    const lines = fs.readFileSync(trace, "utf8").trim().split("\n");
+    assert.deepStrictEqual(lines, ids.flatMap((id) => ["start " + id, "end " + id]), "each child ends before the next one starts");
+    assert.ok(Math.max(before, ai._childStats.peak) <= 1, "never two children at once");
+    assert.strictEqual(ai._childStats.running, 0);
+    assert.strictEqual(ai._childStats.queued, 0);
+  } finally { fs.rmSync(fakeDir, { recursive: true, force: true }); fs.rmSync(dataDir, { recursive: true, force: true }); }
+});
