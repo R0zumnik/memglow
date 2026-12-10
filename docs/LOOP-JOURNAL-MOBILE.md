@@ -300,3 +300,242 @@ comparison** — no round touched the renderer or the scripts' weight.
 `npm test`, once, on the eight kept rounds: 1148 tests, 1148 pass, 0 fail. Four tests were added by this
 loop: gzip of JSON answers (`server.test.js`); the back button, the tap beside a bubble and the cost
 fold (`mobile.test.js`).
+
+---
+
+# Round 2 (2026-12-09)
+
+Second run of the same loop, from `release/0.7.3`, on the "Next ideas" above. Same rubric, same
+instrument (Chromium build 1248, software WebGL), same knowledge base copy (543 notes, 874 links).
+**Nine changes measured, nine kept.** Screenshots and metrics:
+`~/.claude/jobs/02575a2b/tmp/design/mobile2-loop/` (`round-0` = baseline, `round-N`, `final`).
+
+Method changes, all from the lessons above:
+
+- The server runs from `git archive <commit>`, not from a copy of the worktree, and the script
+  prints the commit it serves: each measurement names the code it measured, and the next rounds
+  can be written (as commits on top) while one is being measured.
+- Checks added to the rubric (added, never changed): the vertical position of the three tools;
+  how many action buttons of the Settings sheet show without scrolling; the legend unfolded
+  (inside the tile, over neither the counter nor its chip); a tap on the first row of the search
+  list opens the note of that row; a 1280 px picture and computed sizes of the *panel* as well.
+- Three small side instruments: `taps.js` (quick exact taps, taps 14 px beside, taps on empty
+  background, on a zoomed view), `pan.js` (the same swipe from 600 and from 34 units), `glow.js`
+  (share of burnt-out pixels of the graph tile in a screenshot), `lang.js` (requests for
+  `/api/cost` in a visit, and after a change of language).
+
+## Baseline (release/0.7.3)
+
+Same as the "Final" column above, measured again: tap targets 0 / 67 (viewer), 0 / 80 (wizard),
+1 / 24 (panel); overflow 0 everywhere; viewer text 46 % under 16 px, none under 14; panel text
+92 % under 16 px, 37 % under 14, smallest 11.4 px; contrast 0 viewer, 2 panel; 8.9 screens;
+659 174 bytes on the wire (`/api/cost` twice: 80 678); tools at the top of the tile
+(`toolsInLowerHalf: false`), Control under 1649 px of sheet; search suggestions: none visible;
+errors 0. Timing at DPR 3 and CPU ×4: interactive 22.5 s, first graph paint 43.5 s.
+
+## Rounds
+
+| # | Change | Target, before → after | Verdict |
+|---|---|---|---|
+| 1 | Tools at the bottom of the graph tile, actions first in Settings | tools at y = 21–70 → y = 476 of 844 (lower half); action buttons visible without scrolling 0 / 7 → 7 / 7; Control: scroll needed → none | kept |
+| 2 | Search results as a list of rows | rows shown 0 → 6, 44 px each, in view with the keyboard up; a tap on a row opens that note | kept |
+| 3 | `/api/cost` fetched once | 80 678 → 40 337 bytes; 2 requests → 1; whole visit 659 174 → 603 513 | kept |
+| 4 | Panel type scale | under 16 px 92 → 34 % of characters; under 14 px 37 → 1 %; smallest 11.4 → 13 px | kept |
+| 5 | A touch tap is hit-tested at the moment of the tap | quick exact taps opening the right note 6 / 15 → 14 / 18; 14 px beside 2 / 8 → 9 / 9; empty background opens nothing 6 / 6 → 6 / 6 | kept, one miss per run left |
+| 6 | Disabled danger buttons readable (panel) | contrast failures 2 → 0 (2.83 → 5.37 lowest ratio of the page) | kept |
+| 7 | The verdict link is a 44 px target (panel) | panel controls under 44 px 1 → 0 of 24 | kept |
+| 8 | Glow by density | burnt-out pixels of the tile 6.25 → 2.52 %; mean luminance 0.30 → 0.23; names in the centre readable | kept |
+| 9 | Open search field opaque and 44 px | field height 38 → 44 px; "Themes" no longer shows through the typed text | kept |
+
+### Round 1 — the tools under the thumb — KEPT
+
+- **Change** (THUMB block, last in `app.css`, phone query only): the HUD box stops positioning
+  anything; the counter stays at the top of the tile, the row Themes / search / Settings is
+  anchored at its bottom; the legend unfolds upwards; in the Settings sheet the block of action
+  buttons comes first (`order`), the sliders after.
+- **Measured**: the three tools at y = 476 on an 844 px screen (were 21 to 70); legend unfolded
+  inside the tile, over neither the counter nor the chip; 7 of 7 action buttons and Control
+  visible when the sheet opens (were 0 of 7, 2.6 sheet heights down). Tap targets, text,
+  contrast, overflow, page length: identical. Landscape: the row sits at the bottom of the
+  267 px tile. Desktop 1280: same HUD box (468 × 114), same 305 controls, same picture.
+- **Subjective**: thumb reach 3 → 4.
+
+### Round 2 — search shows what it found — KEPT
+
+- **Change**: `chercherNotes` (pure, tested): a name that starts with what is typed, then a word
+  that starts with it, then a name or id that contains it. In the phone layout the field's
+  `list` attribute is removed and up to six matches are drawn as 44 px rows above the field
+  (theme dot + name); a tap opens the note. A computer keeps the native datalist; the list
+  element is `display: none` outside the phone query.
+- **Measured**: with the keyboard up (390 × 480), 6 rows of 44 px, the first in view; a tap on
+  the first row opened the note of that row. Enter still opens the best match. Nothing else moved.
+- **Subjective**: clarity 4 → 4.5.
+
+### Round 3 — one request for the cost report — KEPT
+
+- **Why twice**: the tile loaded at start, and again when the graph said "ready" and on a change
+  of language — two events that say nothing new about the notes.
+- **Change**: `costOnEvent` (pure, tested): those two events redraw the report already loaded;
+  they fetch only if nothing has arrived and nothing is on its way.
+- **Measured**: `/api/cost` 80 678 → 40 337 bytes on the wire, one request per visit instead of
+  two (`lang.js`); switching to French redraws the 119 rows in French with no new request. Same
+  page (7 525 px, 67 controls). Not phone-only code, like round 1 of the first run.
+
+### Round 4 — the panel's type scale — KEPT
+
+- **Change** (TYPE block, last in `panel.css`, phone query): sentences 16 px, labels and controls
+  15, secondary lines 14, tags 13, code 0.875 em.
+- **Measured** (390, 360 and landscape): characters under 16 px 92 → 34 %, under 14 px 37 → 1 %,
+  smallest 11.4 → 13 px. Overflow 0, tap targets unchanged.
+- **Cost, stated**: the panel is 6 341 → 6 963 px long on a phone (+10 %).
+- **Subjective**: readability 4 → 4.5.
+
+### Round 5 — a tap opens what is under the finger — KEPT, not finished
+
+- **Cause found**: the library answers a tap with its *last hover test* — made at most every
+  50 ms, on a drawn frame, at the last pointer position. A quick tap therefore got the bubble of
+  the previous touch, a line (for which there is no handler: nothing happens), or nothing. The
+  round-4 fix of the first run only covered "the library says background".
+- **Change**: on touch, whatever the library reports (bubble, line, background), the page
+  hit-tests at the moment of the tap: the note nearest to the finger within 24 px; else the
+  library's bubble if the finger really is on it (a large bubble touched on its edge); else the
+  background. A mouse click is unchanged, and the pointer cursor still shows on notes only.
+- **Measured** (`taps.js`, three pairs of runs, the same script before and after within a pair;
+  the third pair with one real touch first and the camera proven at rest before every tap):
+
+  | Pair | Exact tap, before → after | 14 px beside, before → after | Empty background |
+  |---|---|---|---|
+  | 1 | 0 / 3 → 5 / 6 | no candidate → 4 / 4 | 2 / 2 → 2 / 2 |
+  | 2 | 2 / 6 → 4 / 6 | 1 / 4 → 1 / 1 | 2 / 2 → 2 / 2 |
+  | 3 (camera at rest) | 4 / 6 → 5 / 6 | 1 / 4 → 4 / 4 | 2 / 2 → 2 / 2 |
+  | Total | **6 / 15 → 14 / 18** | **2 / 8 → 9 / 9** | 6 / 6 → 6 / 6 |
+
+  Before, a failed tap opened nothing (9 of 9 failures); pinch, drag, search and back unchanged.
+- **What is left, and it is real**: in each of the three runs after the change, the **first**
+  exact tap opened *another* note (one more tap of pair 2 opened nothing). The camera moving
+  between "pick the bubble" and "tap" was the first suspect; pair 3 rules it out (camera at rest,
+  same miss). The cause is not known. What the three misses share: first tap after the scripted
+  zoom, on a bubble with its nearest neighbour 33 to 41 px away.
+- **Honest limit**: this renderer draws a frame every one to two seconds, which makes "a tap
+  quicker than a frame" the rule. A phone draws 30 to 60 frames a second: the fault exists there
+  (a tap under 50 ms, or under load) but far less often. The number says the path is fixed, not
+  how often a person met it.
+
+### Rounds 6 and 7 — the panel's last two rubric failures — KEPT
+
+Measured in one pass (two rules, two different metrics).
+
+- **6**: a disabled danger button was half-transparent red on the dark card, 2.83:1. In the phone
+  layout it keeps 86 % of its colour (6:1 dark, 4.8:1 light) and says "not now" with a dashed
+  neutral border. Contrast failures 2 → 0.
+- **7**: "See what is missing" was a 22 px line; it is a 44 px target. Controls under 44 px
+  1 → 0 of 24.
+- Desktop panel at 1280: same computed sizes, opacity 0.5 and 22 px link as before, same
+  3 502 px page.
+
+### Round 8 — glow by density — KEPT
+
+- **Change**: `lueurDensite` (pure, tested): in the phone layout the strength of the glow is
+  multiplied by √(screen area per note ÷ 1600 px²), between 0.45 and 1 — ×0.46 for 543 notes on
+  a 390 px phone, ×1 for a small memory. The Glow slider still scales the result.
+- **Measured** (two fresh servers, same automatic framing, `glow.js` on the tile): pixels burnt
+  to white 6.25 → 2.52 %, mean luminance 0.30 → 0.23; the names in the centre of the cluster can
+  be read. Desktop: same picture, same numbers.
+- **Subjective**: beauty 3.5 → 4. To be judged on a real screen (software rendering here).
+
+### Round 9 — the open search field — KEPT
+
+Seen in the round-2 picture: the field lies over the row of chips and "Themes" showed through
+it. Opaque background (and its light-background twin), 44 px high. Measured in the final pass:
+field height 38 → 44 px, nothing else moved.
+
+## Harness notes
+
+- **The one-finger drag "failing"** in rounds 1 and 2 (`moved: 4`) is the artefact already
+  described above: it appears whenever a tap of the same script opened a note first. `pan.js`
+  settles it: the same swipe moves the camera by 0.77 of its distance from 600 units and 0.69
+  from 34 units, on the baseline *and* on the final code, to the decimal.
+- **The automatic framing fights a scripted camera**: until a person touches the graph, the page
+  re-frames the whole memory while the layout spreads. A script that zooms first and taps second
+  can have the camera taken back in between (it happened: one run found no bubble to tap at all).
+  The tap instrument now makes one real touch before anything else, zooms again if the camera
+  went back, and proves the camera at rest before each tap.
+- **Glow numbers depend on the camera**: `round-0` and `final` pictures are taken after the
+  interaction phase has saved a zoomed view, so only the two round-8 pictures (fresh servers, no
+  interaction) are a comparison.
+
+## Rubric, start to end of round 2
+
+Timing rows: same machine, but a load of 4 to 10 at baseline and about 1 to 7 at the end — **not
+a comparison**; no round touched the renderer.
+
+| | Baseline (0.7.3) | Final |
+|---|---|---|
+| Tap targets under 44 px | viewer 0 / 67 · wizard 0 / 80 · panel 1 / 24 | **0 / 67 · 0 / 80 · 0 / 24** |
+| Horizontal scroll | 0 everywhere | 0 everywhere |
+| Text under 16 px (viewer) | 46 %, 0 % under 14 px, min 14 px | unchanged |
+| Text under 16 px (panel) | 92 %, 37 % under 14 px, min 11.4 px | **34 %, 1 %, min 13 px** |
+| Inputs under 16 px | 0 | 0 |
+| Contrast | 0 viewer, 2 panel | **0 / 0** |
+| Bytes on the wire, one visit | 659 174 | **617 682** (−6 %; `/api/cost` 80 678 → 40 342, scripts +2.3 kB) |
+| Interactive / first graph paint | 22.5 s / 43.5 s | 16.2 s / 27.0 s — not comparable |
+| Console errors | 0 | 0 |
+| Page length at 390 px | viewer 8.9 screens · panel 6 341 px | 8.9 screens · **6 975 px** (+10 %, the cost of round 4) |
+| Tools in the lower half | no (y = 21–70) | **yes (y = 476)** |
+| Settings actions without scrolling | 0 / 7 | **7 / 7** |
+| Search results to tap | none | **6 rows of 44 px; a tap opens the note** |
+| Quick exact tap on a bubble | 6 / 15 | **14 / 18** (the first tap of each run opened another note) |
+| Tap 14 px beside | 2 / 8 | **9 / 9** |
+| Burnt-out pixels of the graph tile | 6.25 % | **2.52 %** |
+| Pinch / drag / note scroll / back / keyboard | pass | pass |
+| Desktop 1280 (viewer and panel) | — | same boxes, same sizes, same pictures |
+
+| Subjective | Baseline | Final | Why |
+|---|---|---|---|
+| Readability | 4 | 4.5 | The panel now reads like the viewer; a third of its characters are still 13 to 15 px on purpose. |
+| Thumb reach | 3 | 4 | Tools, Close, back and the actions are in the lower half; the sheet's own Close is still at its top. |
+| Clarity | 4 | 4.5 | Search shows what it found and a tap opens what was tapped — most of the time. |
+| Beauty | 3.5 | 4 | The centre of the cluster no longer burns; the chips over busy bubbles are still hard to read. |
+
+## Lessons of round 2
+
+1. **Read the library's click path before patching around it.** The first run fixed "a tap
+   beside a bubble" at the one exit it had seen (background); the real fault was upstream — a
+   stale hover test — and had two other exits (a stale bubble, a line with no handler).
+2. **Serve a commit, not a folder.** Each log names the commit measured, and candidates can be
+   stacked as commits while the instrument is busy: nine rounds in the time of four.
+3. **A rubric can be extended, never edited**: new checks were added beside the old ones, with
+   their baseline value, so round 1's numbers still mean what they meant.
+4. **A check that depends on the camera needs the camera at rest, proven** — the automatic
+   framing, the follow mode and the aim-at-note animation all move it frame by frame, and a
+   software renderer stretches "a moment" to several seconds. And proving it can refute the
+   comfortable explanation: the remaining tap miss was blamed on a moving camera until the run
+   with the camera at rest showed the same miss.
+5. **Compare pictures only from the same state**: a saved view makes two "identical" pages
+   incomparable for anything measured in pixels.
+6. A phone rule with the same weight as a themed variant (`.mem-stage--clair …`) silently beats
+   it when written later: check each background preset, not only the default.
+
+## Next ideas (after round 2)
+
+1. **Finish the tap**: the first tap after a zoom opens another note, three runs of three, camera
+   at rest. Log, for that tap, the screen position the page computes for the wanted bubble and
+   for the one it opened (stale camera matrix after a programmatic move? layout still spreading?);
+   then confirm on a real phone, and freeze the layout drift while a finger is down if needed.
+2. **Close for the Settings sheet at the bottom**, like the note's, and a swipe down on the whole
+   sheet header, not only on the handle.
+3. **Chips readable over bubbles**: an opaque (or blurred) background for Themes, search and
+   Settings now that they sit over the busiest part of the graph.
+4. **Keyboard for the search list**: arrows and `aria-activedescendant` for an external keyboard.
+5. **Glow on a real screen**: confirm the 0.45 floor on an OLED phone; maybe let density follow
+   the zoom, not only the screen.
+6. **The panel is 8 screens long on a phone**: fold its long lists like the Memory cost tile.
+7. The danger-button contrast and the single cost request apply to every width in spirit; the
+   first was kept phone-only because another loop owns the desktop visuals.
+
+## Test suite at the end of round 2
+
+`npm test`, once, on the nine kept rounds: 1171 tests, 1171 pass, 0 fail. Four tests were added
+(`mobile.test.js`): the ranking of the search list, the single request for the cost report, the
+glow by density, and the wiring of the touch tap (the existing tap test was updated to it).
+`CHANGELOG.md` was not touched: its 0.7.3 section is dated and pinned.

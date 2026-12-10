@@ -438,3 +438,31 @@ button, select, input { font: inherit; color: inherit; }
   .block, #overview { scroll-margin-top: 64px; }
   #issues, #setup-steps { scroll-margin-top: 76px; }
 }
+
+/* TYPE — phone, portrait and landscape; last in the file (see TOUCH). One scale instead of a dozen
+   sizes from 11 to 15 px: 16 px for what is read (sentences, descriptions, messages), 15 px for
+   labels, figures' captions and controls, 14 px for secondary lines, 13 px for tags. Nothing
+   smaller. Nothing here applies on a computer. */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  body, .issue p, .step p, .lever p, .drow p, .worker__desc, .line, .statusline__t span, .werr, .restart, .verdict p,
+  .issue h4, .step h4, .confirm { font-size: 16px; }
+  .kv, .kv--wide, .field, .caps, .stack__legend, .rank li, .equiv div, .events, .how, .vital__k, .nav a, .toolink, .server,
+  .hero__when, .hero__tally, .hint, .status, .verdict a, .btn, .btn--small, .small { font-size: 15px; }
+  .vital__s, .chip, .ledger__sub, .ledger__rules, .events time, .rank__sub, .lever__save, .strip__legend, .strip__empty, .foot,
+  .btn--tiny, .tip { font-size: 14px; }
+  .tag, .ledger__rules .tag, .src, .badge { font-size: 13px; }
+  code { font-size: .875em; }
+}
+
+/* Phone: a danger button that cannot be used yet stays readable. Half-transparent red on the dark
+   card was 2.8:1; it now keeps 86 % of its colour (6:1 dark, 4.8:1 light) and says "not now" with
+   a dashed, neutral border instead of by fading away. */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .btn--danger:disabled { opacity: 1; color: color-mix(in srgb, var(--crit) 86%, var(--surface)); border-style: dashed; border-color: var(--line-2); }
+}
+
+/* Phone: the one link of the verdict card ("See what is missing") was a 22 px line of text; it is
+   now a 44 px target, the text where it was. */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .verdict a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 2px; }
+}

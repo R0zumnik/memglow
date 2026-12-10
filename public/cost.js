@@ -739,6 +739,14 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = { setAssistant: function (v, label) { costAssistant = !!v; costAssistantLabel = label || "Claude"; costProvider = label || ""; }, costFold: costFold, COST_FOLD: COST_FOLD, costOrganisation: costOrganisation, costAlwaysLoaded: costAlwaysLoaded, costArchive: costArchive, costArchivePrompt: costArchivePrompt, costArchiveGain: costArchiveGain, costStructure: costStructure, costMaintenance: costMaintenance, costEsc: costEsc, costNumber: costNumber, costTokens: costTokens, costDay: costDay, costPercent: costPercent, costSplitPrompt: costSplitPrompt, costRender: costRender, costPartName: costPartName, costGroupName: costGroupName, costDuration: costDuration, costFindTime: costFindTime, costEngineSpeed: costEngineSpeed, costClientTokens: costClientTokens, costClientLabel: costClientLabel, EN_COST: EN_COST, resolveTextCost: resolveTextCost, defaultCostT: defaultCostT, mgBannerKind: mgBannerKind, mgErrorBanner: mgErrorBanner, mgClearBanner: mgClearBanner };
 }
 
+/** What the Memory cost tile does when the graph is ready or the language changes: redraw the
+    report it has ("draw"), wait for the load in flight which will draw in the current language
+    ("wait"), or fetch because nothing has arrived and nothing is on its way ("fetch"). */
+function costOnEvent(has, loading) {
+  return has ? "draw" : loading ? "wait" : "fetch";
+}
+if (typeof module !== "undefined" && module.exports) module.exports.costOnEvent = costOnEvent;
+
 (function () {
   "use strict";
   if (typeof document === "undefined") return;
@@ -801,26 +809,7 @@ if (typeof module !== "undefined" && module.exports) {
       var c = res[0];
       if (res[1]) c.maintenance = res[1];
       last = c;
-      // Keep open "Sections" boxes open across refreshes.
-      var open = {};
-      Array.prototype.forEach.call(body.querySelectorAll("details[open]"), function (d) {
-        var row = d.parentNode && d.parentNode.querySelector("[data-note]");
-        if (row) open[row.getAttribute("data-note")] = true;
-      });
-      // The panel is redrawn after activity: keyboard focus comes back to the same copy button.
-      var active = document.activeElement;
-      var focused = active && body.contains && body.contains(active) && active.getAttribute ? active.getAttribute("data-copy") : null;
-      body.innerHTML = costRender(c, colors, T);
-      costFold(body, T, unfolded, document);
-      archSync();
-      Array.prototype.forEach.call(body.querySelectorAll(".mg-cost__item"), function (li) {
-        var row = li.querySelector("[data-note]"), d = li.querySelector("details");
-        if (row && d && open[row.getAttribute("data-note")]) d.open = true;
-      });
-      if (focused) {
-        var again2 = body.querySelector('[data-copy="' + focused.replace(/["\\]/g, "") + '"]');
-        if (again2 && again2.focus) again2.focus();
-      }
+      draw(c);
     }).catch(function (e) {
       if (!last) body.innerHTML = '<p class="mg-cost__empty">' + costEsc(T("cost.loadFailed")) + '</p>';
       // A later refresh failing (the panel already has figures) used to stay fully quiet, leaving
@@ -828,6 +817,28 @@ if (typeof module !== "undefined" && module.exports) {
       // simply loads again.
       mgErrorBanner(banner, mgBannerKind(e), T, load);
     }).then(function () { loading = false; if (again) soon(); });
+  }
+  function draw(c) {
+    // Keep open "Sections" boxes open across refreshes.
+    var open = {};
+    Array.prototype.forEach.call(body.querySelectorAll("details[open]"), function (d) {
+      var row = d.parentNode && d.parentNode.querySelector("[data-note]");
+      if (row) open[row.getAttribute("data-note")] = true;
+    });
+    // The panel is redrawn after activity: keyboard focus comes back to the same copy button.
+    var active = document.activeElement;
+    var focused = active && body.contains && body.contains(active) && active.getAttribute ? active.getAttribute("data-copy") : null;
+    body.innerHTML = costRender(c, colors, T);
+    costFold(body, T, unfolded, document);
+    archSync();
+    Array.prototype.forEach.call(body.querySelectorAll(".mg-cost__item"), function (li) {
+      var row = li.querySelector("[data-note]"), d = li.querySelector("details");
+      if (row && d && open[row.getAttribute("data-note")]) d.open = true;
+    });
+    if (focused) {
+      var again2 = body.querySelector('[data-copy="' + focused.replace(/["\\]/g, "") + '"]');
+      if (again2 && again2.focus) again2.focus();
+    }
   }
   // Refresh ≈ 1.5 s after an activity or a note change, grouped: the timer is NOT restarted by each
   // event, so a burst makes one request, and a continuous flow still refreshes every 1.5 s at most.
@@ -988,8 +999,15 @@ if (typeof module !== "undefined" && module.exports) {
   // An activity, or a note changed on disk (counted as a write by the server).
   document.addEventListener("memglow:activite", soon);
   document.addEventListener("memglow:changement", soon);
-  document.addEventListener("memglow:pret", load);
-  document.addEventListener("memglow:language", load); // redraw the panel in the new language now
+  // The graph being ready and a change of language say nothing new about the notes: the report was
+  // fetched twice per visit for them (40 kB on the wire, a 187 kB JSON parsed again on a phone).
+  // Both now redraw what is already there; they fetch only when nothing has arrived yet.
+  function redraw() {
+    var w = costOnEvent(!!last, loading);
+    if (w === "draw") draw(last); else if (w === "fetch") load();
+  }
+  document.addEventListener("memglow:pret", redraw);
+  document.addEventListener("memglow:language", redraw); // redraw the panel in the new language now
   setInterval(function () { if (!document.hidden) load(); }, 60000);
   load();
 })();
