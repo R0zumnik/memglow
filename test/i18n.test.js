@@ -642,3 +642,13 @@ function stripBlock(text, startMarker, endMarker) {
   if (j < 0) return text;
   return text.slice(0, i) + text.slice(j + endMarker.length);
 }
+
+test("panel: from 641 px up the week's ledger is two independent flows — a tall line leaves no hole beside it", () => {
+  const css = fs.readFileSync(path.join(PUBLIC, "panel.css"), "utf8");
+  const m = css.match(/@media \(min-width: 641px\) \{\s*\.ledger \{([^}]*)\}\s*\.ledger li[^{]*\{([^}]*)\}/);
+  assert.ok(m, "the rule is scoped to 641 px and up: the phone layout keeps its single grid column");
+  assert.match(m[1], /columns: 2/);
+  assert.match(m[1], /overflow: hidden/, "clips the first rule of each column");
+  assert.match(m[2], /break-inside: avoid/, "a line is never cut between the two columns");
+  assert.match(css, /@media \(max-width: 640px\) \{[\s\S]*?\.ledger \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+});
