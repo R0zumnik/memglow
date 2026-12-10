@@ -494,3 +494,228 @@ Next, best first:
 4. Aliases written at note creation, judged on `search.unconfirmed` (16 episodes, hit@10 0%):
    the only place a vocabulary gain can show.
 5. Round 2.2 again when the set holds a few dozen post-split episodes.
+
+# Round 4 (2026-12-10)
+
+Fourth night, on 0.7.4. Same set, same split, same 573-note copy as round 3 (no new extraction:
+the set of 2026-12-09 is one day old); the label rule of round 3.0. The starting code gives the
+scorecard of `baseline-engine3-loop.json` to the digit. Four changes kept, all speed or tokens,
+and one of them corrected after the health bench caught what it cost elsewhere (round 4.7); one
+change reverted, two ideas counted and not built. No ranking change: every rank, score and
+excerpt is identical to 0.7.4, so there was nothing to confirm on the held-out part; the gate
+was the same ranks on all 173 episodes and no line of the scorecard worse. Scripts and runs are
+in `~/.memglow/eval/engine4-loop/`.
+
+**The machine.** Two other loops on the same two cores, load average 10 to 15 most of the night
+and 22 to 24 at the end. A CPU
+time measured twice moved by a factor of two (an edit: 19 ms, then 37 ms, same code). So every
+speed figure below comes from the old and the new code run one after the other, several times
+(`/tmp` copy of the tree before the change against the working tree), or from both in one
+process; and a profile is read as shares of the busy time, then turned into milliseconds with
+the CPU time of the loop it covers.
+
+## Round 4.1 — hub detection parses a note once per version of it: KEPT
+
+- **Hypothesis** (idea 1 of round 3). `memory_index_level` costs 140 to 400 ms because it runs
+  hub-spoke `detect()` over every note at each call. Round 3 left it alone: no transcript calls
+  it. What round 3 missed is that `memory_core` runs the same `detect()`, and its cache is
+  emptied by every write: the first session start after any edit paid it too (about ten session
+  starts and twelve edits a day in the production counters).
+- **Change.** `detect()` (lib/hub-spoke.js) keeps what a note says on its own (its lines, their
+  link targets, the hub it declares) for the object the caller hands in as `ref`; the memory
+  server passes the store's note, which is replaced when its file changes. Which targets exist
+  is still decided at each call. The server also keeps the set of hub titles for the store's
+  current version.
+- **Numbers.** `detect()` on the 573 notes, one note changed before each call, the 0.7.4 code and
+  the new one in one process (40 calls): median 104 → 25 ms, same report. (The first measure of
+  this round said 199 → 25: its "before" was this round's own code called without `ref`, which
+  parsed every note twice. See round 4.7.) In the server (one run of each code,
+  ten calls: orders of magnitude): `memory_core` after an edit 145 → 29 ms (7 ms when
+  `memory_index_level` was asked first); `memory_index_level` level 0 and 1 between two changes
+  237 and 159 → 1 ms. Same text at every level (hash compared).
+- **Self-critique.** The 25 ms that remain are the lines of every note copied and filtered at
+  each call (`detect()` hands out arrays a caller may change). The structure worker's `audit()`
+  calls `detect()` with its own records and does not pass `ref`: it runs once a day, and was
+  thought untouched. It was not: round 4.7.
+- **Lesson.** "Nobody calls this tool" was true and beside the point: the cost was in a function
+  two tools share. Look for who else calls the slow function before filing it as unused.
+
+## Round 4.2 — the weekly line of memory_core names only what happened: KEPT (small)
+
+- **Hypothesis** (the UX loop's leftover). "maintenance this week: 0 split, 0 structure fixes,
+  0 archived, 0 possible duplicates, 0 AI calls." is 25 tokens of zeros at every session start.
+- **Change.** A count of zero is not said; a week where nothing happened has no line. Two tests
+  pinned the old sentence and were rewritten; nothing reads the line but the model.
+- **Numbers.** Scorecard: `memory_core` 247 → 223 tokens, session start 2597 → 2573, nothing
+  else moved. On the production logs, the line as it would have read on each of the last 21
+  days: 19.9 → 17.9 tokens on average, and no change at all in the last two weeks.
+- **Self-critique.** The scorecard's 24 tokens are the best case: the eval starts a server whose
+  workers have done nothing. Where the workers are busy, as in production, the gain is two
+  tokens. Kept because it costs nothing and a new or quiet memory does get the 24.
+- **Lesson.** The eval's session start is a quiet server; production's is not. A token gain
+  measured on the scorecard has to be priced on the production logs before it is announced.
+
+## Round 4.3 — an edit carries the lookup maps over instead of rebuilding them: KEPT
+
+- **Hypothesis** (idea 2 of round 3, moved). Round 3 put "about 19 ms" on the first search
+  after a write and named the lookup maps and the hub resolver. Profiled over 150 edits, each
+  followed by two searches (the profile started after the start-up): the maps are rebuilt inside
+  the edit, not by the search. `data()` in the store (a sort of every note, then ten keys per
+  note pushed into four maps) was 11.7 to 13.4 ms of an edit of 20; the index update that the
+  next search pays is 8 to 9 ms, of which 3 to 5 tokenise the edited note.
+- **Change.** `carriedOver()` (lib/store/store.js). When the files are the same and each note
+  that was read again has the same lookup keys (path, permalink, title, slug) — what an edit of
+  the text does — the new note takes the place of the old one in the sorted list and in each
+  array that held it. Every position is checked before any is written; anything else (a note
+  added, removed, renamed, a title or a permalink changed) rebuilds as before.
+- **Numbers.** Maps after an edit 11.7 → 0.6 ms. `edit_note`, mean CPU, three pairs of runs of
+  120 edits: 20.5 / 19.9 / 27.4 → 12.1 / 16.6 / 11.5 ms (median 16 / 18 / 24 → 10 / 14 / 9).
+  After 80 edits through the server on the copy (append, prepend, frontmatter keys): all 80
+  carried over, maps equal to those of a server started from scratch on the same folder, 498
+  searches and 300 reads answer the same. The unit test does the same on a small folder and
+  checks that each kind of other change rebuilds.
+- **Tried and reverted:** the hub resolver built only when a note that declares a hub asks for
+  it. 1.8 ms saved per index update, but only for a note that is not a part, and 330 of the 573
+  notes are parts: nothing measurable on the edit loop. The patch is kept apart
+  (`round4-lazy-hub-resolver.patch`).
+- **Self-critique.** The maps are now changed in place: a caller that kept them across a write
+  would see the new notes. All four callers use them within one call. The first search after a
+  write is where it was (11 to 12 ms against 4 to 5 for the next one): what is left there is
+  tokenising the edited note and adjusting its terms, which is the work itself.
+- **Lesson.** Round 3 timed the search after the write and blamed the search. Profile the
+  pair: the cost of a write can sit in the write's own acknowledgement.
+
+## Round 4.4 — an excerpt splits the note once; the archive test is done once per note: KEPT
+
+- **Found with** a profile of the 243 searches of the set, warm, read as shares of the CPU time
+  (candidate 6, "anything the data shows"): 7.6% in the `lines` getter of a note and 6.7% in
+  `isArchiveNote()`. Neither is part of ranking. `note.lines` splits the whole body at each
+  access (lib/store/note.js says so, and says to read it once); the excerpt read it once per
+  line better than the one before, and once more at the end. `isArchiveNote()` was asked of
+  every scored note at every search and split the note's path each time.
+- **Change.** `snippet()` reads the lines once, and only when a line matched. The archive flag
+  is worked out with the note's index entry (`docOf`), which is rebuilt when the note changes.
+- **Numbers.** All 243 searches, CPU time per round (median of 5 rounds), old and new code in
+  turn: 3453 → 2971 ms, then 3032 → 2665 ms (−14% and −12%; the lowest round 3075 → 2815 and
+  2947 → 2518). Per search p50 11 → 9 ms. Same answers both times (one hash over every
+  answer); the snapshot test of 1863 excerpts passes unchanged.
+- **Self-critique.** A third pair, run while the tests of this very change were running, gave
+  less: 3258 → 3078 ms (−6%). What is left in a search, in shares: the excerpt's own pass over the body of the
+  ten notes of the page (19%), the score of each query term and its prefix forms in each
+  candidate (18%), observation searches (12%), the scoring loop (10%). All of it is the work
+  itself; the next gain would mean touching the scoring loop for one millisecond.
+- **Lesson.** A getter that computes hides its cost from the reader of the call site, even with
+  a warning in its own comment. In a profile, look for the cheap-looking names first.
+
+## Round 4.5 — a label rule for title searches: COUNTED, not built
+
+Idea 3 of round 3, on its own condition ("once there are more than two such labels"). The set
+holds 23 title searches, 16 of them scored: 14 are found at rank 1 (nine clicks, five blind
+reads of the note the title names) and the same two as in round 3 are misses whose label is
+noise (a title search followed by a blind read of another note). Two labels, as before. And
+the rule that comes to mind (compare the query with the title of the note used) would also
+throw out the five "MEMORY index" episodes that round 1 fixed: the title "MEMORY" holds one of
+the two words, not more than half. A rule tuned to spare those five would be fitted to five
+episodes. Not built; the two labels stay documented as noise (1.3 points of hit@10 on 157).
+
+- **Lesson.** A label rule needs enough labels to be wrong about. With two, read them and write
+  them down.
+
+## Round 4.6 — aliases written at note creation: CEILING MEASURED, not built
+
+- **Hypothesis** (idea 4 of rounds 2 and 3). The words that are in no note can only come from
+  aliases; judge them on `search.unconfirmed` (16 episodes, hit@10 0%).
+- **Counted first.** No engine change is needed to try: a frontmatter key such as `aliases:` is
+  already a search field (`meta`). So the ceiling was measured with an oracle: on a temporary
+  copy of the notes, the note used of each unconfirmed episode got as aliases the significant
+  words of the query it does not hold (11 notes changed, 58 words of the 84 the 16 queries
+  have: 1 to 7 per episode). An oracle reads the questions; no real alias writer can.
+- **Scores (the 16 episodes, by id).** hit@1 0 → 5, hit@3 0 → 9, hit@10 0 → 15; all 16 become
+  confirmed labels. The 157 others: 0 better, 2 worse (a note carrying seven borrowed words
+  takes a place on someone else's page). With the 16 back in the headline: strict 38.7 / 63.6 /
+  88.4 / 0.540 on 173 episodes.
+- **What it says.** The field works, and the ceiling is high only because the oracle wrote 69%
+  of each query into the note. Read one by one, the 16 are mostly not vocabulary: a question
+  about a shed light whose label is the note on the mixing valve, "VMC manual hold" labelled
+  with a security review. Three or four are words a writer could have guessed at creation
+  ("portail" for the gate, "assistant conversationnel" for the RAZ project), and those are
+  already found through phrasings (ranks 9, 10 and 3 today). A codename coined later ("hermes")
+  is in no alias written at creation.
+- **Verdict.** Nothing to build in the engine, and nothing this set can confirm: every alias it
+  could score would be written after reading the questions. The honest test is aliases written
+  blind (by the assistant when it creates a note, or by a maintenance worker, both of which
+  cost tokens at each session or each note), on notes created after the change, then
+  `search.unconfirmed` on the episodes recorded after that. Until then the measured facts are
+  two: `aliases:` in the frontmatter is searched today, and each stuffed note costs a little
+  elsewhere (2 episodes of 157).
+- **Lesson.** An oracle run is cheap and answers "could this ever show?" before anything is
+  built. Here it also showed that the question was about who writes, not about the engine.
+
+## Round 4.7 — bench/health.js finds what round 4.1 cost the structure worker: FIXED
+
+- **First attempt, under the night's load.** The working tree against a copy of 0.7.4 (`--vs`).
+  It stopped in the first run on a request that got no answer in 120 s (the 0.7.4 side had been
+  given 2 s of CPU in two minutes, load average 22 to 24). No figure came out of it. The first
+  full `npm test` of the round was lost the same way: 13 failures in tests that start a child
+  process or race a timer, then a hang, load average up to 58.
+- **Second attempt, on a quiet machine** (load 2 to 6), three runs of each side, a 90 s soak,
+  then the same again with the two sides swapped. Better in both orders: search under light
+  load p50 14.2 → 8.3 and 14.7 → 12.5 ms, a write in the soak p50 29.2 → 25.3 and 30.1 → 23.6
+  ms. Worse in both orders: the CPU of the 15 s after the first answer 1.01 → 1.10 and 1.02 →
+  1.12 s, and the soak's read p99 86 → 140 and 75 → 159 ms.
+- **Cause.** Round 4.1 asked `parsedOf()` twice per note: once for its lines, once for the hub
+  it declares. With `ref` the second call is a cache hit. Without `ref`, as in the structure
+  worker's `audit()`, nothing is kept, so every note was parsed twice at each `detect()`: about
+  100 ms more per call, three calls per scan, on the event loop while reads wait.
+- **Change.** `detect()` keeps each note's parse for the length of the call. The round 4.1 test
+  now counts how often a note's text is read without `ref` (6 times before, 3 now).
+- **Numbers.** `detect()` in one process: 0.7.4 104 ms, now 109 ms without `ref`, 25 ms with it.
+  Third run of the bench, 0.7.4 against the fixed code: CPU of the 15 s after the first answer
+  0.98 [0.90 – 1.01] against 1.00 [0.98 – 1.16] s; soak read p99 114 [102 – 116] against
+  125 [56 – 137] ms; write p50 21.8 → 18.7 ms; soak search p95 25.3 → 21.3 ms. No line
+  separates against the new code any more.
+- **Self-critique.** The soak's read p99 moved from 75 to 114 ms for the same 0.7.4 code
+  between two runs: it is too noisy to prove the fix by itself; the CPU line and the count of
+  reads do. Round 4.1's own check compared the new code with and without `ref`, so the doubled
+  path was its "before" and looked like a gain of 174 ms instead of 79.
+- **Lesson.** A cache makes the cached path fast and can make the uncached one slower; measure
+  the callers that do not use it, against the code before the change, not against the new code
+  with the switch off. And the bench that starts the whole server found in ten minutes what
+  four targeted measures had not looked at.
+
+## Where round 4 stopped (4 changes kept and 1 fix, 1 reverted, 2 ideas counted and not built)
+
+| | 0.7.4 | now |
+|---|---|---|
+| every search score (strict, family, phrasings, usage replay, excerpts) | — | identical, +0 −0 on 173 episodes |
+| session start, tokens (quiet server) | 2597 (memory_core 247) | 2573 (memory_core 223) |
+| the weekly line on the production logs, 21 days | 19.9 tokens | 17.9 tokens |
+| hub detection, one note changed, CPU | 104 ms | 25 ms (109 ms for a caller without `ref`) |
+| memory_core after an edit, CPU | 145 ms | 29 ms |
+| memory_index_level, levels 0 and 1, between two changes | 159–237 ms | 1 ms |
+| lookup maps after an edit, CPU | 11.7 ms | 0.6 ms |
+| edit_note, mean CPU (three pairs of runs) | 20.5 / 19.9 / 27.4 ms | 12.1 / 16.6 / 11.5 ms |
+| the 243 searches of the set, CPU per round (three pairs) | 3453 / 3032 / 3258 ms | 2971 / 2665 / 3078 ms |
+| bench/health.js, search under light load, p50 (three runs of the bench) | 14.2 / 14.7 / 10.4 ms | 8.3 / 12.5 / 9.9 ms |
+| bench/health.js, a write in the soak, p50 | 29.2 / 30.1 / 21.8 ms | 25.3 / 23.6 / 18.7 ms |
+
+Scorecard against the starting code: no regression, one line improved (session start); it was
+run before the fix of round 4.7, which changes no answer (same `detect()` report, tests). The
+private baseline of the round is `baseline-engine4-loop.json` (search, tokens and latency; the
+maintenance block was not run again, no change touches it).
+
+Stopped because the profiles have no cheap line left: what remains in an edit, a search and a
+session start is the work itself (tokenising the edited note, scoring, the excerpt's pass over
+the body). Next, best first:
+
+1. Run `bench/health.js --vs` with both orders as part of every round that touches speed, not
+   at the end: it is the only measure that starts the workers.
+2. Aliases written blind (round 4.6): a small set of notes created after the change, aliases
+   written without the questions, then `search.unconfirmed` on later episodes. The engine needs
+   nothing; the cost is tokens in a tool description or a worker's AI call.
+3. `detect()` for the structure worker's `audit()`: the same `ref` as round 4.1 would take about
+   80 ms out of each of its three passes over every note (0.8 s each); it runs at start-up and
+   once a day.
+4. The 25 ms left in hub detection: lines that hold no link copied at every call.
+5. From round 3, unchanged: round 2.2 again when the set holds a few dozen post-split
+   episodes; a label rule for title searches when there are more than two labels to judge.

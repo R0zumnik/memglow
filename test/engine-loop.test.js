@@ -148,3 +148,190 @@ test("round 3.3 (2026-12-09) — a write says which of its links resolve without
     assert.ok(srv.store.graph().outgoing instanceof Map);
   } finally { srv.close(); kb.cleanup(); }
 });
+
+test("round 4.1 (2026-12-10) — hub detection parses a note once per version of it, and a write still changes the hub list at once", async () => {
+  const hubSpoke = require("../lib/hub-spoke");
+  const mk = (id, text, ref) => ({ id, label: id, text, folder: "p", ...(ref ? { ref } : {}) });
+  const texts = {
+    hub: "# Hub\n\n- [[part-a]]\n- [[part-b]] and `[[not-a-link]]`\n",
+    "part-a": "---\npart_of: hub\n---\nUp: [[hub]]\n\nsee [[part-b]]\n",
+    "part-b": "Up: [[hub]]\n\ntext\n",
+    loner: "nothing here, [[hub]] is only cited\n",
+  };
+  const plain = () => Object.entries(texts).map(([id, t]) => mk(id, t));
+  const refs = Object.fromEntries(Object.keys(texts).map((id) => [id, {}]));
+  const withRefs = () => Object.entries(texts).map(([id, t]) => mk(id, t, refs[id]));
+  const strip = (r) => { const { _internal, ...rest } = r; return JSON.parse(JSON.stringify(rest)); };
+  const lines = (r) => [...r._internal.linesById].map(([id, l]) => [id, l]);
+  const first = hubSpoke.detect({ notes: withRefs() });
+  assert.deepStrictEqual(strip(first), strip(hubSpoke.detect({ notes: plain() })), "same report with and without `ref`");
+  assert.deepStrictEqual(first.hubs.map((h) => [h.id, h.subNotes]), [["hub", ["part-a", "part-b"]]]);
+  const again = hubSpoke.detect({ notes: withRefs() });
+  assert.deepStrictEqual(strip(again), strip(first));
+  assert.deepStrictEqual(lines(again), lines(first), "the lines handed to the callers are the same the second time");
+  assert.notStrictEqual(again._internal.linesById.get("hub"), first._internal.linesById.get("hub"), "and never the same arrays: a caller may change its own");
+  // The same `ref` with another text is parsed again (the text decides, the ref is only a handle).
+  texts["part-b"] = "No longer a part.\n";
+  assert.deepStrictEqual(strip(hubSpoke.detect({ notes: withRefs() })), strip(hubSpoke.detect({ notes: plain() })));
+  // A note that is not in this call no longer counts as a link target, whatever was parsed before.
+  delete texts["part-a"];
+  assert.deepStrictEqual(strip(hubSpoke.detect({ notes: withRefs() })), strip(hubSpoke.detect({ notes: plain() })));
+
+  // Round 4.7: without `ref` a note is still parsed once per call, not once per question asked of it
+  // (its text is read three times by one parse; the first version of this round read it six times).
+  let reads = 0;
+  const counted = Object.entries(texts).map(([id, t]) => ({ id, label: id, folder: "p", get text() { reads++; return t; } }));
+  assert.deepStrictEqual(strip(hubSpoke.detect({ notes: counted })), strip(hubSpoke.detect({ notes: plain() })));
+  assert.ok(reads <= 4 * counted.length, `${reads} reads of the text for ${counted.length} notes`);
+
+  // Through the server: the hub list of memory_index_level follows a write and a delete.
+  const { createMemoryServer } = require("../memory-server/memglow-memory-server");
+  const kb = makeKb();
+  kb.write("memory/MEMORY.md", "---\ntitle: MEMORY\npermalink: main/memory/memory\n---\n# Memory index\n\n## Work\n\n- [[Round Four Hub]] — a hub\n- [[Garden Project]] — a plain note\n");
+  const srv = createMemoryServer({ root: kb.root, readOnly: false, watch: false, pollMs: 0, maxFileBytes: 200 * 1024, fsync: false });
+  try {
+    const text = async (name, args) => (await srv.tools.call(name, args)).content[0].text;
+    await text("write_note", { title: "Round Four Hub", directory: "memory/projects", content: "# Round Four Hub\n\ntext\n" });
+    const level1 = () => text("memory_index_level", { level: 1 });
+    assert.strictEqual(await level1(), "## Work\n- Round Four Hub\n- Garden Project", "no hub yet: a group without one lists its entries");
+    await text("write_note", { title: "Round Four Part", directory: "memory/projects", content: "# Part\n\ntext\n", metadata: { part_of: "Round Four Hub" } });
+    assert.strictEqual(await level1(), "## Work\n- Round Four Hub", "the first call after the write sees the new part: one hub, shown alone");
+    assert.strictEqual(await level1(), await level1());
+    assert.match(await text("memory_core", { cwd: "/tmp/nowhere" }), /Work: Round Four Hub/);
+    await text("delete_note", { identifier: "main/memory/projects/round-four-part" });
+    assert.match(await level1(), /- Garden Project/, "and the first call after the delete forgets it");
+  } finally { srv.close(); kb.cleanup(); }
+});
+
+test("round 4.2 (2026-12-10) — the weekly line of memory_core names only what happened; a week with nothing has no line", () => {
+  const { createMemoryServer } = require("../memory-server/memglow-memory-server");
+  const { estimateTokens } = require("../lib/cost");
+  const kb = makeKb();
+  const weekly = (events) => {
+    const srv = createMemoryServer({ root: kb.root, watch: false, pollMs: 0, maxFileBytes: 200 * 1024 });
+    srv.autoSplit.recentEvents = () => events.split || [];
+    srv.structure.recentEvents = () => events.structure || [];
+    srv.archive.recentEvents = () => events.archive || [];
+    try {
+      const text = srv.tools.call("memory_core", {}).content[0].text;
+      return { text, line: text.split("\n").find((l) => l.startsWith("maintenance this week")) || null };
+    } finally { srv.close(); }
+  };
+  try {
+    const t = Date.now();
+    const quiet = weekly({});
+    assert.strictEqual(quiet.line, null, "nothing happened: no line");
+    assert.match(quiet.text, /\nmaintenance: 0 structure issues, 0 notes over threshold \(auto-split off, archive off\)\.\n$/, "the state line is untouched");
+    const one = weekly({ split: [{ t, kind: "split", note: "a", detail: "2 part(s): a-1, a-2" }] });
+    assert.strictEqual(one.line, "maintenance this week: 1 split, 1 AI call.", "a split is one AI call; fixes, archives and duplicates were zero and are not named");
+    const busy = weekly({
+      split: [{ t, kind: "split", note: "a", detail: "2 part(s): a-1, a-2" }, { t, kind: "split", note: "b", detail: "2 part(s): b-1, b-2" }],
+      structure: [{ t, kind: "fix", note: "c", detail: "R2 — moved on c.md" }],
+    });
+    assert.strictEqual(busy.line, "maintenance this week: 2 split, 1 structure fix, 2 AI calls.");
+    const before = "maintenance this week: 0 split, 0 structure fixes, 0 archived, 0 possible duplicates, 0 AI calls.\n";
+    assert.strictEqual(estimateTokens(quiet.text + before) - estimateTokens(quiet.text), 25, "what a quiet week used to cost at every session start");
+  } finally { kb.cleanup(); }
+});
+
+test("round 4.3 (2026-12-10) — after an edit the lookup maps are carried over, and are what a rebuild gives; any other change rebuilds", () => {
+  const fs = require("fs");
+  const path = require("path");
+  const s = setup({
+    "memory/twins/one.md": "---\ntitle: Twin\n---\nfirst twin\n",
+    "memory/twins/two.md": "---\ntitle: Twin\npermalink: main/memory/twins/second\n---\nsecond twin\n",
+    "memory/clash/a.md": "---\ntitle: Clash A\npermalink: main/memory/clash\n---\na\n",
+    "memory/clash/b.md": "---\ntitle: Clash B\npermalink: main/memory/clash\n---\nb\n",
+  });
+  // What a store started from scratch on the same folder holds: every map as key → paths, in order.
+  const shape = (st) => {
+    const d = st.lookup();
+    const map = (m) => [...m].map(([k, a]) => [k, a.map((n) => n.rel)]).sort((x, y) => (x[0] < y[0] ? -1 : 1));
+    return { list: d.list.map((n) => n.rel), byPermalink: map(d.byPermalink), byPath: map(d.byPath), byTitle: map(d.byTitle), bySlug: map(d.bySlug), collisions: d.collisions };
+  };
+  const check = (what) => {
+    const fresh = createStore({ root: s.kb.root, watch: false, pollMs: 0, maxFileBytes: 200 * 1024 }).start();
+    try { assert.deepStrictEqual(shape(s.store), shape(fresh), what); } finally { fresh.stop(); }
+    // No note of an earlier version is left anywhere in the maps.
+    const d = s.store.lookup(), current = new Set(d.list);
+    for (const m of [d.byPermalink, d.byPath, d.byTitle, d.bySlug]) for (const a of m.values()) for (const n of a) assert.ok(current.has(n), `${what}: a stale note for ${n.rel}`);
+    for (const n of d.list) assert.strictEqual(s.store.resolve(n.permalink).permalink, n.permalink);
+  };
+  let size = 0;
+  const change = (rel, text) => { s.kb.write(rel, text + "\n" + "x".repeat(++size) + "\n"); s.store.scan(); }; // another size each time: the scan sees it
+  try {
+    check("at start");
+    let maps = s.store.lookup().byTitle;
+    const carried = (what, yes) => { const now = s.store.lookup().byTitle; assert.strictEqual(now === maps, yes, what); maps = now; check(what); };
+
+    change("memory/people/bob.md", "Bob now plays tennis.\nHe is a friend of [[alice]].");
+    carried("the text of a note without frontmatter", true);
+    assert.match(s.store.resolve("bob").raw, /tennis/);
+    assert.deepStrictEqual(s.ids({ query: "tennis" }), ["main/memory/people/bob"], "the search sees the new text");
+    change("memory/twins/one.md", "---\ntitle: Twin\n---\nfirst twin, edited");
+    carried("one of two notes with the same title", true);
+    assert.match(s.store.resolve("Twin").raw, /first twin, edited/);
+    change("memory/clash/b.md", "---\ntitle: Clash B\npermalink: main/memory/clash\n---\nb, edited");
+    carried("one of two notes declaring the same permalink", true);
+    assert.strictEqual(s.store.collisions().length, 1);
+    change("memory/people/alice.md", fs.readFileSync(path.join(s.kb.root, "memory/people/alice.md"), "utf8").replace("status: active", "status: away"));
+    carried("a frontmatter key that is not a lookup key", true);
+    // Two notes edited before anyone asks: still carried over.
+    s.kb.write("memory/people/bob.md", "Bob, twice.\n" + "y".repeat(++size));
+    s.kb.write("memory/twins/two.md", "---\ntitle: Twin\npermalink: main/memory/twins/second\n---\nsecond twin, edited\n" + "y".repeat(++size));
+    s.store.scan();
+    carried("two notes edited in one scan", true);
+
+    change("memory/twins/one.md", "---\ntitle: Twin no more\n---\nfirst twin");
+    carried("a title changed", false);
+    assert.strictEqual(s.store.resolve("Twin").rel, "memory/twins/two.md");
+    change("memory/people/bob.md", "---\npermalink: main/memory/people/robert\n---\nBob.");
+    carried("a permalink declared", false);
+    change("memory/people/carol.md", "Carol is new.");
+    carried("a note added", false);
+    fs.rmSync(path.join(s.kb.root, "memory/people/carol.md"));
+    s.store.scan();
+    carried("a note removed", false);
+    fs.renameSync(path.join(s.kb.root, "memory/twins/two.md"), path.join(s.kb.root, "memory/twins/deux.md"));
+    s.store.scan();
+    carried("a note renamed", false);
+    change("memory/twins/deux.md", "---\ntitle: Twin\npermalink: main/memory/twins/second\n---\nsecond twin, edited again");
+    carried("and the next edit is carried over again", true);
+  } finally { s.done(); }
+});
+
+test("round 4.4 (2026-12-10) — an excerpt splits the note into lines once at most; the archive discount is read from the note's index entry", () => {
+  const { snippet, isArchiveNote } = require("../lib/store/search");
+  const body = "Up: [[Garden Project]] — split on tomatoes\n\n" + Array.from({ length: 40 }, (_, i) => `line ${i} about tomatoes${i % 7 === 0 ? " and watering" : ""}`).join("\n") + "\nthe watering of tomatoes in august\n";
+  const s = setup({
+    "memory/projects/tomatoes.md": "---\ntitle: Tomatoes\n---\n" + body,
+    "memory/archive/tomatoes-2019.md": "---\ntitle: Tomatoes\n---\n" + body,
+    "memory/projects/tomatoes-archive.md": "---\ntitle: Tomatoes\n---\n" + body,
+    "memory/projects/tomatoes-old.md": "---\ntitle: Tomatoes\nstatus: archived\n---\n" + body,
+  });
+  try {
+    const note = s.store.resolve("main/memory/projects/tomatoes");
+    let reads = 0;
+    const counted = Object.create(note, { lines: { get() { reads++; return note.lines; } } });
+    assert.strictEqual(snippet(counted, ["tomatoes", "watering", "august"]), snippet(note, ["tomatoes", "watering", "august"]));
+    assert.strictEqual(reads, 1, "many lines match, each better than the one before: still one split");
+    assert.match(snippet(note, ["tomatoes", "watering", "august"]), /watering of tomatoes in august/);
+    reads = 0;
+    assert.strictEqual(snippet(counted, ["zzzabsent"]), "");
+    assert.strictEqual(reads, 0, "no line matches: no split at all");
+    assert.strictEqual(snippet(note, ["garden"]), snippet(counted, ["garden"]), "the breadcrumb as a last resort, as before");
+
+    // Same text four times: against a search without the discount, the live note keeps its score
+    // and the three archive-like ones (folder, slug, status) get 0.6 of theirs.
+    const scores = (engine) => new Map(engine.search({ query: "tomatoes watering" }).results.map((h) => [h.note.permalink, h.score]));
+    const on = scores(s.engine), off = scores(createSearch(s.store, null, null, 1));
+    let archived = 0;
+    for (const [permalink, score] of off) {
+      const isArchive = isArchiveNote(s.store.resolve(permalink));
+      if (isArchive) archived++;
+      assert.ok(Math.abs(on.get(permalink) - score * (isArchive ? 0.6 : 1)) < 1e-9, permalink);
+    }
+    assert.strictEqual(archived, 3);
+    assert.strictEqual(s.ids({ query: "tomatoes watering" })[0], "main/memory/projects/tomatoes");
+  } finally { s.done(); }
+});
