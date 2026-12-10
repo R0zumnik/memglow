@@ -354,3 +354,14 @@ test("the layout stops when it has cooled, not after 15 s of wall clock (a slow 
   assert.ok(/cooldownTime:\{default:15e3/.test(vendor), "library default: 15 s — the one this change switches off");
   assert.ok(/d3AlphaMin>0&&[\w$]+\.d3ForceLayout\.alpha\(\)<[\w$]+\.d3AlphaMin\?\([\w$]+\.engineRunning=!1,[\w$]+\.onEngineStop\(\)\)/.test(vendor), "library stops under d3AlphaMin");
 });
+
+test("a gesture takes the camera from a flight in progress (the first pinch of a first visit is not undone)", () => {
+  const js = read("public/app.js");
+  const start = js.split('controles.addEventListener("start", function() {')[1].split("});")[0];
+  assert.match(start, /cadrageAuto = false;\s*prendreCamera\(\);/, "every gesture start: no more automatic framing, and the flight in progress is cut");
+  const fn = js.split("function prendreCamera() {")[1].split("\n  }")[0];
+  assert.match(fn, /graphe\.cameraPosition\(\{ x: p\.x, y: p\.y, z: p\.z \}, \{ x: c\.x, y: c\.y, z: c\.z \}, 0\);/, "the camera stays where it is, no duration");
+  // It leans on the vendored library ending its flights when a new position is asked (and on a 0 duration being applied at once).
+  const vendor = read("public/vendor/memglow-graph.js");
+  assert.ok(/povPosTween\)===null\|\|[\w$]+===void 0\|\|[\w$]+\.end\(\),\([\w$]+=[\w$]+\.povTgtTween\)===null\|\|[\w$]+===void 0\|\|[\w$]+\.end\(\),![\w$]+\)[\w$]+\([\w$]+\),[\w$]+\([\w$]+\);else/.test(vendor), "library: cameraPosition ends the flights in progress, then sets the position when the duration is 0");
+});
