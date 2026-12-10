@@ -983,3 +983,14 @@ a.bn-btn { text-decoration: none; }
     z-index: 1;
   }
 }
+
+/* ==========================================================================
+   CHIPS — phone only, last in the file (see TOUCH). Themes, the magnifier and the gear now sit at
+   the bottom of the tile, over the busiest part of the graph, with a background that let 45 % of
+   the bubbles through: their label was read against whatever glowed behind. Nearly opaque here
+   (the graph still tints them a little), in both background presets.
+   ========================================================================== */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .mem-chip, .mem-icon-btn, .mem-options > summary { background: rgba(4, 18, 15, 0.92); border-color: rgba(234, 244, 240, 0.4); }
+  .mem-stage--clair .mem-chip, .mem-stage--clair .mem-icon-btn, .mem-stage--clair .mem-options > summary { background: rgba(255, 255, 255, 0.94); border-color: rgba(16, 36, 31, 0.45); }
+}
