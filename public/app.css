@@ -97,6 +97,9 @@ a { color: var(--bn-accent-teal); }
 }
 .mem-astuce[hidden] { display: none; }
 .mem-astuce--part { opacity: 0; }
+/* On "Light" the dark pill was the one dark slab on a pale stage: there it is the white glass of
+   the legend and of the search field, with their dark ink. */
+.mem-stage--clair .mem-astuce { background: rgba(255, 255, 255, .8); border-color: rgba(16, 36, 31, .3); color: #10241F; }
 @media not ((hover: hover) and (pointer: fine)) { .mem-astuce { display: none; } }
 @media (max-width: 640px), (max-height: 500px) and (orientation: landscape) { .mem-astuce { display: none; } }
 @media (prefers-reduced-motion: reduce) { .mem-astuce { transition: none; } }
@@ -993,15 +996,20 @@ a.bn-btn { text-decoration: none; }
    SHEET CLOSE — phone only, last in the file (see TOUCH). "Close settings" was the first line of
    the sheet, at the top of a 70 % sheet: the one control of the phone layout still out of the
    thumb's reach. It is the last child now and sticks to the bottom right of the sheet while the
-   sliders scroll under it — same place, size and look as "Close" on a note.
+   sliders scroll under it — same size and look as "Close" on a note.
+   As a button in the corner it hid the right end of one row at a time — the slider or the select,
+   the very thing the row is for — while the row's label stayed in view. It is the foot of the
+   sheet now: as wide as the rows, on a strip of the sheet's own surface (three flat shadows:
+   around it, down to the screen edge, and a soft one above), so a row scrolls out under it
+   whole, as it does at the top edge of the sheet.
    ========================================================================== */
 @media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
   .mem-options__corps > .mem-options__fermer {
     order: 99;
     position: sticky;
     bottom: calc(var(--bn-space-3) + env(safe-area-inset-bottom, 0px));
-    align-self: flex-end;
-    min-width: 96px;
+    align-self: stretch;
+    justify-content: center;
     min-height: 48px;
     margin-top: var(--bn-space-2);
     font-size: 16px;
@@ -1009,7 +1017,7 @@ a.bn-btn { text-decoration: none; }
     background: var(--bn-accent-teal);
     border-color: var(--bn-accent-teal);
     color: var(--bn-accent-teal-ink);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 0 0 var(--bn-space-4) var(--bn-surface-elevated), 0 48px 0 var(--bn-space-4) var(--bn-surface-elevated), 0 -14px 10px 6px var(--bn-surface-elevated);
     z-index: 1;
   }
 }

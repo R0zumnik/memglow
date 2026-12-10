@@ -442,6 +442,48 @@ test("seen from close, a big bubble keeps its theme's colour instead of burning 
   [[0, 30, seuil], [NaN, 30, seuil], [0.7, NaN, seuil], [0.7, 30, 0]].forEach((a) => assert.strictEqual(M.teinteProche(...a), 1));
 });
 
+test("the name of a note an assistant touches keeps a readable height on screen", () => {
+  assert.strictEqual(M.NOM_CIBLE_H, 5.8, "world height: as it was, so a close view is unchanged");
+  assert.ok(M.NOM_CIBLE_PX >= 13 && M.NOM_CIBLE_PX <= 16);
+  const tan = Math.tan(25 * Math.PI / 180), H = 576, px = (h, d) => h * (H / 2) / (d * tan);
+  assert.ok(px(5.8, 1232) < 3.1, "it was 3 px tall at the opening view");
+  assert.ok(close(px(M.hauteurNom(M.NOM_CIBLE_H, M.NOM_CIBLE_PX, 1232, tan, H), 1232), M.NOM_CIBLE_PX, 1e-6), "now at its floor");
+  assert.strictEqual(M.hauteurNom(M.NOM_CIBLE_H, M.NOM_CIBLE_PX, 90, tan, H), 5.8, "from close (a note open): its world size");
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  const maj = src.split("function majCibles(t) {")[1].split("\n  }\n")[0];
+  assert.match(maj, /hauteurNom\(NOM_CIBLE_H, NOM_CIBLE_PX, Math\.hypot\(n\.x - cp\.x, n\.y - cp\.y, n\.z - cp\.z\), tanC, hVue\)/);
+  assert.match(maj, /o\.nom\.scale\.set\(hC \* o\.nom\.userData\.ratio, hC, 1\);/);
+});
+
+test("seen from close a bubble is shaded like a ball; at the opening view nothing changes", () => {
+  [0, 2.4, 5.4, 6, NaN, -3].forEach((px) => assert.strictEqual(M.ombreProche(px), 0, "no shade at " + px + " px: every bubble of the opening view"));
+  assert.strictEqual(M.ombreProche(20), 1);
+  assert.strictEqual(M.ombreProche(80), 1);
+  assert.ok(M.ombreProche(9) > 0 && M.ombreProche(9) < M.ombreProche(13) && M.ombreProche(13) < 1, "eased in");
+  assert.strictEqual(M.ombreNiveau(1), 1, "full light on top");
+  assert.strictEqual(M.ombreNiveau(0.7), 1, "and on the upper part");
+  assert.ok(close(M.ombreNiveau(0), 0.3), "the underside keeps 30 % of the light");
+  for (let h = 0; h <= 1; h += 0.05) assert.ok(M.ombreNiveau(h) <= 1 && M.ombreNiveau(h) >= 0.3 && M.ombreNiveau(h) <= M.ombreNiveau(h + 0.05), "never brighter than the colour, monotonic");
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.match(src, /m\.material\.aoMapIntensity = 0;/, "a new bubble starts unshaded");
+  assert.match(src, /var om = ombreProche\(pxR\);/);
+});
+
+test("a note open: the threads that do not touch it step back, its own stand out", () => {
+  assert.strictEqual(M.filNoteOuverte(0.07, null, false), 0.07, "no note open: as it was");
+  assert.strictEqual(M.filNoteOuverte(0.07, null, true), 0.07);
+  assert.ok(Math.abs(M.filNoteOuverte(0.3, "a", false) - 0.105) < 1e-9, "a thread elsewhere keeps about a third of its ink");
+  assert.strictEqual(M.filNoteOuverte(0.07, "a", true), 0.4, "a thread of the open note is drawn clearly");
+  assert.strictEqual(M.filNoteOuverte(0.6, "a", true), 0.6, "and never dimmed");
+  assert.strictEqual(M.filNoteOuverte(0, "a", true), 0, "links at rest hidden, or a masked theme: still hidden");
+  assert.ok(M.filNoteOuverte(0.07, "a", true) > 3 * M.filNoteOuverte(0.3, "a", false), "the open note's threads outweigh the strongest resting thread elsewhere");
+  // Wiring: the shared threads object reads it, and both ends of a note's life mark the threads dirty.
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.match(src, /filNoteOuverte\(l\.__nappe, noteOuverte, a\.id === noteOuverte \|\| b\.id === noteOuverte\)/);
+  assert.match(src, /noteOuverte = id;\s*nappeSale = true;\s*passeReduite\(\);/, "and under reduced motion a still pass draws it");
+  assert.match(src, /noteOuverte = null;\s*nappeSale = true;\s*passeReduite\(\);/);
+});
+
 test("zoomed out, the resting threads thin out with the graph's size on screen: no pale mat", () => {
   assert.strictEqual(M.densiteLiens(874, 290), 1, "the opening view of the reference graph: as it was");
   assert.strictEqual(M.densiteLiens(874, 600), 1, "closer: as it was");
@@ -495,11 +537,27 @@ test("first visit, with a mouse: one short line of words on the stage, in every 
   assert.match(rule, /background: rgba\(4, 18, 15, \.78\)/);
   assert.match(rule, /color: #EAF4F0/);
   for (const tint of [[11, 43, 37], [212, 230, 218], [255, 255, 255]]) assert.ok(ratio(ink, pill.map((v, i) => v * a + tint[i] * (1 - a))) >= 4.5, "tint " + tint);
+  // On "Light": dark ink on white glass, like the legend there — over the preset's tints and over the darkest thing a bubble can be.
+  const clair = css.match(/\n\.mem-stage--clair \.mem-astuce \{([^}]*)\}/)[1];
+  assert.match(clair, /background: rgba\(255, 255, 255, \.8\)/);
+  assert.match(clair, /color: #10241F/);
+  assert.ok(css.indexOf(".mem-stage--clair .mem-astuce {") > css.indexOf("\n.mem-astuce {"), "after the base rule");
+  for (const tint of [[212, 230, 218], [243, 249, 246], [0, 0, 0]]) assert.ok(ratio([16, 36, 31], [255, 255, 255].map((v, i) => v * 0.8 + tint[i] * 0.2)) >= 7, "Light, behind the glass: " + tint);
   // Gone at the first press or wheel turn on the graph, and when a note opens (it would sit over a close view).
   const js = fs.readFileSync(path.join(pub, "app.js"), "utf8");
   assert.match(js, /el\.addEventListener\("pointerdown", retirerAstuce, true\)/);
   assert.match(js, /el\.addEventListener\("wheel", retirerAstuce, \{ capture: true, passive: true \}\)/);
   assert.match(js.split("function ouvrir(id, viser, diffId) {")[1].slice(0, 300), /if \(retirerAstuce\) retirerAstuce\(\);/);
+  // At the bottom of the stage — or of what shows of it when its bottom is under the fold.
+  assert.strictEqual(M.basAstuce({ haut: 101, bas: 679, vue: 800, marge: 16, hauteur: 32 }), 16, "the whole stage on screen: where it always was");
+  assert.strictEqual(M.basAstuce({ haut: 596, bas: 1174, vue: 800, marge: 16, hauteur: 32 }), 390, "themes tile above, 1280 × 800: 16 px above the fold");
+  assert.strictEqual(M.basAstuce({ haut: 865, bas: 1443, vue: 800, marge: 16, hauteur: 32 }), 16, "the stage wholly under the fold: left alone");
+  assert.strictEqual(M.basAstuce({ haut: 750, bas: 1328, vue: 800, marge: 16, hauteur: 32 }), 16, "50 px of stage on screen: no room for the line");
+  assert.strictEqual(M.basAstuce({ haut: -300, bas: 278, vue: 800, marge: 16, hauteur: 32 }), 16, "scrolled past: bottom of the stage");
+  assert.strictEqual(M.basAstuce(null), 16);
+  assert.strictEqual(M.basAstuce({ haut: NaN, bas: 1, vue: 2 }), 16);
+  assert.match(js, /window\.addEventListener\("scroll", placerAstuce, \{ passive: true \}\)/);
+  assert.match(js, /window\.removeEventListener\("scroll", placerAstuce\)/, "nothing listens once the line is gone");
   // Very short, everywhere.
   for (const code of ["en", "fr", "de", "es", "pt-BR", "ja", "ko", "zh-CN"]) {
     const t = JSON.parse(fs.readFileSync(path.join(pub, "i18n", code + ".json"), "utf8"))["stage.hint"];
