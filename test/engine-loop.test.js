@@ -177,6 +177,13 @@ test("round 4.1 (2026-12-10) — hub detection parses a note once per version of
   delete texts["part-a"];
   assert.deepStrictEqual(strip(hubSpoke.detect({ notes: withRefs() })), strip(hubSpoke.detect({ notes: plain() })));
 
+  // Round 4.7: without `ref` a note is still parsed once per call, not once per question asked of it
+  // (its text is read three times by one parse; the first version of this round read it six times).
+  let reads = 0;
+  const counted = Object.entries(texts).map(([id, t]) => ({ id, label: id, folder: "p", get text() { reads++; return t; } }));
+  assert.deepStrictEqual(strip(hubSpoke.detect({ notes: counted })), strip(hubSpoke.detect({ notes: plain() })));
+  assert.ok(reads <= 4 * counted.length, `${reads} reads of the text for ${counted.length} notes`);
+
   // Through the server: the hub list of memory_index_level follows a write and a delete.
   const { createMemoryServer } = require("../memory-server/memglow-memory-server");
   const kb = makeKb();
