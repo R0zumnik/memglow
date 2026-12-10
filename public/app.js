@@ -663,6 +663,25 @@ function teinteProche(lum, pxRayon, seuil) {
   return 1 + (cible - 1) * u * u * (3 - 2 * u);
 }
 
+/* ...and it is a ball, not a disc. Under the glow’s threshold a big bubble is one flat colour: a
+   matte disc among glowing dots. Seen from close it takes a soft shade — full light on its upper
+   part, down to OMBRE_BAS of it underneath, as if lit from above (ombreNiveau: the share of light
+   at a height from 0, the bottom, to 1, the top). ombreProche is how much of that shade a bubble
+   takes: none under PROCHE_PX_MIN px of radius — every bubble of the opening view is drawn as it
+   always was — then eased in up to PROCHE_PX_MAX, like teinteProche. Never brighter than the
+   colour itself, so the shade cannot push a bubble back over the glow’s threshold. Pure. */
+var OMBRE_BAS = 0.3, OMBRE_PLEIN = 0.62;
+function ombreNiveau(h) {
+  if (!(h < OMBRE_PLEIN)) return 1;
+  var u = Math.max(0, h) / OMBRE_PLEIN;
+  return OMBRE_BAS + (1 - OMBRE_BAS) * u * u * (3 - 2 * u);
+}
+function ombreProche(pxRayon) {
+  if (!(pxRayon > PROCHE_PX_MIN)) return 0;
+  var u = Math.min(1, (pxRayon - PROCHE_PX_MIN) / (PROCHE_PX_MAX - PROCHE_PX_MIN));
+  return u * u * (3 - 2 * u);
+}
+
 /* The first-visit line of words on the stage ("Drag to turn · scroll to zoom · click a note"):
    shown only when it can teach something — no camera saved for this view (nobody has moved it),
    never dismissed in this browser, a mouse, and not the phone layout. Pure. */
@@ -1352,7 +1371,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, distanceVisee, VISEE_DISTANCE, teinteProche, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, distanceVisee, VISEE_DISTANCE, teinteProche, ombreProche, ombreNiveau, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
@@ -1600,6 +1619,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     // vanish into it.
     var opaciteBase = estClair ? 0.78 : 0.55, opaciteGamme = estClair ? 0.22 : 0.45;
     var m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c.clone(), transparent: true, opacity: opaciteBase + opaciteGamme * e }));
+    // Shaded when seen from close (ombreProche); strength 0 = drawn exactly as before. Not the index.
+    if (!estIndex) {
+      m.material.aoMap = textureOmbre();
+      m.material.aoMapIntensity = 0;
+    }
     var r = rayonNote({ estIndex, mode: modeTaille, degre: degre[n.id], jetons: n.tokens, facteur });
     m.scale.setScalar(r);
     m.userData.rayon = r;
@@ -1675,6 +1699,25 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     return g;
   }
   var ADDITIF = 2; // THREE.AdditiveBlending (the constant is not exported by the bundle)
+  // The shade of a bubble seen from close (ombreNiveau): one column of greys, top row = top of the
+  // sphere, read by every note’s material as an occlusion map whose strength is 0 until the
+  // bubble is big on screen (vivre). Data, not a colour: no colour space declared.
+  var texOmbre = null;
+  function textureOmbre() {
+    if (texOmbre) return texOmbre;
+    var c = document.createElement("canvas"), N = 64;
+    c.width = 2;
+    c.height = N;
+    var ctx = c.getContext("2d");
+    for (var y = 0; y < N; y++) {
+      var g = Math.round(255 * ombreNiveau(1 - y / (N - 1)));
+      ctx.fillStyle = "rgb(" + g + "," + g + "," + g + ")";
+      ctx.fillRect(0, y, 2, 1);
+    }
+    texOmbre = new THREE.CanvasTexture(c);
+    texOmbre.minFilter = THREE.LinearFilter;
+    return texOmbre;
+  }
   var texHalo = null;
   function textureHalo() {
     if (texHalo) return texHalo;
@@ -1981,11 +2024,16 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         // Seen from close, a bubble wider than the glow's blur keeps its colour (teinteProche).
         // Not the index: the "sun" is meant to burn. The colour is rebuilt from its base on the
         // next frame (above), so the factor never accumulates.
-        if (bloom && !n.__halo && dist > 0 && tanDemi > 0) {
+        if (!n.__halo && dist > 0 && tanDemi > 0) {
           var pxR = m.scale.x * (H / 2) / (dist * tanDemi);
-          if (pxR > PROCHE_PX_MIN) {
+          if (bloom && pxR > PROCHE_PX_MIN) {
             var kP = teinteProche(0.2126 * mat.color.r + 0.7152 * mat.color.g + 0.0722 * mat.color.b, pxR, bloom.threshold);
             if (kP < 1) mat.color.multiplyScalar(kP);
+          }
+          // ...and its shade (ombreProche): a ball, not a matte disc. On every background.
+          if (mat.aoMap) {
+            var om = ombreProche(pxR);
+            if (mat.aoMapIntensity !== om) mat.aoMapIntensity = om;
           }
         }
         if (n.__halo) n.__halo.material.opacity = 0.36 + 0.06 * Math.sin(t * 7e-4) + 0.2 * act;
