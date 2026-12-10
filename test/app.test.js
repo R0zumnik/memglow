@@ -442,6 +442,20 @@ test("seen from close, a big bubble keeps its theme's colour instead of burning 
   [[0, 30, seuil], [NaN, 30, seuil], [0.7, NaN, seuil], [0.7, 30, 0]].forEach((a) => assert.strictEqual(M.teinteProche(...a), 1));
 });
 
+test("seen from close a bubble is shaded like a ball; at the opening view nothing changes", () => {
+  [0, 2.4, 5.4, 6, NaN, -3].forEach((px) => assert.strictEqual(M.ombreProche(px), 0, "no shade at " + px + " px: every bubble of the opening view"));
+  assert.strictEqual(M.ombreProche(20), 1);
+  assert.strictEqual(M.ombreProche(80), 1);
+  assert.ok(M.ombreProche(9) > 0 && M.ombreProche(9) < M.ombreProche(13) && M.ombreProche(13) < 1, "eased in");
+  assert.strictEqual(M.ombreNiveau(1), 1, "full light on top");
+  assert.strictEqual(M.ombreNiveau(0.7), 1, "and on the upper part");
+  assert.ok(close(M.ombreNiveau(0), 0.3), "the underside keeps 30 % of the light");
+  for (let h = 0; h <= 1; h += 0.05) assert.ok(M.ombreNiveau(h) <= 1 && M.ombreNiveau(h) >= 0.3 && M.ombreNiveau(h) <= M.ombreNiveau(h + 0.05), "never brighter than the colour, monotonic");
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.match(src, /m\.material\.aoMapIntensity = 0;/, "a new bubble starts unshaded");
+  assert.match(src, /var om = ombreProche\(pxR\);/);
+});
+
 test("a note open: the threads that do not touch it step back, its own stand out", () => {
   assert.strictEqual(M.filNoteOuverte(0.07, null, false), 0.07, "no note open: as it was");
   assert.strictEqual(M.filNoteOuverte(0.07, null, true), 0.07);
