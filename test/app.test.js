@@ -452,6 +452,9 @@ test("zoomed out, the resting threads thin out with the graph's size on screen: 
   assert.ok(M.densiteLiens(3000, 267) < 0.5, "a big memory is thinned at the opening view already");
   assert.ok(M.densiteLiens(874, 100) <= M.densiteLiens(874, 150), "monotonic");
   [[0, 100], [874, 0], [NaN, NaN], [-1, 50]].forEach(([n, r]) => assert.strictEqual(M.densiteLiens(n, r), 1));
+  // Light: dark threads on a pale ground do not whiten, and thinned they vanish — left as they were.
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.match(src, /if \(nappe && !estClair\) fils = densiteLiens\(nappeNb, rayonPx\);/);
 });
 
 test("landmark notes are dealt by theme, in turns: no theme takes them all, none is left without a name", () => {
