@@ -116,6 +116,20 @@ test("teinteLisible: darkens a colour for Light, same hue, leaves everything els
     .forEach((hex) => assert.ok(contrast(lum(hex), bg) >= 3, hex + " reads against the Light background"));
 });
 
+test("Light: a sub-theme name is text, in a darker shade of its theme than the bubbles", () => {
+  const contrast = (l1, l2) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  // The name sits on a 78 %-white backing over the Light background: at least as bright as the darkest tint.
+  const fond = lum(M.FONDS.clair.bord), plaque = 0.78 + 0.22 * fond;
+  ["#2EE89B", "#8FA8FF", "#FFB86B", "#4FD1E0", "#7E948D"].forEach((hex) => {
+    const bulle = M.teinteLisible(hex, true), nom = M.teinteLisible(bulle, true, M.ENCRE_NOM_CLAIR);
+    assert.ok(contrast(lum(nom), plaque) >= 4.5, hex + " as a name: " + contrast(lum(nom), plaque).toFixed(2));
+    assert.ok(lum(nom) <= lum(bulle), "never lighter than the bubble");
+    assert.strictEqual(M.teinteLisible(hex, false, M.ENCRE_NOM_CLAIR), hex, "dark presets: the theme colour as it is");
+  });
+  const js = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.ok(/spriteTexte\(n\.label, teinteLisible\(COULEUR\[n\.theme\] \|\| COULEUR\.autre, estClair, ENCRE_NOM_CLAIR\)/.test(js), "the sub-theme names use it");
+});
+
 test("CIBLE_COULEUR_CLAIR and COULEUR_CLAIR_INDEX: same hue family as the dark presets, dark enough to read", () => {
   const contrast = (l1, l2) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
   const bg = lum(M.FONDS.clair.centre);

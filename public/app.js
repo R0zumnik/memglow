@@ -757,6 +757,7 @@ function luminanceRelative(r, g, b) {
    at or under `max` (default 0.24, ≈3.4:1 against Light's brightest tint). Left unchanged outside
    "clair" mode, already-dark colours, or an unparsable hex. Pure, no THREE, no DOM: notes, links,
    comets, sub-theme bubbles and the 3D legend all go through it (see the rendering code below). */
+var ENCRE_NOM_CLAIR = 0.15;
 function teinteLisible(hex, clair, max) {
   if (!clair || typeof hex !== "string") return hex;
   var m = /^#?([0-9a-fA-F]{6})$/.exec(hex.trim());
@@ -1218,7 +1219,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, densiteLointaine, dureeComete, niveauLien, ecrireNappe, creerCollision,
-  margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, opaciteNom, masquesValides, RAYON_INDEX,
+  margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
   JOURNAL_ACTION_KEYS, SOURCE_LABELS, SOURCE_TRANSLATED_KEYS, CHANNEL_LABELS, CHANNEL_TRANSLATED_KEYS, formatJournalLine, VIEW_SETTINGS, settingsToLocal, settingsFromLocal,
@@ -1526,7 +1527,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     n.__mesh = m;
     var g = new THREE.Group();
     g.add(m);
-    var s = spriteTexte(n.label, COULEUR[n.theme] || COULEUR.autre, 30, 700, 4.4, estClair ? "rgba(255,255,255,0.78)" : "rgba(3,14,11,0.62)");
+    // On "Light" the name is text, not a bubble: a darker shade of the theme's colour than the
+    // bubble's (ENCRE_NOM_CLAIR: about 5:1 on its white backing, where the bubble tint gives 3.4:1).
+    var s = spriteTexte(n.label, teinteLisible(COULEUR[n.theme] || COULEUR.autre, estClair, ENCRE_NOM_CLAIR), 30, 700, 4.4, estClair ? "rgba(255,255,255,0.78)" : "rgba(3,14,11,0.62)");
     s.position.y = r + 3.6;
     s.userData.ratio = s.scale.x / s.scale.y;
     s.userData.h = 4.4;
