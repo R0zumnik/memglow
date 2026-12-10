@@ -224,7 +224,19 @@ test("mobile: a tap beside a bubble opens the note nearest to the finger", () =>
   assert.match(src, /onNodeClick\(function\(n, ev\) \{\s*if \(ev && ev\.pointerType === "touch"\) toucher\(n, ev\);\s*else cliquerNoeud\(n\);/);
   assert.match(src, /onLinkClick\(function\(l, ev\) \{[^}]*if \(ev && ev\.pointerType === "touch"\) toucher\(null, ev\);/);
   assert.match(src, /onBackgroundClick\(function\(ev\) \{\s*if \(ev && ev\.pointerType === "touch"\) toucher\(null, ev\);\s*else cliquerFond\(\);/);
-  assert.match(src, /function toucher\(n, ev\) \{\s*var sous = noteSousLeDoigt\(ev\);\s*if \(sous\) \{ cliquerNoeud\(sous\); return; \}/);
+  assert.match(src, /function toucher\(n, ev\) \{\s*var sous = viseDoigt\(vise, ev\) \|\| noteSousLeDoigt\(ev\);\s*vise = null;\s*if \(sous\) \{ cliquerNoeud\(sous\); return; \}/);
+});
+
+test("mobile: a tap opens the note the finger came down on, even if the layout moved it before the tap is reported", () => {
+  const note = { id: "a" };
+  const down = { id: 7, x: 100, y: 200, note };
+  assert.strictEqual(app.viseDoigt(down, { pointerId: 7, clientX: 103, clientY: 198 }), note, "same finger, lifted where it came down");
+  assert.strictEqual(app.viseDoigt(down, { pointerId: 8, clientX: 100, clientY: 200 }), null, "another finger: look again");
+  assert.strictEqual(app.viseDoigt(down, { pointerId: 7, clientX: 130, clientY: 200 }), null, "the finger travelled: look again");
+  assert.strictEqual(app.viseDoigt({ id: 7, x: 100, y: 200, note: null }, { pointerId: 7, clientX: 100, clientY: 200 }), null, "nothing under it when it came down: look again");
+  assert.strictEqual(app.viseDoigt(null, { pointerId: 7, clientX: 100, clientY: 200 }), null);
+  const src = read("public/app.js");
+  assert.match(src, /el\.addEventListener\("pointerdown", function\(ev\) \{\s*vise = ev\.pointerType === "touch"[^;]*noteSousLeDoigt\(ev\) \} : null;\s*\}, true\);/, "taken at pointerdown, touch only, before the library's own handlers");
 });
 
 test("mobile: a long list of the Memory cost tile folds to five rows and a '+ n more.' button", () => {
