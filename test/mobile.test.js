@@ -290,3 +290,16 @@ test("phone: the glow follows the density of notes on the screen, and only in th
   assert.strictEqual(app.lueurDensite(356 * 523, 0), 1);
   assert.match(read("public/app.js"), /var dense = compact\(\) && donnees \? lueurDensite\(/);
 });
+
+test("panel: coming back to the page reloads it quietly — not hidden, not while typing, not twice in a row", () => {
+  const { controlRefreshOnReturn: due } = require("../public/control.js");
+  const now = 1e6;
+  assert.strictEqual(due({ hidden: false, busy: false, now, lastLoad: now - 30000 }), true, "back after 30 s: reload");
+  assert.strictEqual(due({ hidden: true, busy: false, now, lastLoad: now - 30000 }), false, "the page going to the background: nothing");
+  assert.strictEqual(due({ hidden: false, busy: true, now, lastLoad: now - 30000 }), false, "a field being typed in is never redrawn");
+  assert.strictEqual(due({ hidden: false, busy: false, now, lastLoad: now - 1000 }), false, "visibilitychange then pageshow: once");
+  assert.strictEqual(due({ hidden: false, busy: false, now, lastLoad: 0 }), true, "nothing loaded yet");
+  const js = read("public/control.js");
+  assert.ok(/addEventListener\("visibilitychange", onReturn\)/.test(js), "wired on visibilitychange");
+  assert.ok(/addEventListener\("pageshow", function \(e\) \{ if \(e\.persisted\) onReturn\(\); \}\)/.test(js), "and on a page restored by the back button");
+});
