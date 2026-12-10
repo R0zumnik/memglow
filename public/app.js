@@ -2653,13 +2653,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       } else {
         n.fx = n.fy = n.fz = void 0;
       }
-      placerNomsThemes();
       planifierDisposition(); // saved view: the bubble stays where it was put, on every device
     }).onEngineTick(function() {
-      if (++tics % 8 === 0) placerNomsThemes();
+      tics++;
       if (cadrageAuto && (tics === CADRAGE_TICS[0] || tics === CADRAGE_TICS[1])) cadrer(600);
     }).onEngineStop(function() {
-      placerNomsThemes();
       if (reduit) {
         majLiens(performance.now());
         passeReduite();
@@ -2887,52 +2885,6 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       ecarter(ecart);
     });
   }
-  var nomsThemes = {};
-  function spriteTheme(texte, couleur) {
-    var c = document.createElement("canvas");
-    var ctx = c.getContext("2d");
-    var px = 44;
-    ctx.font = "700 " + px + "px system-ui, -apple-system, Segoe UI, sans-serif";
-    c.width = Math.ceil(ctx.measureText(texte).width) + 28;
-    c.height = px + 22;
-    ctx.font = "700 " + px + "px system-ui, -apple-system, Segoe UI, sans-serif";
-    ctx.textBaseline = "middle";
-    ctx.shadowColor = "rgba(0,0,0,0.95)";
-    ctx.shadowBlur = 10;
-    ctx.fillStyle = couleur;
-    ctx.globalAlpha = 0.9;
-    ctx.fillText(texte, 14, c.height / 2);
-    var tex = new THREE.CanvasTexture(c);
-    tex.minFilter = THREE.LinearFilter;
-    var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-    var h = 7;
-    s.scale.set(h * c.width / c.height, h, 1);
-    return s;
-  }
-  ORDRE_THEMES.forEach(function(t) {
-    var s = spriteTheme(NOM_THEME[t], COULEUR[t]);
-    s.visible = false;
-    graphe.scene().add(s);
-    nomsThemes[t] = s;
-  });
-  function placerNomsThemes() {
-    var somme = {};
-    for (var i = 0; i < donnees.nodes.length; i++) {
-      var n = donnees.nodes[i], t = themeDe(n);
-      if (!nomsThemes[t] || typeof n.x !== "number") continue;
-      var a = somme[t] || (somme[t] = { x: 0, y: 0, z: 0, haut: -Infinity, nb: 0 });
-      a.x += n.x;
-      a.y += n.y;
-      a.z += n.z;
-      a.nb++;
-      if (n.y > a.haut) a.haut = n.y;
-    }
-    ORDRE_THEMES.forEach(function(t2) {
-      var s = nomsThemes[t2], a2 = somme[t2];
-      s.visible = false;
-      if (s.visible) s.position.set(a2.x / a2.nb, Math.max(a2.y / a2.nb + 14, a2.haut + 8), a2.z / a2.nb);
-    });
-  }
   var caseGrouper = document.getElementById("mem-grouper");
   if (caseGrouper) {
     caseGrouper.checked = grouper;
@@ -2940,7 +2892,6 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       grouper = caseGrouper.checked;
       garderReglage("grouper", grouper ? "1" : "0");
       graphe.d3ReheatSimulation();
-      placerNomsThemes();
     });
   }
   var caseSousCats = document.getElementById("mem-souscats");
@@ -3463,7 +3414,6 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       else masques[d] = true;
       garderMasques();
       majFiltres();
-      placerNomsThemes();
       graphe.nodeVisibility(graphe.nodeVisibility()).linkVisibility(graphe.linkVisibility());
       nappeSale = true;
     });
