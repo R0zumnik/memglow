@@ -3172,8 +3172,20 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     reprendreRotation: appliquerRotation
   }) : null;
   if (suivi) suivi.activer(suivre);
+  // A gesture takes the camera. A flight in progress (the automatic framing of a first visit, the
+  // aim at a note just opened) is written by the library frame after frame until it lands: a pinch
+  // or a drag made meanwhile was undone on the next frame — the first pinch of a first visit did
+  // nothing at all. The flight is cut where the camera is: asking the library for the position the
+  // camera already has, with no duration, ends its flights (they jump to their end) and then puts
+  // the camera back here, before anything is drawn.
+  function prendreCamera() {
+    if (!graphe || !camera || !controles || !controles.target) return;
+    var p = camera.position, c = controles.target;
+    graphe.cameraPosition({ x: p.x, y: p.y, z: p.z }, { x: c.x, y: c.y, z: c.z }, 0);
+  }
   if (controles && controles.addEventListener) controles.addEventListener("start", function() {
     cadrageAuto = false;
+    prendreCamera();
     if (suivi) suivi.interaction();
   });
   if (caseSuivre) {
