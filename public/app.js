@@ -491,6 +491,14 @@ function plusProche(points, x, y, rayon) {
   }
   return mieux;
 }
+/** The note a finger was aiming at when it came DOWN, for the tap that ends now. vise = { id, x, y,
+    note } taken at pointerdown (null if none), ev = the pointerup the library hands over. → that
+    note when it is the same finger and it has not travelled (12 px), else null (the caller then
+    looks under the finger as things are now). */
+function viseDoigt(vise, ev) {
+  if (!vise || !vise.note || !ev || vise.id !== ev.pointerId) return null;
+  return Math.hypot(ev.clientX - vise.x, ev.clientY - vise.y) <= 12 ? vise.note : null;
+}
 /** Back button / back gesture on a phone: it closes what is open (the note sheet, the Settings
     sheet) instead of leaving the page. o = { history, onPop(fn), compact() }.
     opened(key, close): a layer has just opened — one history entry is pushed for it (phone layout
@@ -1242,7 +1250,7 @@ function mgClearBanner(els) {
 
 if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
-  COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, chercherNotes, lueurDensite,
+  COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, densiteLointaine, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
@@ -2493,8 +2501,18 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // got the bubble of the PREVIOUS touch, or a line, or nothing. So: the note nearest to the
   // finger (noteSousLeDoigt); else the library's bubble if the finger really is on it (a large
   // bubble, touched on its edge); else the background.
+  // And "now" is the moment the finger came DOWN (vise, taken at pointerdown): lifting it from a
+  // bubble ends a zero-length drag, which restarts the layout, and the library reports the tap one
+  // frame later — after a step of that layout. While the layout is still hot (first seconds, a
+  // slow phone, after "Rearrange") the bubble had already left the finger: the tap opened nothing,
+  // or the neighbour that had slid under it.
+  var vise = null;
+  el.addEventListener("pointerdown", function(ev) {
+    vise = ev.pointerType === "touch" && ev.isPrimary !== false ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY, note: noteSousLeDoigt(ev) } : null;
+  }, true);
   function toucher(n, ev) {
-    var sous = noteSousLeDoigt(ev);
+    var sous = viseDoigt(vise, ev) || noteSousLeDoigt(ev);
+    vise = null;
     if (sous) { cliquerNoeud(sous); return; }
     if (n && surLaBulle(n, ev)) { cliquerNoeud(n); return; }
     cliquerFond();
