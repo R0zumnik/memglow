@@ -665,7 +665,8 @@ function densiteLointaine(nb, rayonPx) {
    is half as wide — the ink per pixel grows as threads / radius. densiteLiens is the share of
    their resting opacity that keeps that ink at what LIENS_PAR_PX threads per pixel of on-screen
    radius give (the opening view of a graph of a few hundred notes: 1); never under
-   LIENS_PART_MIN, so the web still shows from afar. A lit link is not concerned. Pure. */
+   LIENS_PART_MIN, so the web still shows from afar. A lit link is not concerned; neither is the
+   "Light" background (see vivre). Pure. */
 var LIENS_PAR_PX = 3.3, LIENS_PART_MIN = 0.3;
 function densiteLiens(nbLiens, rayonPx) {
   if (!(nbLiens > 0) || !(rayonPx > 0)) return 1;
@@ -897,7 +898,7 @@ function notesReperes(degres, max, min, groupeDe) {
   }
   // By theme, in turns: the most linked note of each theme, then the second of each, and so on
   // until `max`. Taken globally, the landmarks all went to the one or two themes with the most
-  // links (six of twelve in Home, none in Work): a theme with fewer links was left without a
+  // links (five of twelve in Home, none in Work): a theme with fewer links was left without a
   // single named entry point. Themes are served in the order of their best note.
   var files = {}, ordre = [];
   ids.forEach(function(id) {
@@ -1907,8 +1908,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
           var rayonPx = etendue.rayon * (H / 2) / (dCentre * tanDemi);
           dense = densiteLointaine(etendue.nb, rayonPx);
           // The resting threads thin out with the same on-screen radius (densiteLiens): one
-          // opacity on their shared object, nothing rewritten.
-          if (nappe) fils = densiteLiens(nappeNb, rayonPx);
+          // opacity on their shared object, nothing rewritten. Not on "Light" (the ink the
+          // threads were given at load): dark threads on a pale ground do not pile up into a
+          // white mat, and thinned they vanish — the web is what gives the picture its shape there.
+          if (nappe && !estClair) fils = densiteLiens(nappeNb, rayonPx);
         }
       }
       if (nappe && Math.abs(nappe.material.opacity - fils) > 0.01) nappe.material.opacity = fils;
