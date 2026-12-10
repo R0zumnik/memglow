@@ -1231,8 +1231,19 @@ function controlServerPill(ms, T, lang) {
     cEsc(T("panel.serverMore", { mode: mode, version: ms.version || "?", notes: ms.notes != null ? cNum(ms.notes, lang) : "?" })) + '</span>';
 }
 
+/** Coming back to the panel — the phone unlocked, the browser brought to the front, "back" from the
+    viewer (the page is taken out of the back/forward cache as it was left): is a quiet reload due?
+    The minute timer skips a hidden page, so what is on screen can be as old as the absence. Not
+    while a field is being typed in, and not twice in a row (visibilitychange and pageshow both
+    fire). o = { hidden, busy, now, lastLoad, minGapMs } → boolean. */
+function controlRefreshOnReturn(o) {
+  if (!o || o.hidden || o.busy) return false;
+  return !(o.lastLoad > 0) || o.now - o.lastLoad >= (o.minGapMs || 5000);
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
+    controlRefreshOnReturn: controlRefreshOnReturn,
     cEsc: cEsc, EN_CONTROL: EN_CONTROL, resolveTextControl: resolveTextControl, defaultControlT: defaultControlT,
     controlAgo: controlAgo, controlSourceText: controlSourceText, controlEventClass: controlEventClass, controlModel: controlModel,
     controlLanesSvg: controlLanesSvg, controlLaneGutter: controlLaneGutter, controlSparkSvg: controlSparkSvg, controlMiniBars: controlMiniBars, controlBarsSvg: controlBarsSvg,
@@ -1260,7 +1271,7 @@ if (typeof module !== "undefined" && module.exports) {
   var last = null;      // { setup, maintenance, cost, events }
   var model = null;
   var typed = {};       // { proxy, maint, restart }
-  var REFRESH_MS = 60000;
+  var REFRESH_MS = 60000, lastLoad = 0;
   var copiedUntil = 0;
 
   function get(url) {
@@ -1354,6 +1365,7 @@ if (typeof module !== "undefined" && module.exports) {
   function load(quiet) {
     return Promise.all([get("/api/setup"), get("/api/maintenance"), get("/api/cost"), get("/api/maintenance/events").catch(function () { return null; })]).then(function (r) {
       last = { setup: r[0], maintenance: r[1], cost: r[2], events: r[3] };
+      lastLoad = Date.now();
       errBox.hidden = true;
       render();
     }).catch(function (e) { if (!quiet || !last) showError(e, function () { load(false); }); });
@@ -1518,6 +1530,13 @@ if (typeof module !== "undefined" && module.exports) {
   window.addEventListener("scroll", function () { hideTip(); spy(); }, { passive: true });
   var rt = null;
   window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(drawCharts, 120); });
+
+  // Back on the page (see controlRefreshOnReturn): fresh figures at once, not at the next minute.
+  function onReturn() {
+    if (last && controlRefreshOnReturn({ hidden: document.hidden, busy: busy(), now: Date.now(), lastLoad: lastLoad })) { lastLoad = Date.now(); load(true); }
+  }
+  document.addEventListener("visibilitychange", onReturn);
+  window.addEventListener("pageshow", function (e) { if (e.persisted) onReturn(); });
 
   var start = function () {
     load(false).then(function () {
