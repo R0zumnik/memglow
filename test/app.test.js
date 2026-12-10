@@ -480,8 +480,8 @@ test("a note open: the threads that do not touch it step back, its own stand out
   // Wiring: the shared threads object reads it, and both ends of a note's life mark the threads dirty.
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
   assert.match(src, /filNoteOuverte\(l\.__nappe, noteOuverte, a\.id === noteOuverte \|\| b\.id === noteOuverte\)/);
-  assert.match(src, /noteOuverte = id;\s*nappeSale = true;/);
-  assert.match(src, /noteOuverte = null;\s*nappeSale = true;/);
+  assert.match(src, /noteOuverte = id;\s*nappeSale = true;\s*passeReduite\(\);/, "and under reduced motion a still pass draws it");
+  assert.match(src, /noteOuverte = null;\s*nappeSale = true;\s*passeReduite\(\);/);
 });
 
 test("zoomed out, the resting threads thin out with the graph's size on screen: no pale mat", () => {
