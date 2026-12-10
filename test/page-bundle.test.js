@@ -84,3 +84,11 @@ test("the bundle's renderer still draws separate segments from the isLineSegment
   assert.ok(/\.isLineSegments\?[\w$]+\.setMode\([\w$]+\.LINES\)/.test(src), "WebGL renderer: isLineSegments → gl.LINES");
   assert.ok(/nappe\.isLineSegments = true;/.test(fs.readFileSync(path.join(PUB, "app.js"), "utf8")));
 });
+
+test("the bundle's basic material still reads an occlusion map (the shade of a bubble seen from close)", () => {
+  const src = fs.readFileSync(BUNDLE, "utf8");
+  assert.ok(/#include <aomap_fragment>\s*reflectedLight\.indirectDiffuse \*= diffuseColor\.rgb;/.test(src), "basic fragment shader includes the occlusion chunk");
+  assert.ok(/reflectedLight\.indirectDiffuse \*= ambientOcclusion;/.test(src), "which multiplies the light by the occlusion");
+  assert.ok(/texture2D\( aoMap, vAoMapUv \)\.r - 1\.0 \) \* aoMapIntensity \+ 1\.0/.test(src), "strength 0 = no shade");
+  assert.ok(/basic:\{uniforms:[\w$]+\(\[[^\]]*\.aomap/.test(src), "the basic material carries the occlusion uniforms");
+});

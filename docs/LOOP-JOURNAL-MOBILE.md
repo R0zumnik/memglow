@@ -763,3 +763,167 @@ not a comparison** (load 13 against load 5); no round touched the renderer.
 (`mobile.test.js`): the panel's reload on return, the note the finger came down on, and the
 finger count that ends a pinch (the existing tap-wiring test was updated). `CHANGELOG.md` was not
 touched: its 0.7.4 section is pinned.
+
+---
+
+# Round 5 (2026-12-10)
+
+(There is no mobile "round 4": the numbering follows `LOOP-JOURNAL-VISUAL.md`, whose fifth run
+this is.) First run that owns the phone *and* the desktop: branch `feat/viewer5-loop`, from
+`release/0.7.5`; every change was measured on this rubric (390 px, the timing phase at CPU ×4)
+and on the desktop states of the visual journal, which tells the desktop side. Same instrument
+(Chromium build 1248, software WebGL), same knowledge-base copy, a quiet machine (load 2 to 7).
+Screenshots and data: `~/.claude/jobs/02575a2b/tmp/design/viewer5-loop/` (`base`, `r1-threads` …
+`r9-target`, `final`, `final2`).
+
+## Round 0 — `taps3.js` is the rubric's tap check
+
+Round 3's idea 3. The rubric's own two tap checks (`tapExact`, `tapNear`) pick a bubble from the
+overview with no other note within 34 px: on this graph they find none in most runs ("tried 0").
+They stay in `measure.js` — a rubric is extended, never edited — but the verdict on taps is now
+`taps3.js`, run twice per full pass: layout pinned, and layout free (`PIN=0`). Added beside it:
+`sheet.js` counts, at every scroll position of the Settings sheet (8 px steps), the rows whose
+control is covered by "Close settings" while their label is not; `pinch.js` samples the camera's
+distance through a pinch; `cool.js` (iPhone, CPU ×4) counts the layout's steps until the library
+reports its stop, the seconds, and the notes' residual speed at that moment.
+
+## Baseline (release/0.7.5, commit e8b955d)
+
+Tap targets 0 / 67 viewer, 0 / 80 wizard, 0 / 24 panel; overflow 0 everywhere; viewer text 46 %
+under 16 px, none under 14; panel 34 % and 1 %, smallest 13 px; contrast 0 / 0; 624 910 bytes on
+the wire; errors 0; drag, search with the keyboard up, note scroll, back, sheet actions 7 / 7:
+pass. Timing at DPR 3, CPU ×4, load 4: interactive 14.5 s, first graph paint 23.3 s.
+`taps3.js`: exact 8 / 8, beside 6 / 6, background 3 / 3, after a pinch 4 / 4 (pinned); 4 / 4,
+3 / 3, 3 / 3, 4 / 4 (free). **The rubric's pinch failed: camera 1232 → 1232** — see round 5.7.
+Sheet: 11 of 22 rows have their control covered by Close while their label shows, at 69 of 139
+scroll positions. Layout at CPU ×4: stopped by the clock after **10 steps** (18 s), residual
+speed 52.6 units per step.
+
+## Rounds
+
+| # | Change | Target, before → after | Verdict |
+|---|---|---|---|
+| 0 | `taps3.js` adopted as the tap check | "tried 0" → 8 / 8, 6 / 6, 3 / 3, 4 / 4 with drift printed | kept (instrument) |
+| 5.1 | A note open: unrelated threads step back | desktop target (visual journal); phone: nothing regresses | kept |
+| 5.2 | "Close settings" is the foot of the sheet | rows with the control covered and the label not: **11 → 3 of 22**; scroll positions where it happens **69 → 6 of 139** | kept |
+| 5.3 – 5.5 | Shade of close bubbles · Light line · dead sprites | desktop targets; phone: nothing regresses | kept |
+| 5.6 | The layout stops when it has cooled, not after 15 s | CPU ×4: **10 steps, speed 52.6 → 303 steps, speed 0.010**; free-layout taps 4 / 4 → 8 / 8 | kept (amended) |
+| 5.7 | A gesture takes the camera from a flight in progress | pinch during a flight: **1945 → 1945 → 1000 → 375**; the rubric's pinch: failed at baseline → passes in every later run | kept |
+| 5.8, 5.9 | First-visit line above the fold · touched note's name at 14 px | desktop targets (the line is not shown on a phone); phone: nothing regresses | kept |
+
+### Round 5.2 — Close settings no longer hides the end of a row — KEPT
+
+- **Why**: round 3's own stated cost — the 160 px button stuck to the bottom right covered the
+  slider or the select of one row at a time while the row's label stayed in view.
+- **Change** (SHEET CLOSE block, phone query only): the button is as wide as the rows, on a strip
+  of the sheet's own surface (three flat shadows: around it, down to the screen edge under the
+  safe area, a soft one above). A row scrolls out under it whole, as at the top edge.
+- **Measured** (`sheet.js`): rows half covered 11 → 3 of 22, at 69 → 6 of 139 scroll positions;
+  the three left are rows whose select is taller than its label and is cut by the foot's top
+  edge, as by any scroll edge — none is covered at its right end only. Close 160 → 358 px wide,
+  48 high, centre at y = 792, on screen at every scroll position, focus on it at opening, 7
+  action buttons visible, none under it; a tap closes, focus back on the gear, back closes.
+  Landscape: 812 × 48, on screen. Sheet controls 53, none under 44 px. Desktop: `display: none`.
+- **Cost, stated**: the foot takes 76 px of the 591 px sheet for good (it took 48 × 160 before).
+- **Subjective**: beauty 4 → 4.5 (round 3 ended on "the floating Close hides the end of one
+  slider row").
+
+### Round 5.6 — the layout ends by steps, not by seconds — KEPT
+
+- **Why**: round 3's idea 2 and its lesson 5. The library stops a layout after 15 s of wall
+  clock and by nothing else (its energy floor is off by default). At 60 frames a second that is
+  900 steps, long after the layout is still; on a slow or busy phone it is a few dozen — the
+  layout freezes hot and each tap on a bubble thaws it.
+- **Change**: the clock is switched off and the layout ends on d3's own floor (alpha under
+  0.001): `pasLayout` (pure, tested) — about 300 steps on every device, about 65 when a saved
+  layout is restored. A test names the library's stop condition.
+- **Measured** (`cool.js`, CPU ×4): stop after 10 steps and 18 s, alpha 0.79, residual speed
+  52.6 → stop after 303 steps, alpha 0.0009, residual speed 0.010. `taps3.js`, layout free: exact
+  4 / 4 → 8 / 8, beside 3 / 3 → 6 / 6 (more candidates: the graph has spread). Rubric: nothing
+  moved.
+- **Honest limits**: on this renderer 303 steps take 8 minutes (0.6 step a second); a phone at
+  30 frames a second takes 10 s, at 10 frames a second 30 s — longer than before on a slow
+  phone, which is the point, and 5 s instead of 15 at 60 frames a second. The "notes moved after
+  a tap" figure `cool.js` also prints is not used: the camera flies to the opened note between
+  its two readings.
+- **Amended** (own commit): the stop at 15 s was also when a slow device got its last automatic
+  framing. That framing keeps its place on the clock.
+- **Lesson**: read the defaults of the library's stop conditions, not only the one that fires:
+  "stops after 15 s" hid "and by nothing else".
+
+### Round 5.7 — the first pinch is no longer undone — KEPT
+
+Found by the rubric: its pinch failed at the baseline (1232 → 1232) and passed in the next run.
+The library writes a camera flight frame after frame until it lands — the automatic framing of
+a first visit, the aim at a note just opened — and a pinch or a drag made meanwhile is undone on
+the next frame. On a phone: pinch right after opening a note from the search list, nothing
+happens. `pinch.js` on 0.7.5, a pinch during a 4 s flight: 1945 → 1945 at every sample; the
+same pinch once the flight has landed: 1945 → 729. The fix (the flight is cut where the camera
+is at the start of every gesture; desktop and phone) is told in the visual journal, round 5.7.
+After: 1000 → 375 during a flight, then 375 → 141; the rubric's pinch passes in every later run.
+
+## Desktop 1280 (sanity)
+
+Rubric's desktop phase and `sheet.js`, baseline and final: 305 controls, HUD tools 468 × 114,
+panel 3 502 px; Close `display: none`; overflow 0. The desktop states proper are in the visual
+journal.
+
+## Rubric, start to end of round 5
+
+**The timing row is not a comparison** (load 4 at the baseline, 3 at the end); no round touched
+start-up.
+
+| | Baseline (0.7.5) | Final |
+|---|---|---|
+| Tap targets under 44 px | 0 / 67 · 0 / 80 · 0 / 24 | 0 / 67 · 0 / 80 · 0 / 24 |
+| Horizontal scroll | 0 everywhere | 0 everywhere |
+| Text under 16 px | viewer 46 %, panel 34 %, smallest 14 and 13 px | unchanged |
+| Contrast | 0 / 0 | 0 / 0 |
+| Console errors | 0 | 0 |
+| Bytes on the wire, one visit | 624 910 | 614 261 (`app.js` 57 309 → 59 696, +2.4 kB; the saved view is smaller) |
+| Interactive / first graph paint (DPR 3, CPU ×4) | 14.5 s / 23.3 s | 9.0 s / 16.3 s — not comparable |
+| Pinch (rubric) | **fails** (1232 → 1232) | **passes** (2374 → 890) |
+| Drag / search / note scroll / back / sheet actions | pass | pass |
+| Exact tap, layout pinned · free | 8 / 8 · 4 / 4 | 8 / 8 · 8 / 8 |
+| Tap 14 px beside, pinned · free | 6 / 6 · 3 / 3 | 6 / 6 · 6 / 6 |
+| Empty background opens nothing | 3 / 3 · 3 / 3 | 3 / 3 · 3 / 3 |
+| Exact tap after a real pinch | 4 / 4 · 4 / 4 | 4 / 4 · 4 / 4 |
+| Sheet rows with the control covered, label not | 11 of 22 | **3 of 22** (cut by the foot's edge, none at its right end only) |
+| Layout at CPU ×4: steps · residual speed at the stop | 10 · 52.6 | **303 · 0.010** |
+| Pinch during a camera flight | undone | **zooms** |
+| Desktop 1280 | — | same controls, boxes and computed styles |
+
+| Subjective | Baseline | Final | Why |
+|---|---|---|---|
+| Readability | 4.5 | 4.5 | Unchanged text. |
+| Thumb reach | 4.5 | 4.5 | Close settings is the whole width of the thumb's row. |
+| Clarity | 5 | 5 | A pinch always zooms; the graph has finished moving when it stops. |
+| Beauty | 4 | 4.5 | The foot of the sheet replaces the button that sat on a slider; a wide teal bar is a strong accent in landscape. |
+
+## Lessons of round 5
+
+1. **A rubric check that fails once at the baseline is a finding**: the pinch that "sometimes
+   fails" was a gesture undone by a camera flight — a real fault with a window of under a second
+   on a phone and of ten seconds on this renderer.
+2. **Read the defaults of every stop condition** of a library's loop, not only the one that fires.
+3. **State a cost when you take it, and it becomes the next candidate**: round 3 wrote "it covers
+   the right end of one row"; this round only had to count it (11 of 22) to fix it.
+4. **Give a cover its real extent in the metric**: the first count of "rows half covered" after
+   the change was 3, not 0 — rows cut by the foot's top edge. A number that is not zero needs its
+   reason written next to it, not a redefinition that makes it zero.
+5. A phone-only change and a both-widths change can share one stack of commits when each pass
+   names the commit it served: no merge, no "desktop sanity" guessed from a diff.
+
+## Next ideas (after round 5)
+
+1. **Confirm 5.6 and 5.7 on a real phone**: the layout's length at 30 frames a second (10 s
+   expected), a pinch right after opening a note.
+2. **The foot in landscape** is 812 px of teal: cap its width there and centre it.
+3. **Stop the layout sooner on a very slow device**: an energy floor of 0.005 ends it in 230
+   steps; judge the difference in the picture first.
+4. Still open: keyboard for the search list, the glow floor on a real OLED screen, panel folding
+   on a connected panel.
+
+## Test suite at the end of round 5
+
+TESTLINE_MOBILE

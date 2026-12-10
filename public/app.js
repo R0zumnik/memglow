@@ -663,6 +663,54 @@ function teinteProche(lum, pxRayon, seuil) {
   return 1 + (cible - 1) * u * u * (3 - 2 * u);
 }
 
+/* ...and it is a ball, not a disc. Under the glow’s threshold a big bubble is one flat colour: a
+   matte disc among glowing dots. Seen from close it takes a soft shade — full light on its upper
+   part, down to OMBRE_BAS of it underneath, as if lit from above (ombreNiveau: the share of light
+   at a height from 0, the bottom, to 1, the top). ombreProche is how much of that shade a bubble
+   takes: none under PROCHE_PX_MIN px of radius — every bubble of the opening view is drawn as it
+   always was — then eased in up to PROCHE_PX_MAX, like teinteProche. Never brighter than the
+   colour itself, so the shade cannot push a bubble back over the glow’s threshold. Pure. */
+var OMBRE_BAS = 0.3, OMBRE_PLEIN = 0.62;
+function ombreNiveau(h) {
+  if (!(h < OMBRE_PLEIN)) return 1;
+  var u = Math.max(0, h) / OMBRE_PLEIN;
+  return OMBRE_BAS + (1 - OMBRE_BAS) * u * u * (3 - 2 * u);
+}
+function ombreProche(pxRayon) {
+  if (!(pxRayon > PROCHE_PX_MIN)) return 0;
+  var u = Math.min(1, (pxRayon - PROCHE_PX_MIN) / (PROCHE_PX_MAX - PROCHE_PX_MIN));
+  return u * u * (3 - 2 * u);
+}
+
+/* Where the first-visit line sits: at the bottom of the stage — or, when the bottom of the stage is
+   under the fold (the themes tile of a new instance is still above the graph: at 1280 × 800 a
+   third of the stage shows and the line was 325 px under the screen), at the bottom of the part
+   of the stage that is on screen. Returns the CSS `bottom` in px. `haut` / `bas`: the stage’s
+   top and bottom in the viewport, `vue`: the viewport’s height, `hauteur`: the line’s. With too
+   little of the stage on screen for the line, it stays at the bottom of the stage. Pure. */
+function basAstuce(o) {
+  var marge = o && o.marge > 0 ? o.marge : 16;
+  if (!o || !isFinite(o.haut + o.bas + o.vue)) return marge;
+  var cache = o.bas - o.vue;
+  if (!(cache > 0) || o.vue - o.haut < (o.hauteur > 0 ? o.hauteur : 0) + 2 * marge) return marge;
+  return Math.round(cache + marge);
+}
+
+/* The layout ends by steps, not by seconds. The graph library stops a layout after 15 s of wall
+   clock, whatever its state — and by nothing else. At 60 frames a second that is 900 steps, long
+   after the layout has cooled (it is still by step 300). On a slow or busy phone it is a few
+   dozen steps: the layout freezes hot, and every tap on a bubble thaws it for a few more — the
+   bubbles slide under the finger. The clock is switched off and the layout stops when its
+   energy is spent (d3’s own end: alpha under ALPHA_FIN), on every device after the same number
+   of steps — pasLayout: about 300 at the default decay, about 65 when a saved layout is restored
+   (decay 0.1). Pure. */
+var ALPHA_FIN = 1e-3;
+function pasLayout(decroissance, alphaFin) {
+  var d = Number(decroissance), a = alphaFin === void 0 ? ALPHA_FIN : Number(alphaFin);
+  if (!(d > 0 && d < 1) || !(a > 0 && a < 1)) return Infinity;
+  return Math.ceil(Math.log(a) / Math.log(1 - d));
+}
+
 /* The first-visit line of words on the stage ("Drag to turn · scroll to zoom · click a note"):
    shown only when it can teach something — no camera saved for this view (nobody has moved it),
    never dismissed in this browser, a mouse, and not the phone layout. Pure. */
@@ -694,6 +742,17 @@ var LIENS_PAR_PX = 3.3, LIENS_PART_MIN = 0.3;
 function densiteLiens(nbLiens, rayonPx) {
   if (!(nbLiens > 0) || !(rayonPx > 0)) return 1;
   return Math.max(LIENS_PART_MIN, Math.min(1, rayonPx * LIENS_PAR_PX / nbLiens));
+}
+
+/* A note is open: the camera is inside the graph and the whole web runs at full strength behind
+   the panel, the open note’s own threads no stronger than any other. While it is open a resting
+   thread that does not touch it keeps FIL_HORS_NOTE of its opacity, and one that does is drawn at
+   FIL_NOTE at least: the picture says where one can go from here, as the chips of the panel do.
+   A thread that is hidden (opacity 0: "Links at rest: hidden", a masked theme) stays hidden. Pure. */
+var FIL_HORS_NOTE = 0.35, FIL_NOTE = 0.4;
+function filNoteOuverte(alpha, ouverte, touche) {
+  if (!ouverte || !(alpha > 0)) return alpha;
+  return touche ? Math.max(alpha, FIL_NOTE) : alpha * FIL_HORS_NOTE;
 }
 
 /* Signal speed: time a comet takes along one link — 1.8 s at the default (×1), bounds 0.3 to 2.
@@ -909,6 +968,8 @@ function hauteurNom(h, minPx, d, tanDemiFov, hauteurPx) {
    `groupeDe` (id → theme) the places are dealt by theme, in turns.
    nomCourt: a long title is cut at a word and ends with "…". Both pure. */
 var REPERES_MAX = 12, REPERES_DEGRE_MIN = 10, NOM_REPERE_PX = 11, NOM_REPERE_H = 3.6, NOM_REPERE_LONGUEUR = 26;
+// The name over a note an assistant touches (read, search, write): world height, and its floor on screen.
+var NOM_CIBLE_H = 5.8, NOM_CIBLE_PX = 14;
 function notesReperes(degres, max, min, groupeDe) {
   var out = {};
   var ids = Object.keys(degres || {}).filter(function(id) { return degres[id] >= min; }).sort(function(a, b) {
@@ -1341,9 +1402,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, distanceVisee, VISEE_DISTANCE, teinteProche, densiteLointaine, densiteLiens, dureeComete, niveauLien, ecrireNappe, creerCollision,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, basAstuce, distanceVisee, VISEE_DISTANCE, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
-  pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
+  pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN, NOM_CIBLE_H, NOM_CIBLE_PX,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
   JOURNAL_ACTION_KEYS, SOURCE_LABELS, SOURCE_TRANSLATED_KEYS, CHANNEL_LABELS, CHANNEL_TRANSLATED_KEYS, formatJournalLine, VIEW_SETTINGS, settingsToLocal, settingsFromLocal,
   offsetFor, seedPositions, layoutOf, EN_APP, resolveTextApp, defaultT, appNum, appTime, appDateTime,
@@ -1589,6 +1650,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     // vanish into it.
     var opaciteBase = estClair ? 0.78 : 0.55, opaciteGamme = estClair ? 0.22 : 0.45;
     var m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c.clone(), transparent: true, opacity: opaciteBase + opaciteGamme * e }));
+    // Shaded when seen from close (ombreProche); strength 0 = drawn exactly as before. Not the index.
+    if (!estIndex) {
+      m.material.aoMap = textureOmbre();
+      m.material.aoMapIntensity = 0;
+    }
     var r = rayonNote({ estIndex, mode: modeTaille, degre: degre[n.id], jetons: n.tokens, facteur });
     m.scale.setScalar(r);
     m.userData.rayon = r;
@@ -1664,6 +1730,25 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     return g;
   }
   var ADDITIF = 2; // THREE.AdditiveBlending (the constant is not exported by the bundle)
+  // The shade of a bubble seen from close (ombreNiveau): one column of greys, top row = top of the
+  // sphere, read by every note’s material as an occlusion map whose strength is 0 until the
+  // bubble is big on screen (vivre). Data, not a colour: no colour space declared.
+  var texOmbre = null;
+  function textureOmbre() {
+    if (texOmbre) return texOmbre;
+    var c = document.createElement("canvas"), N = 64;
+    c.width = 2;
+    c.height = N;
+    var ctx = c.getContext("2d");
+    for (var y = 0; y < N; y++) {
+      var g = Math.round(255 * ombreNiveau(1 - y / (N - 1)));
+      ctx.fillStyle = "rgb(" + g + "," + g + "," + g + ")";
+      ctx.fillRect(0, y, 2, 1);
+    }
+    texOmbre = new THREE.CanvasTexture(c);
+    texOmbre.minFilter = THREE.LinearFilter;
+    return texOmbre;
+  }
   var texHalo = null;
   function textureHalo() {
     if (texHalo) return texHalo;
@@ -1783,7 +1868,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       o.nom.material.map.dispose();
       o.nom.material.dispose();
     }
-    var nom = spriteTexte(n.label, hex, 46, 700, 5.8);
+    var nom = spriteTexte(n.label, hex, 46, 700, NOM_CIBLE_H);
+    nom.userData.ratio = nom.scale.x / nom.scale.y;
+    nom.userData.h = NOM_CIBLE_H;
     nom.material.depthTest = false;
     nom.renderOrder = 21;
     graphe.scene().add(nom);
@@ -1843,6 +1930,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     m.scale.setScalar(Math.max(m.scale.x, m.userData.rayon * (1.6 + 0.9 * st.force)));
   }
   function majCibles(t) {
+    // The name of a note an assistant is reading, searching or writing is what "live" means: like
+    // the other names it keeps a minimum height on screen (NOM_CIBLE_PX; it was 3 px tall at the
+    // opening view), grows upwards from where it sat, and clears the bubble as the bubble is drawn.
+    var cp = ciblees.length && camera ? camera.position : null, hVue = el.clientHeight || 600;
+    var tanC = cp ? Math.tan((camera.fov || 50) * Math.PI / 360) : 0;
     for (var i = ciblees.length - 1; i >= 0; i--) {
       var n = ciblees[i], o = n.__cibleObj;
       var st = o && cible.etat(n, t, reduit);
@@ -1859,7 +1951,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       o.anneau.position.set(n.x, n.y, n.z);
       o.anneau.scale.setScalar(r * (4.6 + 4.4 * st.anneau));
       o.anneau.material.opacity = (0.95 - 0.4 * st.anneau) * st.force;
-      o.nom.position.set(n.x, n.y + r * 2.4 + 6, n.z);
+      var hC = cp ? hauteurNom(NOM_CIBLE_H, NOM_CIBLE_PX, Math.hypot(n.x - cp.x, n.y - cp.y, n.z - cp.z), tanC, hVue) : NOM_CIBLE_H;
+      if (o.nom.userData.h !== hC) {
+        o.nom.userData.h = hC;
+        o.nom.scale.set(hC * o.nom.userData.ratio, hC, 1);
+      }
+      var rVu = Math.max(r, n.__mesh ? n.__mesh.scale.x : 0);
+      o.nom.position.set(n.x, n.y + rVu * 2.4 + 6 + (hC - NOM_CIBLE_H) / 2, n.z);
       o.nom.material.opacity = st.nom;
     }
   }
@@ -1970,11 +2068,16 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         // Seen from close, a bubble wider than the glow's blur keeps its colour (teinteProche).
         // Not the index: the "sun" is meant to burn. The colour is rebuilt from its base on the
         // next frame (above), so the factor never accumulates.
-        if (bloom && !n.__halo && dist > 0 && tanDemi > 0) {
+        if (!n.__halo && dist > 0 && tanDemi > 0) {
           var pxR = m.scale.x * (H / 2) / (dist * tanDemi);
-          if (pxR > PROCHE_PX_MIN) {
+          if (bloom && pxR > PROCHE_PX_MIN) {
             var kP = teinteProche(0.2126 * mat.color.r + 0.7152 * mat.color.g + 0.0722 * mat.color.b, pxR, bloom.threshold);
             if (kP < 1) mat.color.multiplyScalar(kP);
+          }
+          // ...and its shade (ombreProche): a ball, not a matte disc. On every background.
+          if (mat.aoMap) {
+            var om = ombreProche(pxR);
+            if (mat.aoMapIntensity !== om) mat.aoMapIntensity = om;
           }
         }
         if (n.__halo) n.__halo.material.opacity = 0.36 + 0.06 * Math.sin(t * 7e-4) + 0.2 * act;
@@ -2218,6 +2321,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // the resting threads. The bundle exports Line but not LineSegments; the renderer picks
   // "separate segments" from the isLineSegments flag alone, so the flag is set by hand
   // (test/page-bundle.test.js checks the bundle still reads it).
+  var noteOuverte = null; // id of the note whose panel is open (filNoteOuverte)
   var nappe = null, nappePos = null, nappeCol = null, nappeSale = true, nappeTic = -1, nappeQuand = 0, nappeNb = 0;
   function boutsLien(l) {
     var a = noeudDe(l.source), b = noeudDe(l.target);
@@ -2226,7 +2330,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   function alphaNappe(l) {
     if (!(l.__nappe > 0) || !l.__lineObj || !l.__lineObj.parent) return 0;
     var a = noeudDe(l.source), b = noeudDe(l.target);
-    return a && b && visible(themeDe(a)) && visible(themeDe(b)) ? l.__nappe : 0;
+    if (!a || !b || !visible(themeDe(a)) || !visible(themeDe(b))) return 0;
+    return filNoteOuverte(l.__nappe, noteOuverte, a.id === noteOuverte || b.id === noteOuverte);
   }
   function majNappe(liste, t) {
     if (!graphe) return;
@@ -2311,6 +2416,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   function fermerNote() {
     if (!panneau || panneau.hidden) return;
     panneau.hidden = true;
+    noteOuverte = null;
+    nappeSale = true;
+    passeReduite();
     if (retour) retour.closed("note");
   }
   // Escape: closes the Settings sheet first, else the note card.
@@ -2533,15 +2641,31 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // from the number of notes, and the graph was cut by the stage on three sides. Until the person
   // touches the view, it is framed whole: twice while the layout spreads, once when it settles
   // (then saved, like any camera). A saved camera, or any gesture, switches this off for good.
-  var cadrageAuto = !(dispoDepart && dispoDepart.camera), CADRAGE_TICS = [40, 120];
+  var cadrageAuto = !(dispoDepart && dispoDepart.camera), CADRAGE_TICS = [40, 120], CADRAGE_MS = 15e3, cadrageHorloge = false, debutLayout = 0;
   // The same first visit gets one line of words (index.html, "stage.hint"): nobody has moved this
   // view yet, a mouse is there, and the line was never dismissed in this browser. The first press
   // or wheel turn on the graph, or the first note opened, removes it for good. Not on the phone layout (hidden by CSS too).
   var astuce = document.getElementById("mem-astuce"), retirerAstuce = null;
   if (astuce && astuceUtile({ camera: !!(dispoDepart && dispoDepart.camera), vue: lireLocal("memglow.astuce"), souris: !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches), compact: compact() })) {
     astuce.hidden = false;
+    // At the bottom of what shows of the stage (basAstuce), kept there while the page scrolls or
+    // the tiles above the graph come and go.
+    var scene = astuce.parentElement, placerAstuce = function() {
+      if (astuce.hidden || !scene) return;
+      var r = scene.getBoundingClientRect();
+      var bas = basAstuce({ haut: r.top, bas: r.bottom, vue: window.innerHeight, marge: 16, hauteur: astuce.offsetHeight }) + "px";
+      if (astuce.style.bottom !== bas) astuce.style.bottom = bas;
+    };
+    placerAstuce();
+    window.addEventListener("scroll", placerAstuce, { passive: true });
+    window.addEventListener("resize", placerAstuce);
+    var guetAstuce = typeof ResizeObserver === "function" ? new ResizeObserver(placerAstuce) : null;
+    if (guetAstuce) guetAstuce.observe(document.body);
     retirerAstuce = function() {
       if (astuce.hidden) return;
+      window.removeEventListener("scroll", placerAstuce);
+      window.removeEventListener("resize", placerAstuce);
+      if (guetAstuce) guetAstuce.disconnect();
       el.removeEventListener("pointerdown", retirerAstuce, true);
       el.removeEventListener("wheel", retirerAstuce, true);
       ecrireLocal("memglow.astuce", "1");
@@ -2590,13 +2714,18 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       } else {
         n.fx = n.fy = n.fz = void 0;
       }
-      placerNomsThemes();
       planifierDisposition(); // saved view: the bubble stays where it was put, on every device
     }).onEngineTick(function() {
-      if (++tics % 8 === 0) placerNomsThemes();
+      tics++;
+      if (!debutLayout) debutLayout = performance.now();
       if (cadrageAuto && (tics === CADRAGE_TICS[0] || tics === CADRAGE_TICS[1])) cadrer(600);
+      // The 15 s the library used to stop at were also when a slow device got its framing (at the
+      // stop); the layout now goes on to its end, so that framing keeps its place on the clock.
+      else if (cadrageAuto && !cadrageHorloge && performance.now() - debutLayout > CADRAGE_MS) {
+        cadrageHorloge = true;
+        cadrer(900);
+      }
     }).onEngineStop(function() {
-      placerNomsThemes();
       if (reduit) {
         majLiens(performance.now());
         passeReduite();
@@ -2624,6 +2753,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     dire(T("error.webgl"));
     return;
   }
+  // The layout stops when it has cooled, not after 15 s of wall clock (pasLayout).
+  graphe.cooldownTime(Infinity).d3AlphaMin(ALPHA_FIN);
   // A tap of the finger: what is under it NOW decides. The library answers with its last hover
   // test — made at most every 50 ms, on a drawn frame, at the last pointer position: a quick tap
   // got the bubble of the PREVIOUS touch, or a line, or nothing. So: the note nearest to the
@@ -2824,52 +2955,6 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       ecarter(ecart);
     });
   }
-  var nomsThemes = {};
-  function spriteTheme(texte, couleur) {
-    var c = document.createElement("canvas");
-    var ctx = c.getContext("2d");
-    var px = 44;
-    ctx.font = "700 " + px + "px system-ui, -apple-system, Segoe UI, sans-serif";
-    c.width = Math.ceil(ctx.measureText(texte).width) + 28;
-    c.height = px + 22;
-    ctx.font = "700 " + px + "px system-ui, -apple-system, Segoe UI, sans-serif";
-    ctx.textBaseline = "middle";
-    ctx.shadowColor = "rgba(0,0,0,0.95)";
-    ctx.shadowBlur = 10;
-    ctx.fillStyle = couleur;
-    ctx.globalAlpha = 0.9;
-    ctx.fillText(texte, 14, c.height / 2);
-    var tex = new THREE.CanvasTexture(c);
-    tex.minFilter = THREE.LinearFilter;
-    var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-    var h = 7;
-    s.scale.set(h * c.width / c.height, h, 1);
-    return s;
-  }
-  ORDRE_THEMES.forEach(function(t) {
-    var s = spriteTheme(NOM_THEME[t], COULEUR[t]);
-    s.visible = false;
-    graphe.scene().add(s);
-    nomsThemes[t] = s;
-  });
-  function placerNomsThemes() {
-    var somme = {};
-    for (var i = 0; i < donnees.nodes.length; i++) {
-      var n = donnees.nodes[i], t = themeDe(n);
-      if (!nomsThemes[t] || typeof n.x !== "number") continue;
-      var a = somme[t] || (somme[t] = { x: 0, y: 0, z: 0, haut: -Infinity, nb: 0 });
-      a.x += n.x;
-      a.y += n.y;
-      a.z += n.z;
-      a.nb++;
-      if (n.y > a.haut) a.haut = n.y;
-    }
-    ORDRE_THEMES.forEach(function(t2) {
-      var s = nomsThemes[t2], a2 = somme[t2];
-      s.visible = false;
-      if (s.visible) s.position.set(a2.x / a2.nb, Math.max(a2.y / a2.nb + 14, a2.haut + 8), a2.z / a2.nb);
-    });
-  }
   var caseGrouper = document.getElementById("mem-grouper");
   if (caseGrouper) {
     caseGrouper.checked = grouper;
@@ -2877,7 +2962,6 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       grouper = caseGrouper.checked;
       garderReglage("grouper", grouper ? "1" : "0");
       graphe.d3ReheatSimulation();
-      placerNomsThemes();
     });
   }
   var caseSousCats = document.getElementById("mem-souscats");
@@ -3141,8 +3225,20 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     reprendreRotation: appliquerRotation
   }) : null;
   if (suivi) suivi.activer(suivre);
+  // A gesture takes the camera. A flight in progress (the automatic framing of a first visit, the
+  // aim at a note just opened) is written by the library frame after frame until it lands: a pinch
+  // or a drag made meanwhile was undone on the next frame — the first pinch of a first visit did
+  // nothing at all. The flight is cut where the camera is: asking the library for the position the
+  // camera already has, with no duration, ends its flights (they jump to their end) and then puts
+  // the camera back here, before anything is drawn.
+  function prendreCamera() {
+    if (!graphe || !camera || !controles || !controles.target) return;
+    var p = camera.position, c = controles.target;
+    graphe.cameraPosition({ x: p.x, y: p.y, z: p.z }, { x: c.x, y: c.y, z: c.z }, 0);
+  }
   if (controles && controles.addEventListener) controles.addEventListener("start", function() {
     cadrageAuto = false;
+    prendreCamera();
     if (suivi) suivi.interaction();
   });
   if (caseSuivre) {
@@ -3400,7 +3496,6 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       else masques[d] = true;
       garderMasques();
       majFiltres();
-      placerNomsThemes();
       graphe.nodeVisibility(graphe.nodeVisibility()).linkVisibility(graphe.linkVisibility());
       nappeSale = true;
     });
@@ -3887,7 +3982,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       if (!r2.ok) { var e = new Error(String(r2.status)); e.mgStatus = r2.status; throw e; }
       mgClearBanner(banner);
       return r2.json();
-    }).then(remplir).catch(function(e) {
+    }).then(function(f) {
+      remplir(f);
+      // The threads that do not touch the open note step back (filNoteOuverte).
+      noteOuverte = id;
+      nappeSale = true;
+      passeReduite(); // reduced motion: no loop to pick it up (threads, and the shade of the bubble now seen from close)
+    }).catch(function(e) {
       // A 404 here is expected and stays quiet on purpose — the note vanished between the click
       // and the fetch (removed or archived by something else); the graph's own "removed" event
       // drops it on its next SSE message. A confirmed auth failure is the one case that still

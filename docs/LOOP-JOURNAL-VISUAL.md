@@ -1071,3 +1071,221 @@ of its own, in `test/app.test.js` and `test/i18n.test.js`). The page smoke test 
 every change to `public/app.js`; it caught one of them (the thread count read from a geometry
 field its stub does not have — the count is now kept by the code that writes the threads). Test
 servers (ports 4767 and 4768) stopped by PID after every run and checked silent at the end.
+
+# Round 5 (2026-12-10)
+
+Fifth run, and the first that owns **both** the desktop and the phone: one branch
+(`feat/viewer5-loop`, from `release/0.7.5`), one stack of commits, every change measured on the
+desktop states of this journal *and* on the phone rubric of `LOOP-JOURNAL-MOBILE.md` (its Round 5
+has the phone side). Same knowledge-base copy (543 notes, 874 links). Candidates: round 4's next
+ideas. Screenshots and data: `~/.claude/jobs/02575a2b/tmp/design/viewer5-loop/` (`base`,
+`r1-threads` … `r9-target`, `final`, `final2`).
+
+## Method this round
+
+- **One server script, one commit at a time** (`serve.sh`): the files come from `git archive <ref>`,
+  the script refuses a port that already answers, and prints the proof with every run — commit,
+  PID, working directory, and that the `app.js` served has the hash of that commit's.
+- **Candidates stacked as commits, measured in turn** while the next ones were written: each
+  commit differs from the one before by one change, so each pass names its change. A quiet
+  machine (load 2–7): one desktop state in 3 to 7 minutes instead of 28.
+- **Per candidate**: the dark and Light states at rest and with a note open (`dpass.sh`), then the
+  phone rubric's `phone` and `inter` phases. Full pass (dark, Light, reduced motion, mid, far;
+  the whole phone rubric with CPU ×4 timing, the sheet, the taps pinned and hot) at the baseline
+  and at the end.
+- New small instruments: `ink.js` (share of thread-grey pixels in a picture), `pinch.js` (the
+  camera's distance sampled through a pinch), `cool.js` (steps, seconds and residual speed when
+  the layout stops, CPU ×4), and three steps in `step.js`: `act:` (posts a live-activity event to
+  the server), `top` / `page:` (the unscrolled page), `NOZONES` / `FRESH` (a new instance's tiles
+  left in place).
+
+## Baseline (0.7.5, commit e8b955d)
+
+| | Value |
+|---|---|
+| Draw calls per frame | idle 655 · mid 646 · far 622 · note open 282 |
+| Own bytes, raw (gzip) | app.js 179.9 kB (56.8) · app.css 53.6 kB (12.2) |
+| Console errors | 0 — rest, note open, Light, reduced motion |
+| Contrast (DOM text) | 0 / 612 at rest · 0 / 641 note open · same on Light; min 5.34 |
+| Overflow at 1280 · focus · stars | 0 · visible · none |
+| Note open: thread ink in the picture, open ÷ closed, same camera | 10.3 % ÷ 10.4 % = **0.99** (the web as strong as with no note open) |
+| Note open: the found hub, top · bottom luminance | 0.83 · 0.80 — a flat disc (hue 153, 54 px) |
+| First-visit line, whole stage on screen (1280 × 800) | in view (y = 629–662) |
+| First-visit line, themes tile of a new instance still above the graph | **under the fold** (y = 1125 of 800; a third of the stage shows) |
+| First-visit line on Light | dark pill, light ink |
+| A pinch or a drag during a camera flight | **undone**: camera 1945 → 1945 |
+| Name over a note an assistant is reading (opening view) | **2.8 px** tall |
+
+Subjective, dark at rest: hierarchy 4.5 · readability 4.5 · coherence 4.5 · next step 5 (round
+4's final scores, confirmed). Note open: 4.5 / 4.5 / 4.5 / 4.5. Light 4.5. Reduced motion 4.
+
+## Rounds
+
+| # | Change | Target, before → after | Verdict |
+|---|---|---|---|
+| 5.1 | A note open: the threads that do not touch it step back | thread ink, note open ÷ closed, same camera: 0.99 → **0.61**; the open note's own threads at 0.4 | kept (amended for reduced motion) |
+| 5.2 | Phone: "Close settings" is the foot of the sheet | see the mobile journal | kept |
+| 5.3 | Seen from close, a bubble is shaded like a ball | found hub, top · bottom luminance 0.75 · 0.77 → **0.77 · 0.58**, hue 154 kept | kept (amended for reduced motion) |
+| 5.4 | The first-visit line on white glass on Light | pill `rgba(4,18,15,.78)` + light ink → `rgba(255,255,255,.8)` + dark ink, 10:1 at worst | kept |
+| 5.5 | The five theme-name sprites, never shown, removed | 5 canvases, textures and scene objects, a pass over every note each 8th step → none; app.js −1.8 kB | kept |
+| 5.6 | The layout stops when it has cooled, not after 15 s | see the mobile journal (10 steps, hot → 303 steps, still) | kept (amended: framing at 15 s) |
+| 5.7 | A gesture takes the camera from a flight in progress | pinch during a flight: 1945 → 1945 → **1000 → 375** | kept |
+| 5.8 | The first-visit line stays above the fold | themes tile up, 1280 × 800: y = 1125 (under) → **751–783, in view**; whole stage on screen: 629–662, unchanged | kept |
+| 5.9 | The name of a note an assistant touches keeps 14 px | 2.8 px → **13.9 px** at the opening view | kept |
+
+### Round 5.1 — a note open: the web steps back — KEPT
+
+- **Why**: round 4's idea 3. With the camera inside the graph every thread ran at full strength
+  behind the panel, and the open note's own threads were no stronger than any other once their
+  four seconds of light were over.
+- **Change**: `filNoteOuverte` (pure, tested): while a note is open, a resting thread that does
+  not touch it keeps 35 % of its opacity and one that does is drawn at 0.4 at least. Hidden
+  threads stay hidden. No object: the shared threads buffer is rewritten once at open and close.
+- **Measured** (`ink.js`, the note-open picture against the picture taken after Escape, same
+  camera, same layout): thread ink open ÷ closed 0.99 → 0.61 — and that 0.61 *includes* the open
+  note's 47 threads, now brighter. Draw calls with a note open 282 → 281 (final pass). Light:
+  the open note's threads fan out, the rest is a faint web. Contrast, overflow, errors: 0.
+- **Subjective** (note open): hierarchy 4.5 → 5 — the picture now says what the panel's chips say:
+  this note, and where one can go from it.
+- **Lesson**: compare a state with *its own* other state. The first number (ink 10.3 % → 21.9 %
+  against the baseline's picture) said the change had made things worse: another run, another
+  layout, another camera. Open against closed within one run is the only pair that holds.
+
+### Round 5.3 — a ball, not a disc — KEPT
+
+- **Why**: round 4's idea 1, the price it had accepted: under the glow's threshold a big bubble
+  is one flat colour.
+- **Change**: `ombreProche` / `ombreNiveau` (pure, tested): from 6 px of on-screen radius, eased
+  in up to 20 px, a bubble takes a soft shade — full light on its upper part, 30 % underneath.
+  One shared one-column texture, read by the notes' material as an occlusion map whose strength
+  is 0 at the opening view: no object, no draw call, nothing brighter than the colour itself (so
+  it cannot push a bubble back over the glow's threshold). A test guards the three places of the
+  vendored bundle it leans on.
+- **Measured** (`px.js`, same layout in both runs): the found hub's luminance top · bottom
+  0.75 · 0.77 → 0.77 · 0.58, hue 154 → 154. Opening view: no bubble reaches 6 px; draw calls
+  655 → 655.
+- **Subjective** (note open): coherence 4.5 → 4.5 (reads as a lit ball; subtle on purpose).
+- **Lesson**: before adding an object for an effect, look at what the material already has: the
+  basic material carries an occlusion map with a strength — a shade that can be eased in for free.
+
+### Round 5.4 — the line on Light, 5.5 — dead sprites — KEPT
+
+Two small ones, each its own commit and pass. On Light the first-visit line was the one dark slab
+on a pale stage: there it takes the white glass and dark ink of the legend (10:1 over the darkest
+thing that can pass behind, under test); dark presets byte-identical. The five theme-name sprites
+were created at start and hidden unconditionally: removed with their calls; nothing on screen
+changes (same draw calls, same pictures), 1.8 kB less.
+
+### Round 5.7 — a gesture takes the camera — KEPT
+
+- **How it was found**: the phone rubric's pinch *failed at the baseline* (camera 1232 → 1232) and
+  passed in the next run. Not noise: the library writes a camera flight (the automatic framing
+  of a first visit, the aim at a note just opened) frame after frame until it lands, and a
+  gesture made meanwhile is undone on the next frame. `pinch.js`, a pinch during a 4 s flight on
+  0.7.5: 1945 → 1945, every sample; the same pinch after the flight: 1945 → 729.
+- **Change**: at the start of every gesture (`controls` "start": mouse, wheel, touch) the flight
+  is cut where the camera is — asking the library for the position the camera already has, with
+  no duration, ends its flights and puts the camera back before anything is drawn. A test names
+  the library code it leans on.
+- **Measured**: pinch during a flight 1945 → 1945 → 1000 → 375; a second pinch 375 → 141. The
+  rubric's pinch passed in every later run (six of six). Errors 0.
+- **Lesson**: a check that fails once at the baseline is a finding, not a flake, until its trigger
+  is named (round 3's lesson 2, again). The trigger here was *when* the gesture fell — and a slow
+  machine stretches a 0.9 s window to ten seconds, which is the only reason it was ever seen.
+
+### Round 5.8 — the first-visit line above the fold — KEPT
+
+- **Measured first**: with set-up done the stage fits the screen at 1280 × 800 and the line is in
+  view (y = 629–662). The candidate's "under the fold" is a *new instance*: with the themes tile
+  still above the graph a third of the stage shows and the line sat 325 px under the screen.
+- **Change**: `basAstuce` (pure, tested): the line sits at the bottom of the part of the stage
+  that is on screen, follows the scroll, the resize and the tiles that come and go, and stays at
+  the bottom of the stage when the whole stage shows or when too little of it does.
+- **Measured**: themes tile up: y = 1125 → 751–783 (in view); scrolled by 300 px: still 751–783;
+  scrolled past: back at the bottom of the stage. Whole stage on screen: 629–662, as before.
+- **Subjective**: next step 5 → 5 at rest; on a new instance 4 → 5.
+
+### Round 5.9 — the name of a note an assistant touches — KEPT
+
+- **Why**: round 4's idea 2. The name over a note being read, searched or written had a fixed
+  world size: 2.8 px tall at the opening view — where a first visitor watches the graph "light
+  up, live".
+- **Change**: the same on-screen floor as the other names (`hauteurNom`), 14 px; it grows upwards
+  from where it sat and clears the bubble as drawn. From close: its world size, as before.
+- **Measured** (`act:` posts a read event; sizes read from the scene, then a picture with the
+  page's clock held during the hold): 2.8 px → 13.9 px tall, 13 → 64 px wide. Draw calls 663 →
+  658 (same objects).
+- **Still weak**: it can sit on a landmark name next to it, and the ring is still sized in world
+  units (15 px at the opening view).
+- **Lesson**: a transient element needs its instrument too. Five pictures showed nothing: a
+  screenshot here takes longer than the event lives. Read the scene first (is it there, how
+  big), then hold the page's clock to take the picture.
+
+### Amendments after the final pass
+
+- **Reduced motion** (own commit): the final pass's reduced-motion picture of an open note showed
+  the web at full strength and a flat bubble — with no animation loop nothing redrew when a note
+  opened or closed. One still pass at both moments. Re-shot (`final2`).
+- **Framing at 15 s** (own commit, with 5.6): the 15 s at which the library used to stop the
+  layout were also when a slow device got its last automatic framing; that framing keeps its
+  place on the clock now that the layout runs to its end.
+
+## Final state after round 5 (nine rounds, nine kept; three amended)
+
+| | Baseline (0.7.5) | Final |
+|---|---|---|
+| Draw calls per frame (idle · mid · far · note open) | 655 · 646 · 622 · 282 | 659 · 644 · 628 · 281 |
+| Own bytes, raw (gzip) | app.js 179.9 (56.8) · app.css 53.6 (12.2) kB | 187.0 (59.2) · 54.5 (12.5) kB — app.js +3.9 %; viewer page on the wire 624 910 → 614 261 bytes |
+| Console errors | 0 | 0 — every run of the round |
+| Contrast (DOM text) | 0 / 612 · 0 / 641 | 0 / 612 · 0 / 641, dark, Light, reduced motion; min 5.34 |
+| Overflow at 1280 · focus · stars | 0 · visible · none | same |
+| Note open: thread ink, open ÷ closed | 0.99 | **0.61** (0.79 in the final pass's view, where few threads cross the picture) |
+| Note open: found hub, top · bottom luminance | 0.83 · 0.80 | **0.77 · 0.58**, hue kept |
+| First-visit line with the themes tile up | under the fold | **in view** |
+| First-visit line on Light | dark pill | white glass, dark ink |
+| A pinch or drag during a camera flight | undone | **holds** |
+| Name over a note an assistant touches | 2.8 px | **13.9 px** |
+| Theme-name sprites never shown | 5 | 0 |
+
+| Subjective (dark at rest) | Start | End | Why |
+|---|---|---|---|
+| Hierarchy | 4.5 | 4.5 | Unchanged at rest. |
+| Readability | 4.5 | 4.5 | At rest as before; a note being read by an assistant now carries a name one can read. |
+| Coherence / beauty | 4.5 | 4.5 | On this machine the rest picture is better spread (the layout goes on past 15 s); not claimed for a real one, where it had cooled anyway. |
+| Next step | 5 | 5 | The line is seen on a new instance too. |
+
+Judged apart — **note open**: 4.5 / 4.5 / 4.5 / 4.5 → **5** / 4.5 / 4.5 / 4.5 (the note and its
+threads are the picture; the hub is a ball). **Light**: 4.5 → 4.5 (white pill; the open note's
+threads fan out clearly). **Reduced motion**: 4 → 4, with the same note-open gains after the
+amendment. **Mid / far**: unchanged.
+
+## Lessons carried forward (round 5)
+
+1. Compare a state with its own other state, in the same run (note open against closed): two
+   runs do not share a layout or a camera, and a picture metric between them says nothing.
+2. A check that fails once at the baseline is a finding until its trigger is named. This one was
+   a real fault (a gesture undone by a camera flight) that only a slow machine made visible.
+3. Read the candidate's premise before coding it: "the hint is under the fold at 1280 × 800" was
+   false with set-up done and true on a new instance — a different state, a different fix.
+4. A transient element needs an instrument that can hold it: read the scene, then hold the clock.
+5. Look at what the material already offers before adding an object (the occlusion map).
+6. Reduced motion is a state where *nothing redraws by itself*: every change that reacts to an
+   event needs its still pass. Both note-open rounds missed it; the final pass found it (round
+   4's lesson 4, once more — it now belongs in the per-candidate pass, not only the final one).
+7. Stack candidates as commits and measure them in turn: nine rounds in the time of four.
+
+## Next ideas (not tried)
+
+1. **The ring around a touched note** is sized in world units (15 px at the opening view, 31 px
+   from closer): give it the floor its name now has, and let the name yield to a landmark name
+   it would cover.
+2. **The stage on a new instance**: the themes tile leaves a third of the graph on a 1280 × 800
+   screen; fold the tile to one line once the graph is ready.
+3. **Per-candidate pass**: add the reduced-motion note-open picture (lesson 6).
+4. **Shade on the relay bubbles** (sub-theme hubs) and a faint rim light, judged on a real screen.
+5. **A flight cut by a gesture** could ease out over two frames instead of stopping dead.
+6. Frame time and start-up on a machine with a GPU (unchanged since the first night).
+
+## Test suite at the end (round 5)
+
+Not run by the loop: it was cut off by the model usage limit after round 5 was committed. The full suite runs on release/0.7.6 instead.
