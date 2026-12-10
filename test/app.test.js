@@ -442,6 +442,21 @@ test("seen from close, a big bubble keeps its theme's colour instead of burning 
   [[0, 30, seuil], [NaN, 30, seuil], [0.7, NaN, seuil], [0.7, 30, 0]].forEach((a) => assert.strictEqual(M.teinteProche(...a), 1));
 });
 
+test("a note open: the threads that do not touch it step back, its own stand out", () => {
+  assert.strictEqual(M.filNoteOuverte(0.07, null, false), 0.07, "no note open: as it was");
+  assert.strictEqual(M.filNoteOuverte(0.07, null, true), 0.07);
+  assert.ok(Math.abs(M.filNoteOuverte(0.3, "a", false) - 0.105) < 1e-9, "a thread elsewhere keeps about a third of its ink");
+  assert.strictEqual(M.filNoteOuverte(0.07, "a", true), 0.4, "a thread of the open note is drawn clearly");
+  assert.strictEqual(M.filNoteOuverte(0.6, "a", true), 0.6, "and never dimmed");
+  assert.strictEqual(M.filNoteOuverte(0, "a", true), 0, "links at rest hidden, or a masked theme: still hidden");
+  assert.ok(M.filNoteOuverte(0.07, "a", true) > 3 * M.filNoteOuverte(0.3, "a", false), "the open note's threads outweigh the strongest resting thread elsewhere");
+  // Wiring: the shared threads object reads it, and both ends of a note's life mark the threads dirty.
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.match(src, /filNoteOuverte\(l\.__nappe, noteOuverte, a\.id === noteOuverte \|\| b\.id === noteOuverte\)/);
+  assert.match(src, /noteOuverte = id;\s*nappeSale = true;/);
+  assert.match(src, /noteOuverte = null;\s*nappeSale = true;/);
+});
+
 test("zoomed out, the resting threads thin out with the graph's size on screen: no pale mat", () => {
   assert.strictEqual(M.densiteLiens(874, 290), 1, "the opening view of the reference graph: as it was");
   assert.strictEqual(M.densiteLiens(874, 600), 1, "closer: as it was");
