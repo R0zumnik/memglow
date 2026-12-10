@@ -2625,7 +2625,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // from the number of notes, and the graph was cut by the stage on three sides. Until the person
   // touches the view, it is framed whole: twice while the layout spreads, once when it settles
   // (then saved, like any camera). A saved camera, or any gesture, switches this off for good.
-  var cadrageAuto = !(dispoDepart && dispoDepart.camera), CADRAGE_TICS = [40, 120];
+  var cadrageAuto = !(dispoDepart && dispoDepart.camera), CADRAGE_TICS = [40, 120], CADRAGE_MS = 15e3, cadrageHorloge = false, debutLayout = 0;
   // The same first visit gets one line of words (index.html, "stage.hint"): nobody has moved this
   // view yet, a mouse is there, and the line was never dismissed in this browser. The first press
   // or wheel turn on the graph, or the first note opened, removes it for good. Not on the phone layout (hidden by CSS too).
@@ -2701,7 +2701,14 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       planifierDisposition(); // saved view: the bubble stays where it was put, on every device
     }).onEngineTick(function() {
       tics++;
+      if (!debutLayout) debutLayout = performance.now();
       if (cadrageAuto && (tics === CADRAGE_TICS[0] || tics === CADRAGE_TICS[1])) cadrer(600);
+      // The 15 s the library used to stop at were also when a slow device got its framing (at the
+      // stop); the layout now goes on to its end, so that framing keeps its place on the clock.
+      else if (cadrageAuto && !cadrageHorloge && performance.now() - debutLayout > CADRAGE_MS) {
+        cadrageHorloge = true;
+        cadrer(900);
+      }
     }).onEngineStop(function() {
       if (reduit) {
         majLiens(performance.now());
