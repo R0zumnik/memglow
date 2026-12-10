@@ -192,3 +192,39 @@ and deletes; a new client session every 50 operations), a forced GC before each 
 - **Lesson.** Moving blocking work to the thread pool only helps if the pool has room; here the
   pool is the scarcer resource. To retry only together with a larger pool
   (`UV_THREADPOOL_SIZE`), measured on writes first. The patch is kept outside the repository.
+
+## Settings — what node is given matters more than the code (measured, no code change)
+
+Two runs per setting on the final code, one setting after the other (load average 5 to 6, so
+compare the memory figures, not the latencies; none of them got worse):
+
+| setting | peak RSS at start-up (MB) | RSS at 100 s (MB) | CPU until the first answer (s) |
+|---|---|---|---|
+| default | 168.6 [166.0 – 168.6] | 128.8 [126.5 – 128.8] | 3.88 [3.42 – 3.88] |
+| `--max-semi-space-size=2` | 143.2 [134.5 – 143.2] | 132.1 [123.7 – 132.1] | 3.35 [3.31 – 3.35] |
+| `--max-semi-space-size=2 --max-old-space-size=96` | 135.1 [133.8 – 135.1] | 123.3 [121.4 – 123.3] | 3.89 [3.72 – 3.89] |
+
+- A small young generation takes 25 to 30 MB off the start-up peak for free: indexing makes a
+  lot of short-lived garbage, and by default V8 lets the young generation grow to 3 × 16 MB.
+- A cap on the old generation takes a little more. 96 MB is twice what the server keeps today
+  (46 MB for 573 notes, about 80 KB per note): past it node exits with "heap out of memory" and
+  the container restarts, so the cap must follow the size of the memory (128 MB from about
+  900 notes on).
+- Steady RSS does not move: it is the 60 MB heap plus what any node process weighs.
+- Not measured (the study was cut short): `UV_THREADPOOL_SIZE=8` (the lead of round 6) and
+  `NODE_COMPILE_CACHE` (loading the modules is 1 s of the start-up, a third of it compiling).
+
+## Where the loop ends
+
+Six rounds, three kept. Against the starting point: the event loop's longest stall at start-up
+went from 3.2 s to about 1.1 s, the start-up scan of the structure worker costs a third less CPU,
+idle CPU is a tenth lower. Memory did not move through the code: the heap is what the notes and
+the search tables need, and the start-up peak is V8's own slack — a matter of flags. The
+container's 512 MB limit was reached in production because of the `claude -p` child processes of
+the maintenance workers, not because of the server (151 MB at most).
+
+Left for a next loop, in the order the profiles suggest: `buildIndex` and `audit()` cut in
+pieces (the two blocks of 0.5 to 1 s that remain at start-up), then the time slices of round 3;
+the state files off the event loop together with a larger thread pool (round 6); the note text
+kept in two-byte strings (11 MB) and the per-note term maps (8 MB) if the heap itself must go
+down — both change the search's hot path.
