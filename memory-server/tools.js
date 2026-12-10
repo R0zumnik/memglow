@@ -665,19 +665,26 @@ function createTools({ store, project = store.project, readOnly = true, startedA
 
   /**
    * Which of the index's own entries (lib/index-tree.js's flat entry list) are CONFIRMED hubs
-   * (lib/hub-spoke.js `detect()`, computed fresh from the store's own notes — same cost every
-   * other hub-and-spoke tool already pays, no cache). lib/hub-spoke.js matches a `part_of`/
+   * (lib/hub-spoke.js `detect()` over the store's own notes). Engine loop, round 4: the set of
+   * hub titles is kept for the store's current `version()` (any write, move, delete or rescan
+   * that changes a note bumps it), so memory_index_level and a memory_core for another folder do
+   * not detect the hubs again between two changes. lib/hub-spoke.js matches a `part_of`/
    * `parent` marker, and resolves links, against whatever id scheme the caller feeds it — the
    * convention every other caller uses (lib/memory.js's own `id`, mcp-server/memglow-mcp.js,
    * server.js) is the note's bare TITLE (a wikilink's own target text, not its folder-qualified
    * `rel`), so entries built here follow the same rule, case-insensitively.
    */
+  let hubTitlesCache = { version: -1, indexTitle: null, titles: null };
   function hubEntryIds(entries, indexTitle) {
-    let hubTitlesLower;
-    try {
-      const records = store.notes().map((n) => ({ id: n.title || n.base, label: n.title, text: n.raw, folder: n.dir || "" }));
+    const v = store.version();
+    let hubTitlesLower = hubTitlesCache.version === v && hubTitlesCache.indexTitle === indexTitle ? hubTitlesCache.titles : null;
+    if (!hubTitlesLower) try {
+      // `ref`: the store replaces a note's object when its file changes, so hub-spoke parses a
+      // note once per version of it, not once per call (engine loop, round 4).
+      const records = store.notes().map((n) => ({ id: n.title || n.base, label: n.title, text: n.raw, folder: n.dir || "", ref: n }));
       const r = hubSpoke.detect({ notes: records, indexId: indexTitle });
       hubTitlesLower = new Set(r.hubs.map((h) => h.id.toLowerCase()));
+      hubTitlesCache = { version: v, indexTitle, titles: hubTitlesLower };
     } catch { hubTitlesLower = new Set(); }
     const out = new Set();
     for (const e of entries) if (hubTitlesLower.has(e.id.toLowerCase())) out.add(e.id);
