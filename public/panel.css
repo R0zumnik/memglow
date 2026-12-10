@@ -189,6 +189,14 @@ button, select, input { font: inherit; color: inherit; }
 .ledger li { display: grid; grid-template-columns: minmax(0, 1fr) auto 88px; gap: 14px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
 .ledger li:first-child, .ledger li:nth-child(2) { border-top: 0; }
 .ledger li:last-child:nth-child(odd) { grid-column: 1; }
+/* From 641 px up the two columns are two independent flows, not paired rows: a tall line (the
+   structure fixes with their rule breakdown) used to leave a hole beside it in the other column.
+   Every line keeps its top rule; shifted up by its own pixel, the first rule of each column falls
+   outside the list and is clipped. */
+@media (min-width: 641px) {
+  .ledger { display: block; columns: 2; column-gap: 44px; overflow: hidden; }
+  .ledger li, .ledger li:first-child, .ledger li:nth-child(2) { break-inside: avoid; position: relative; top: -1px; border-top: 1px solid var(--line); }
+}
 .ledger__l { display: flex; gap: 10px; align-items: baseline; min-width: 0; }
 .ledger__l .gl { transform: translateY(-1px); }
 .ledger__sub { display: block; color: var(--ink-3); font-size: .8rem; overflow-wrap: anywhere; }
