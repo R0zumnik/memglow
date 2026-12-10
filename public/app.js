@@ -682,6 +682,20 @@ function ombreProche(pxRayon) {
   return u * u * (3 - 2 * u);
 }
 
+/* Where the first-visit line sits: at the bottom of the stage — or, when the bottom of the stage is
+   under the fold (the themes tile of a new instance is still above the graph: at 1280 × 800 a
+   third of the stage shows and the line was 325 px under the screen), at the bottom of the part
+   of the stage that is on screen. Returns the CSS `bottom` in px. `haut` / `bas`: the stage’s
+   top and bottom in the viewport, `vue`: the viewport’s height, `hauteur`: the line’s. With too
+   little of the stage on screen for the line, it stays at the bottom of the stage. Pure. */
+function basAstuce(o) {
+  var marge = o && o.marge > 0 ? o.marge : 16;
+  if (!o || !isFinite(o.haut + o.bas + o.vue)) return marge;
+  var cache = o.bas - o.vue;
+  if (!(cache > 0) || o.vue - o.haut < (o.hauteur > 0 ? o.hauteur : 0) + 2 * marge) return marge;
+  return Math.round(cache + marge);
+}
+
 /* The layout ends by steps, not by seconds. The graph library stops a layout after 15 s of wall
    clock, whatever its state — and by nothing else. At 60 frames a second that is 900 steps, long
    after the layout has cooled (it is still by step 300). On a slow or busy phone it is a few
@@ -1386,7 +1400,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, distanceVisee, VISEE_DISTANCE, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, basAstuce, distanceVisee, VISEE_DISTANCE, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
@@ -2618,8 +2632,24 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   var astuce = document.getElementById("mem-astuce"), retirerAstuce = null;
   if (astuce && astuceUtile({ camera: !!(dispoDepart && dispoDepart.camera), vue: lireLocal("memglow.astuce"), souris: !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches), compact: compact() })) {
     astuce.hidden = false;
+    // At the bottom of what shows of the stage (basAstuce), kept there while the page scrolls or
+    // the tiles above the graph come and go.
+    var scene = astuce.parentElement, placerAstuce = function() {
+      if (astuce.hidden || !scene) return;
+      var r = scene.getBoundingClientRect();
+      var bas = basAstuce({ haut: r.top, bas: r.bottom, vue: window.innerHeight, marge: 16, hauteur: astuce.offsetHeight }) + "px";
+      if (astuce.style.bottom !== bas) astuce.style.bottom = bas;
+    };
+    placerAstuce();
+    window.addEventListener("scroll", placerAstuce, { passive: true });
+    window.addEventListener("resize", placerAstuce);
+    var guetAstuce = typeof ResizeObserver === "function" ? new ResizeObserver(placerAstuce) : null;
+    if (guetAstuce) guetAstuce.observe(document.body);
     retirerAstuce = function() {
       if (astuce.hidden) return;
+      window.removeEventListener("scroll", placerAstuce);
+      window.removeEventListener("resize", placerAstuce);
+      if (guetAstuce) guetAstuce.disconnect();
       el.removeEventListener("pointerdown", retirerAstuce, true);
       el.removeEventListener("wheel", retirerAstuce, true);
       ecrireLocal("memglow.astuce", "1");

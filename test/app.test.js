@@ -535,6 +535,16 @@ test("first visit, with a mouse: one short line of words on the stage, in every 
   assert.match(js, /el\.addEventListener\("pointerdown", retirerAstuce, true\)/);
   assert.match(js, /el\.addEventListener\("wheel", retirerAstuce, \{ capture: true, passive: true \}\)/);
   assert.match(js.split("function ouvrir(id, viser, diffId) {")[1].slice(0, 300), /if \(retirerAstuce\) retirerAstuce\(\);/);
+  // At the bottom of the stage — or of what shows of it when its bottom is under the fold.
+  assert.strictEqual(M.basAstuce({ haut: 101, bas: 679, vue: 800, marge: 16, hauteur: 32 }), 16, "the whole stage on screen: where it always was");
+  assert.strictEqual(M.basAstuce({ haut: 596, bas: 1174, vue: 800, marge: 16, hauteur: 32 }), 390, "themes tile above, 1280 × 800: 16 px above the fold");
+  assert.strictEqual(M.basAstuce({ haut: 865, bas: 1443, vue: 800, marge: 16, hauteur: 32 }), 16, "the stage wholly under the fold: left alone");
+  assert.strictEqual(M.basAstuce({ haut: 750, bas: 1328, vue: 800, marge: 16, hauteur: 32 }), 16, "50 px of stage on screen: no room for the line");
+  assert.strictEqual(M.basAstuce({ haut: -300, bas: 278, vue: 800, marge: 16, hauteur: 32 }), 16, "scrolled past: bottom of the stage");
+  assert.strictEqual(M.basAstuce(null), 16);
+  assert.strictEqual(M.basAstuce({ haut: NaN, bas: 1, vue: 2 }), 16);
+  assert.match(js, /window\.addEventListener\("scroll", placerAstuce, \{ passive: true \}\)/);
+  assert.match(js, /window\.removeEventListener\("scroll", placerAstuce\)/, "nothing listens once the line is gone");
   // Very short, everywhere.
   for (const code of ["en", "fr", "de", "es", "pt-BR", "ja", "ko", "zh-CN"]) {
     const t = JSON.parse(fs.readFileSync(path.join(pub, "i18n", code + ".json"), "utf8"))["stage.hint"];
