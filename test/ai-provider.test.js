@@ -220,3 +220,32 @@ test("claude-code: calls made at the same time run ONE child at a time, in the o
     assert.strictEqual(ai._childStats.queued, 0);
   } finally { fs.rmSync(fakeDir, { recursive: true, force: true }); fs.rmSync(dataDir, { recursive: true, force: true }); }
 });
+
+// 0.7.6 review: a child killed on timeout gives the line back even when a grandchild that left its
+// process group still holds its stdout (the "close" event alone would never come).
+test("claude-code: a timed-out child whose grandchild keeps stdout open still releases the line", { skip: process.platform === "win32" || !fs.existsSync("/usr/bin/setsid") }, async () => {
+  const fakeDir = tmp("memglow-ai-fakeclaude-hang-");
+  const dataDir = tmp("memglow-ai-claude-data-");
+  fs.writeFileSync(path.join(fakeDir, "claude"), [
+    "#!" + process.execPath,
+    "if(process.argv.includes('--help')){process.stdout.write('--restricted --tools stream-json --include-partial-messages dontAsk --no-session-persistence --system-prompt --strict-mcp-config --disallowedTools');process.exit(0)}",
+    "let i='';process.stdin.on('data',d=>i+=d);process.stdin.on('end',()=>{",
+    "  if(i==='hang'){require('child_process').spawn('/usr/bin/setsid',['sleep','12'],{stdio:['ignore',1,2],detached:true}).unref();setInterval(()=>{},1000);return}",
+    "  process.stdout.write(JSON.stringify({type:'result',subtype:'success',is_error:false,result:'ok'})+'\\n');",
+    "});",
+  ].join("\n"), { mode: 0o755 });
+  try {
+    const cfg = { provider: "claude-code", model: "haiku" };
+    const env = { PATH: fakeDir + ":/usr/bin:/bin", HOME: os.tmpdir() };
+    const t0 = Date.now();
+    const [hung, next] = await Promise.all([
+      ai.run(cfg, { system: "s", prompt: "hang", timeoutMs: 500 }, { env, dataDir }),
+      ai.run(cfg, { system: "s", prompt: "x", timeoutMs: 5000 }, { env, dataDir }),
+    ]);
+    assert.strictEqual(hung.ok, false);
+    assert.match(hung.error, /timed out/);
+    assert.strictEqual(next.ok, true);
+    assert.ok(Date.now() - t0 < 11000, "released before the grandchild ends");
+    assert.strictEqual(ai._childStats.running, 0);
+  } finally { fs.rmSync(fakeDir, { recursive: true, force: true }); fs.rmSync(dataDir, { recursive: true, force: true }); }
+});
