@@ -453,3 +453,19 @@ test("zoomed out, the resting threads thin out with the graph's size on screen: 
   assert.ok(M.densiteLiens(874, 100) <= M.densiteLiens(874, 150), "monotonic");
   [[0, 100], [874, 0], [NaN, NaN], [-1, 50]].forEach(([n, r]) => assert.strictEqual(M.densiteLiens(n, r), 1));
 });
+
+test("landmark notes are dealt by theme, in turns: no theme takes them all, none is left without a name", () => {
+  // Home has the most links, Work the fewest: taken globally, the four places all go to Home.
+  const deg = { h1: 40, h2: 30, h3: 25, h4: 24, f1: 35, f2: 12, w1: 17, w2: 16, w3: 9, t1: 11 };
+  const theme = (id) => ({ h: "home", f: "family", w: "work", t: "tech" })[id[0]];
+  assert.deepStrictEqual(Object.keys(M.notesReperes(deg, 4, 10)).sort(), ["f1", "h1", "h2", "h3"], "without themes: the most linked, as before");
+  assert.deepStrictEqual(Object.keys(M.notesReperes(deg, 4, 10, theme)).sort(), ["f1", "h1", "t1", "w1"], "first turn: the best note of each theme");
+  assert.deepStrictEqual(Object.keys(M.notesReperes(deg, 6, 10, theme)).sort(), ["f1", "f2", "h1", "h2", "t1", "w1"], "second turn, themes in the order of their best note");
+  const all = Object.keys(M.notesReperes(deg, 12, 10, theme));
+  assert.strictEqual(all.length, 9, "never under the minimum (w3: 9 links), never more than there are");
+  assert.ok(!all.includes("w3"));
+  assert.deepStrictEqual(M.notesReperes(deg, 0, 10, theme), {});
+  assert.deepStrictEqual(M.notesReperes({}, 12, 10, theme), {});
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.match(src, /notesReperes\(degre, REPERES_MAX, REPERES_DEGRE_MIN, function\(id\)/, "the viewer deals them by theme");
+});
