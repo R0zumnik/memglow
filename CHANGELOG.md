@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.6 (unreleased)
+## 0.7.6 — 2026-12-10
 
 Three improvement loops on 0.7.5 (search engine and workers, viewer on desktop and phone,
 product: first run, docs, security), then an independent review of the merged branch. Journals:
