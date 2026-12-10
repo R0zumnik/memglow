@@ -492,6 +492,11 @@ test("first visit, with a mouse: one short line of words on the stage, in every 
   assert.match(rule, /background: rgba\(4, 18, 15, \.78\)/);
   assert.match(rule, /color: #EAF4F0/);
   for (const tint of [[11, 43, 37], [212, 230, 218], [255, 255, 255]]) assert.ok(ratio(ink, pill.map((v, i) => v * a + tint[i] * (1 - a))) >= 4.5, "tint " + tint);
+  // Gone at the first press or wheel turn on the graph, and when a note opens (it would sit over a close view).
+  const js = fs.readFileSync(path.join(pub, "app.js"), "utf8");
+  assert.match(js, /el\.addEventListener\("pointerdown", retirerAstuce, true\)/);
+  assert.match(js, /el\.addEventListener\("wheel", retirerAstuce, \{ capture: true, passive: true \}\)/);
+  assert.match(js.split("function ouvrir(id, viser, diffId) {")[1].slice(0, 300), /if \(retirerAstuce\) retirerAstuce\(\);/);
   // Very short, everywhere.
   for (const code of ["en", "fr", "de", "es", "pt-BR", "ja", "ko", "zh-CN"]) {
     const t = JSON.parse(fs.readFileSync(path.join(pub, "i18n", code + ".json"), "utf8"))["stage.hint"];
