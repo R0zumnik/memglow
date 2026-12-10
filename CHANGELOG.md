@@ -1,5 +1,77 @@
 # Changelog
 
+## 0.7.4 (unreleased)
+
+Four improvement loops on 0.7.3 (search engine, phone, desktop visuals, runtime health), then an
+independent review of the merged branch. Journals:
+`docs/LOOP-JOURNAL-{ENGINE,MOBILE,VISUAL,HEALTH}.md`. Search ranking is unchanged: every hit,
+score and order is identical to 0.7.3.
+
+### Search engine loop (docs/LOOP-JOURNAL-ENGINE.md, "Round 3")
+
+- **`memglow eval` scores only the labels the words confirm.** A guessed label (`blind`,
+  `reformulated`) or a click through several phrasings counts only when the note used or its
+  family holds more than half of the query's words; the others are scored apart
+  (`search.unconfirmed`). On the private set 16 of 173 episodes, all misses no ranking could
+  fix: strict miss rate 19.7% → 11.5% with the same engine. Latency is also given in CPU time.
+- **Observation searches are about twice as fast** (72–92 ms → 34–51 ms of CPU on the real ones,
+  86 → 17 ms for two words): a line holding none of the query's terms is no longer tokenised.
+  Same hits, scores and order on 944 compared searches.
+- **Document frequencies are counted from the posting lists**, once per term instead of once per
+  note: index assembly at start-up 302 → 213 ms.
+- **An edit is about a fifth faster** (22.6 → 18.3 ms of CPU): its acknowledgement no longer
+  builds the whole link graph (`store.lookup()`); `build_context` still sees the links a write
+  just added.
+- Serving a hub's best-matching part with the hub, and other ways of merging phrasings, were
+  measured and not kept.
+
+### Phone loop (docs/LOOP-JOURNAL-MOBILE.md, "Round 2")
+
+- **The tools sit at the bottom of the graph**, under the thumb: Themes, search and Settings in
+  one row, the legend unfolding upwards; the action buttons come first in the Settings sheet.
+- **Search shows the matching notes as a list of 44 px rows** above the field (phone layout
+  only; a computer keeps the native list). A tap on a row opens the note.
+- **The Memory cost report is fetched once per visit, not twice** (80 → 40 kB on the wire): the
+  graph being ready and a change of language redraw what is already loaded.
+- **The panel has one type scale on a phone** (16 / 15 / 14 / 13 px, nothing smaller); the page
+  is about 10% longer for it.
+- **A tap opens the note under the finger at that moment**: on touch the page hit-tests at the
+  time of the tap instead of trusting the library's last hover test (exact taps 6 of 15 → 14 of
+  18, taps 14 px beside 2 of 8 → 9 of 9 on the test renderer). Known and not explained: the
+  first tap after a zoom can still open a neighbouring note.
+- A disabled danger button stays readable (2.8:1 → 6:1), the verdict link is a 44 px target, the
+  open search field is opaque and 44 px high, and the glow is weaker when the notes are crowded
+  on a small screen (pixels burnt to white 6.3% → 2.5%).
+
+### Desktop visual loop (docs/LOOP-JOURNAL-VISUAL.md, "Round 3")
+
+- **"Who worked when": the lanes start after the longest worker name**, measured in the page's
+  own font, so a long name (German, French) no longer runs over its lane.
+- **Zoomed out, the bubbles' minimum size and the glow follow the density**: a graph seen from
+  far is separate coloured dots instead of one white disc. The opening view is unchanged.
+- **A landmark note named like a sub-theme yields to that sub-theme's name** while it shows.
+- **Dragging a bubble with a mouse no longer logs a TypeError.** The vendored graph bundle is
+  untouched: the page skips the library's made-up `pointerup` at the end of a drag.
+- **Light background: sub-theme names in a darker shade of their theme** (about 5:1).
+- **The cursor says what the stage does**: an open hand over the background, a closed hand while
+  turning, the pointing hand over a bubble.
+
+### Runtime health loop (docs/LOOP-JOURNAL-HEALTH.md)
+
+- **The structure audit's duplicate candidates work out each note's part once, not once per
+  pair**: `audit()` 1.2 s → 0.8 s for 573 notes, same issues.
+- **Start-up gives the event loop a turn between its long steps** (after the index build, before
+  each worker's first scan and each audit): longest stall at start-up 2.4 s → 1.25 s.
+- **The 15 s rescan asks its file stats with callbacks**, one promise for the lot: idle CPU
+  0.97% → 0.88% of one core.
+- `bench/health.js` measures start-up, memory, idle CPU, latency, event-loop delay and a soak.
+  Three ideas were measured and reverted (see the journal).
+
+### Merge of the four loops
+
+- On a phone, the glow takes the smaller of the two density factors (crowding on a small screen,
+  zoom distance) instead of multiplying them.
+
 ## 0.7.3 — 2026-12-08
 
 Four improvement loops on 0.7.2 (search engine, UX text, desktop visuals, phone), then an
@@ -17,21 +89,6 @@ independent review of the merged branch. Journals: `docs/LOOP-JOURNAL-{ENGINE,UX
   (`usageReplay.familyOff / familyOn`).
 - Two ranking ideas (a hub's learned words handed to its parts; the text of linking lines as a
   search field) and a lower split threshold were measured and not kept.
-
-### Search engine loop, third night (docs/LOOP-JOURNAL-ENGINE.md, "Round 3")
-
-- **`memglow eval` scores only the labels the words confirm.** A guessed label (`blind`,
-  `reformulated`) or a click through several phrasings counts only when the note used or its
-  family holds more than half of the query's words; the others are scored apart
-  (`search.unconfirmed`). On the private set 16 of 173 episodes, all misses no ranking could
-  fix: strict miss rate 19.7% → 11.5% with the same engine. Latency is also given in CPU time.
-- **Observation searches are about twice as fast** (72–92 ms → 34–51 ms of CPU on the real ones,
-  86 → 17 ms for two words): a line holding none of the query's terms is no longer tokenised.
-  Same hits, scores and order on 944 compared searches.
-- **An edit is about a fifth faster** (22.6 → 18.3 ms of CPU): its acknowledgement no longer
-  builds the whole link graph. Index assembly at start-up 302 → 213 ms.
-- Serving a hub's best-matching part with the hub, and other ways of merging phrasings, were
-  measured and not kept. Every rank is identical to before.
 
 ### UX text loop: the words (docs/LOOP-JOURNAL-UX.md)
 
