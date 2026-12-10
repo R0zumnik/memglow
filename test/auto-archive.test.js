@@ -254,7 +254,7 @@ test("worker (0.5.5 bug fix): the AI-free pre-filter skips a note with nothing o
 
 test("worker (0.5.5 bug fix): maxChecksPerScan caps the AI CALLS themselves (default 5), independent of maxActionsPerScan", async () => {
   const big = (label, date) => ["---", `title: ${label}`, "theme: knowledge", "---", "",
-    "## Current status", "Still going. " + "word ".repeat(150), "",
+    "## Current status", "Still going. " + "word ".repeat(400), "", // round 5: the old section stays under maxShare, or the note is not asked about
     `## ${date} Old incident`, "Closed long ago. " + "word ".repeat(500), "",
   ].join("\n");
   const notesFiles = {};
@@ -275,7 +275,7 @@ test("worker (0.5.5 bug fix): maxChecksPerScan caps the AI CALLS themselves (def
 
 test("worker (0.5.5 bug fix): eligible candidates are ordered by old-tokens DESCENDING — the capped budget spends calls on the biggest gain first", async () => {
   const noteWith = (label, oldWords) => ["---", `title: ${label}`, "theme: knowledge", "---", "",
-    "## Current status", "Still going.", "",
+    "## Current status", "Still going. " + "word ".repeat(300), "", // round 5: the old section stays under maxShare, or the note is not asked about
     "## 2020-01-01 Old incident", "word ".repeat(oldWords), "",
   ].join("\n");
   const { srv, cleanup } = makeSrv({
@@ -420,5 +420,57 @@ test("worker (0.5.6 bug fix): idleMinutes 0 is 'always idle' even when the file'
     });
     await w.scanOnce();
     assert.strictEqual(calls, 1, "idleMinutes 0: the note is eligible regardless of a negative age");
+  } finally { cleanup(); }
+});
+
+// Engine loop, round 5: a note for which no answer of the AI can end in an archive is not asked about.
+test("canArchiveSomething: true only when some set of the old sections lands between minTokens and maxShare", () => {
+  const h = (tokens, date) => ({ level: 2, text: "x", tokens, date });
+  const cut = "2026-10-01", cfg = { minTokens: 400, maxShare: 0.7 };
+  assert.strictEqual(archive.canArchiveSomething([h(900, "2026-01-01"), h(100, null)], cut, 1000, cfg), false, "one old section, 90% of the body");
+  assert.strictEqual(archive.canArchiveSomething([h(500, "2026-01-01"), h(500, null)], cut, 1000, cfg), true, "one old section, 50% of the body");
+  assert.strictEqual(archive.canArchiveSomething([h(300, "2026-01-01"), h(350, "2026-02-01"), h(350, null)], cut, 1000, cfg), true, "300 + 350 = 650: both together fit, neither alone reaches minTokens");
+  assert.strictEqual(archive.canArchiveSomething([h(300, "2026-01-01"), h(450, "2026-02-01"), h(250, null)], cut, 1000, cfg), true, "450 alone fits (750 together would not)");
+  assert.strictEqual(archive.canArchiveSomething([h(390, "2026-01-01"), h(390, "2026-02-01"), h(220, null)], cut, 1000, cfg), false, "390 is under minTokens, 780 is over maxShare");
+  assert.strictEqual(archive.canArchiveSomething([h(700, "2026-01-01")], cut, 1000, cfg), true, "exactly maxShare is allowed, as in the worker (only a share OVER it is refused)");
+  assert.strictEqual(archive.canArchiveSomething([h(701, "2026-01-01")], cut, 1000, cfg), false);
+  assert.strictEqual(archive.canArchiveSomething([h(500, "2026-10-02"), h(500, null)], cut, 1000, cfg), false, "nothing is older than the cutoff");
+  assert.strictEqual(archive.canArchiveSomething([h(500, null)], cut, 1000, cfg), false, "no dated heading");
+  // A subsection is counted again with its parent, as the worker counts: the pair is over the body.
+  assert.strictEqual(archive.canArchiveSomething([{ level: 2, text: "p", tokens: 600, date: "2026-01-01" }, { level: 3, text: "c", tokens: 500, date: "2026-01-01" }], cut, 1000, cfg), true, "the parent alone, or the child alone, fits");
+});
+
+test("canArchiveSomething agrees with the worker's own checks on every subset (brute force, small outlines)", () => {
+  let seed = 7; const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+  for (let round = 0; round < 400; round++) {
+    const heads = Array.from({ length: 1 + rnd(6) }, () => ({ level: 2, text: "x", tokens: rnd(900), date: rnd(3) ? "2026-01-0" + (1 + rnd(9)) : null }));
+    const body = 1 + rnd(2500), cut = "2026-01-05", cfg = { minTokens: rnd(2) ? 400 : rnd(600), maxShare: [0.7, 0.5, 1, 0.33][rnd(4)] };
+    const old = heads.filter((x) => x.date && x.date <= cut);
+    let any = false;
+    for (let m = 1; m < 1 << old.length; m++) {
+      const sum = old.reduce((s, x, i) => s + ((m >> i) & 1 ? x.tokens : 0), 0);
+      if (sum >= cfg.minTokens && !(sum / body > cfg.maxShare)) { any = true; break; }
+    }
+    assert.strictEqual(archive.canArchiveSomething(heads, cut, body, cfg), any, JSON.stringify({ heads, body, cfg }));
+  }
+});
+
+test("worker (engine loop, round 5): a note whose only old section is nearly the whole note is not asked about, and takes no call of the scan's budget", async () => {
+  const note = (label, currentWords) => ["---", `title: ${label}`, "theme: project", "---", "",
+    "## Current status", "Still going. " + "word ".repeat(currentWords), "",
+    "## 2020-01-01 Old log", "word ".repeat(500), "",
+  ].join("\n");
+  const cfg = { enabled: true, idleMinutes: 0, includeFolders: ["memory"], maxChecksPerScan: 1, provider: "anthropic", apiKeyEnv: "FAKE" };
+  const { srv, cleanup } = makeSrv({ "memory/project/all-old.md": note("all-old", 20), "memory/project/part-old.md": note("part-old", 400) }, cfg);
+  try {
+    const seen = [], logs = [];
+    const w = archive.createArchiveWorker({
+      store: srv.store, writer: srv.writer, env: { FAKE: "k" }, config: cfg, log: (s) => logs.push(s),
+      aiRun: async (prompt) => { seen.push(prompt); return { ok: true, text: JSON.stringify({ sections: [], reason: "x" }) }; },
+    });
+    await w.scanOnce();
+    assert.strictEqual(seen.length, 1, "one call, the only one allowed");
+    assert.match(seen[0], /"part-old"/, "spent on the note that can be archived from, not on the one that cannot");
+    assert.ok(!logs.some((l) => /all-old/.test(l)), "skipped silently, like the size pre-filter");
   } finally { cleanup(); }
 });
