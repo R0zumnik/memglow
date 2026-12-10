@@ -968,6 +968,8 @@ function hauteurNom(h, minPx, d, tanDemiFov, hauteurPx) {
    `groupeDe` (id → theme) the places are dealt by theme, in turns.
    nomCourt: a long title is cut at a word and ends with "…". Both pure. */
 var REPERES_MAX = 12, REPERES_DEGRE_MIN = 10, NOM_REPERE_PX = 11, NOM_REPERE_H = 3.6, NOM_REPERE_LONGUEUR = 26;
+// The name over a note an assistant touches (read, search, write): world height, and its floor on screen.
+var NOM_CIBLE_H = 5.8, NOM_CIBLE_PX = 14;
 function notesReperes(degres, max, min, groupeDe) {
   var out = {};
   var ids = Object.keys(degres || {}).filter(function(id) { return degres[id] >= min; }).sort(function(a, b) {
@@ -1402,7 +1404,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, basAstuce, distanceVisee, VISEE_DISTANCE, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
-  pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
+  pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN, NOM_CIBLE_H, NOM_CIBLE_PX,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
   JOURNAL_ACTION_KEYS, SOURCE_LABELS, SOURCE_TRANSLATED_KEYS, CHANNEL_LABELS, CHANNEL_TRANSLATED_KEYS, formatJournalLine, VIEW_SETTINGS, settingsToLocal, settingsFromLocal,
   offsetFor, seedPositions, layoutOf, EN_APP, resolveTextApp, defaultT, appNum, appTime, appDateTime,
@@ -1866,7 +1868,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       o.nom.material.map.dispose();
       o.nom.material.dispose();
     }
-    var nom = spriteTexte(n.label, hex, 46, 700, 5.8);
+    var nom = spriteTexte(n.label, hex, 46, 700, NOM_CIBLE_H);
+    nom.userData.ratio = nom.scale.x / nom.scale.y;
+    nom.userData.h = NOM_CIBLE_H;
     nom.material.depthTest = false;
     nom.renderOrder = 21;
     graphe.scene().add(nom);
@@ -1926,6 +1930,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     m.scale.setScalar(Math.max(m.scale.x, m.userData.rayon * (1.6 + 0.9 * st.force)));
   }
   function majCibles(t) {
+    // The name of a note an assistant is reading, searching or writing is what "live" means: like
+    // the other names it keeps a minimum height on screen (NOM_CIBLE_PX; it was 3 px tall at the
+    // opening view), grows upwards from where it sat, and clears the bubble as the bubble is drawn.
+    var cp = ciblees.length && camera ? camera.position : null, hVue = el.clientHeight || 600;
+    var tanC = cp ? Math.tan((camera.fov || 50) * Math.PI / 360) : 0;
     for (var i = ciblees.length - 1; i >= 0; i--) {
       var n = ciblees[i], o = n.__cibleObj;
       var st = o && cible.etat(n, t, reduit);
@@ -1942,7 +1951,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       o.anneau.position.set(n.x, n.y, n.z);
       o.anneau.scale.setScalar(r * (4.6 + 4.4 * st.anneau));
       o.anneau.material.opacity = (0.95 - 0.4 * st.anneau) * st.force;
-      o.nom.position.set(n.x, n.y + r * 2.4 + 6, n.z);
+      var hC = cp ? hauteurNom(NOM_CIBLE_H, NOM_CIBLE_PX, Math.hypot(n.x - cp.x, n.y - cp.y, n.z - cp.z), tanC, hVue) : NOM_CIBLE_H;
+      if (o.nom.userData.h !== hC) {
+        o.nom.userData.h = hC;
+        o.nom.scale.set(hC * o.nom.userData.ratio, hC, 1);
+      }
+      var rVu = Math.max(r, n.__mesh ? n.__mesh.scale.x : 0);
+      o.nom.position.set(n.x, n.y + rVu * 2.4 + 6 + (hC - NOM_CIBLE_H) / 2, n.z);
       o.nom.material.opacity = st.nom;
     }
   }
