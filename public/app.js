@@ -682,6 +682,21 @@ function ombreProche(pxRayon) {
   return u * u * (3 - 2 * u);
 }
 
+/* The layout ends by steps, not by seconds. The graph library stops a layout after 15 s of wall
+   clock, whatever its state — and by nothing else. At 60 frames a second that is 900 steps, long
+   after the layout has cooled (it is still by step 300). On a slow or busy phone it is a few
+   dozen steps: the layout freezes hot, and every tap on a bubble thaws it for a few more — the
+   bubbles slide under the finger. The clock is switched off and the layout stops when its
+   energy is spent (d3’s own end: alpha under ALPHA_FIN), on every device after the same number
+   of steps — pasLayout: about 300 at the default decay, about 65 when a saved layout is restored
+   (decay 0.1). Pure. */
+var ALPHA_FIN = 1e-3;
+function pasLayout(decroissance, alphaFin) {
+  var d = Number(decroissance), a = alphaFin === void 0 ? ALPHA_FIN : Number(alphaFin);
+  if (!(d > 0 && d < 1) || !(a > 0 && a < 1)) return Infinity;
+  return Math.ceil(Math.log(a) / Math.log(1 - d));
+}
+
 /* The first-visit line of words on the stage ("Drag to turn · scroll to zoom · click a note"):
    shown only when it can teach something — no camera saved for this view (nobody has moved it),
    never dismissed in this browser, a mouse, and not the phone layout. Pure. */
@@ -1371,7 +1386,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, distanceVisee, VISEE_DISTANCE, teinteProche, ombreProche, ombreNiveau, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, distanceVisee, VISEE_DISTANCE, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
@@ -2685,6 +2700,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     dire(T("error.webgl"));
     return;
   }
+  // The layout stops when it has cooled, not after 15 s of wall clock (pasLayout).
+  graphe.cooldownTime(Infinity).d3AlphaMin(ALPHA_FIN);
   // A tap of the finger: what is under it NOW decides. The library answers with its last hover
   // test — made at most every 50 ms, on a drawn frame, at the last pointer position: a quick tap
   // got the bubble of the PREVIOUS touch, or a line, or nothing. So: the note nearest to the

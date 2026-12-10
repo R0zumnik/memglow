@@ -335,3 +335,22 @@ test("panel: coming back to the page reloads it quietly — not hidden, not whil
   assert.ok(/addEventListener\("visibilitychange", onReturn\)/.test(js), "wired on visibilitychange");
   assert.ok(/addEventListener\("pageshow", function \(e\) \{ if \(e\.persisted\) onReturn\(\); \}\)/.test(js), "and on a page restored by the back button");
 });
+
+test("the layout stops when it has cooled, not after 15 s of wall clock (a slow phone no longer freezes it hot)", () => {
+  assert.strictEqual(app.ALPHA_FIN, 0.001);
+  const pas = app.pasLayout(0.0228);
+  assert.ok(pas >= 295 && pas <= 305, "default decay: about 300 steps, on every device: " + pas);
+  const restaure = app.pasLayout(0.1);
+  assert.ok(restaure >= 64 && restaure <= 67, "a restored layout: about 65 steps: " + restaure);
+  // What the wall clock gave: 900 steps at 60 frames a second (cold long before), 30 at two frames a second (hot).
+  assert.ok(Math.pow(1 - 0.0228, 15 * 60) < 1e-8 && Math.pow(1 - 0.0228, 15 * 2) > 0.45);
+  assert.ok(Math.pow(1 - 0.0228, pas) < app.ALPHA_FIN, "cooled at the last step");
+  [[0], [1], [NaN], [-0.1], [0.0228, 0], [0.0228, 2]].forEach((a) => assert.strictEqual(app.pasLayout(...a), Infinity));
+  const js = read("public/app.js");
+  assert.match(js, /graphe\.cooldownTime\(Infinity\)\.d3AlphaMin\(ALPHA_FIN\);/, "the clock is off, the energy decides");
+  assert.ok(!/cooldownTime\((?!Infinity)/.test(js), "no other wall-clock limit");
+  // The vendored library must still end a layout on the energy floor (and by nothing else we did not set).
+  const vendor = read("public/vendor/memglow-graph.js");
+  assert.ok(/cooldownTime:\{default:15e3/.test(vendor), "library default: 15 s — the one this change switches off");
+  assert.ok(/d3AlphaMin>0&&[\w$]+\.d3ForceLayout\.alpha\(\)<[\w$]+\.d3AlphaMin\?\([\w$]+\.engineRunning=!1,[\w$]+\.onEngineStop\(\)\)/.test(vendor), "library stops under d3AlphaMin");
+});
