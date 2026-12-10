@@ -171,6 +171,26 @@ function terminalIo() {
   };
 }
 
+/**
+ * What `init` prints last: the two commands that give the AI tools a memory to read and write
+ * over MCP, with this computer's real paths (no placeholder to replace). `--kebab-filenames`
+ * because the viewer only shows notes whose file name is letters, digits, ".", "_" and "-".
+ */
+function memoryServerLines(home, notes, exe = "memglow") {
+  const sh = (s) => (/^[A-Za-z0-9_\/.:=@%+-]+$/.test(s) ? s : "'" + s.replace(/'/g, "'\\''") + "'");
+  const helper = path.join(home, ".memglow", "app", "hooks", "memglow-headers.js");
+  const entry = { type: "http", url: "http://127.0.0.1:8000/mcp", headersHelper: "node " + (/\s/.test(helper) ? JSON.stringify(helper) : helper) };
+  return [
+    "",
+    "To give your AI tools this folder as a memory they read and write over MCP (optional):",
+    "  1. start the memory server:",
+    `       ${exe} memory-server --root ${sh(notes)} --listen 127.0.0.1:8000 --read-write --levers --kebab-filenames`,
+    "  2. connect Claude Code (other MCP clients: the address http://127.0.0.1:8000/mcp):",
+    `       claude mcp add-json memglow ${sh(JSON.stringify(entry))}`,
+    "",
+  ];
+}
+
 async function cmdInit(o, io) {
   const installer = require("../lib/installer");
   const home = path.resolve(o.home || os.homedir());
@@ -185,6 +205,13 @@ async function cmdInit(o, io) {
       dir = found[0].dir;
       console.log(`notes folder: ${dir} (${found[0].from})`);
       if (!(await confirm("Use this folder?"))) { console.log("Pass the right one with --dir <folder>."); confirm.close && confirm.close(); return 1; }
+    } else {
+      // No basic-memory project, no Obsidian vault: a first memory. Propose ~/notes (created if
+      // it is not there) instead of stopping on an error.
+      dir = path.join(home, "notes");
+      const there = require("fs").existsSync(dir);
+      console.log(`no basic-memory project or Obsidian vault found: ${there ? "using" : "starting a new notes folder,"} ${dir}`);
+      if (!(await confirm(there ? "Use this folder?" : "Create this folder?"))) { console.log("Pass the right one with --dir <folder>."); confirm.close && confirm.close(); return 1; }
     }
   }
   const agents = !o.agents || o.agents === "all" ? "all" : o.agents === "none" ? "none" : o.agents.split(",").map((s) => s.trim());
@@ -198,8 +225,8 @@ async function cmdInit(o, io) {
     let choices = {};
     if (o.clients) choices.clients = o.clients === "none" ? [] : o.clients.split(",").map((x) => x.trim());
     else if (interactive) choices = await askChoices(io, { detected: installer.detectAgents(home).map((a) => a.id), docker: !!o.docker });
-    const r = await installer.init({ home, dir, port: o.port, agents, wrapMcp, writeRules, docker: o.docker, confirm, clients: choices.clients, assistant: choices.assistant, secrets: choices.secrets });
-    console.log(`\nmemglow is set up for ${r.notes}`);
+    const r = await installer.init({ home, dir, createDir: true, port: o.port, agents, wrapMcp, writeRules, docker: o.docker, confirm, clients: choices.clients, assistant: choices.assistant, secrets: choices.secrets });
+    console.log(`\nmemglow is set up for ${r.notes}${r.created ? " (folder created, empty for now)" : ""}`);
     console.log(`  config and token: ${path.join(home, ".memglow")}`);
     for (const a of r.agents) console.log(`  ✓ ${a.id}: ${a.file}`);
     for (const s of r.skipped) console.log(`  – ${s.id}: ${s.why}`);
@@ -220,12 +247,14 @@ async function cmdInit(o, io) {
     const checked = await doctor.runChecks({ env: { ...process.env, MEMGLOW_HOME: path.join(home, ".memglow"), MEMGLOW_CONFIG: path.join(home, ".memglow", "memglow.config.json") }, home: path.join(home, ".memglow"), ai: testAi, viewer: false, fetchImpl: o.fetchImpl, testConnection: o.testConnection });
     console.log("\nChecks:");
     for (const line of doctor.format(checked, { verbose: false })) console.log(line);
-    console.log("Next: start the viewer with `memglow` and open http://127.0.0.1:" + (o.port || 4747) + ", then restart your AI tools.");
-    console.log("Check again any time with `memglow doctor`. Undo everything with `memglow uninstall`.");
+    // Run through npx, there is no `memglow` on the PATH: say the command as it has to be typed.
+    const exe = process.env.npm_command === "exec" ? "npx memglow" : "memglow";
+    console.log("Next: start the viewer with `" + exe + "` and open http://127.0.0.1:" + (o.port || 4747) + ", then restart your AI tools.");
+    for (const line of memoryServerLines(home, r.notes, exe)) console.log(line);
+    console.log("Check again any time with `" + exe + " doctor`. Undo everything with `" + exe + " uninstall`.");
     return 0;
   } catch (e) {
     console.error(`memglow init: ${e.message}`);
-    if (/no notes folder/.test(String(e.message))) console.error("  memglow looked for a basic-memory project and an Obsidian vault and found neither.\n  Example: memglow init --dir ~/notes");
     return 1;
   } finally { confirm.close && confirm.close(); }
 }
@@ -268,4 +297,4 @@ async function run(argv = process.argv.slice(2)) {
 if (require.main === module) run().then((code) => { if (code != null) process.exitCode = code; });
 
 // 0.4.12.3: askChoices is only ever called from inside this file — de-exported, not deleted.
-module.exports = { run, parse, cmdInit, cmdDoctor };
+module.exports = { run, parse, cmdInit, cmdDoctor, memoryServerLines };

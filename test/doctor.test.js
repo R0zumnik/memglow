@@ -138,8 +138,9 @@ test("cli: `memglow doctor` exits 1 only on a real problem; `memglow init --yes`
     assert.match(out, /Next: start the viewer with `memglow` and open http:\/\/127\.0\.0\.1:4747/);
     assert.match(out, /Check again any time with `memglow doctor`/);
     lines.length = 0;
-    assert.strictEqual(await cli.cmdInit({ yes: true, home: h.root, dir: path.join(h.root, "nowhere") }), 1);
-    assert.match(lines.join("\n"), /no notes folder found/);
-    assert.match(lines.join("\n"), /Example: memglow init --dir ~\/notes/);
+    // A folder that cannot be a notes folder (a file is in the way) is the error; one that only
+    // does not exist yet is created (test/first-run.test.js).
+    assert.strictEqual(await cli.cmdInit({ yes: true, home: h.root, dir: path.join(h.home, "token", "nowhere"), agents: "none" }), 1);
+    assert.match(lines.join("\n"), /memglow init: cannot create the notes folder .*nowhere/);
   } finally { console.log = log; console.error = err; Object.assign(process.env, env); h.done(); }
 });
