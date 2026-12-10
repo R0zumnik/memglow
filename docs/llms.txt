@@ -59,7 +59,14 @@ memglow reads a folder of Markdown notes read-only: a basic-memory knowledge bas
 
 ## Docs
 
-- [README](https://github.com/R0zumnik/memglow/blob/main/README.md): features, Memory cost, settings, quick start, supported tools, configuration, security, FAQ
+- [README](https://github.com/R0zumnik/memglow/blob/main/README.md): quick start, features, measured scores, supported tools, install, security, FAQ
+- [Memory server](https://github.com/R0zumnik/memglow/blob/main/docs/memory-server.md): the MCP memory server, its options, the maintenance workers, the default lever profile
+- [Memory cost](https://github.com/R0zumnik/memglow/blob/main/docs/memory-cost.md): the Memory cost panel, protected groups, built-in memory rules, archive tier
+- [Assistant](https://github.com/R0zumnik/memglow/blob/main/docs/assistant.md): the optional assistant and its AI providers
+- [Viewer](https://github.com/R0zumnik/memglow/blob/main/docs/viewer.md): settings, languages, control panel
+- [Integrations](https://github.com/R0zumnik/memglow/blob/main/docs/integrations.md): hooks by hand, MCP proxy and its levers, read-only MCP server
+- [Configuration](https://github.com/R0zumnik/memglow/blob/main/docs/configuration.md): environment variables, config file, Docker
+- [Evaluation](https://github.com/R0zumnik/memglow/blob/main/docs/EVAL.md): `memglow eval`, how the scores are measured
 - [Activity API](https://github.com/R0zumnik/memglow/blob/main/docs/api.md): `POST /api/activity` with a bearer token, `{type: read|search|write, ids: [...], source, channel, machine}` (channel and machine are optional, v0.4: how the event reached memglow — hook, mcp-proxy, file, api — and a short per-machine label)
 - [Changelog](https://github.com/R0zumnik/memglow/blob/main/CHANGELOG.md)
 - [Landing page](https://r0zumnik.github.io/memglow/)

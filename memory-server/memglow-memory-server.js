@@ -408,6 +408,25 @@ function runStdio(rpc, input = process.stdin, output = process.stdout, onEnd = (
   input.resume();
 }
 
+/**
+ * The notes folder at start-up → { created, message, error }. A missing folder is created when the
+ * server may write (never otherwise: a read-only server writes nothing, not even a folder), and
+ * said in one line. A path that is a file, or a folder that cannot be created, is an error.
+ * Before 0.7.6 a missing folder started "0 notes indexed" and every write then failed with
+ * "Path is not allowed: it resolves outside the project".
+ */
+function ensureRoot(root, readOnly) {
+  const fs = require("fs");
+  let st = null;
+  try { st = fs.statSync(root); } catch { st = null; }
+  if (st && st.isDirectory()) return { created: false };
+  if (st) return { created: false, error: `--root ${root} is a file, not a folder of notes` };
+  if (readOnly) return { created: false, message: `WARNING: the notes folder ${root} does not exist, there is nothing to read. Check --root, or start with --read-write to have it created.` };
+  try { fs.mkdirSync(root, { recursive: true }); }
+  catch (e) { return { created: false, error: `the notes folder ${root} does not exist and cannot be created (${e.code || e.message})` }; }
+  return { created: true, message: `created the notes folder ${root} (it did not exist)` };
+}
+
 function main(argv = process.argv.slice(2), env = process.env) {
   const o = parseArgs(argv, env);
   if (o.help) { process.stdout.write(HELP); return 0; }
@@ -422,6 +441,11 @@ function main(argv = process.argv.slice(2), env = process.env) {
   if (o.badServeFiles != null) { process.stderr.write(`memglow-memory-server: bad --serve-files "${o.badServeFiles}" (expected text or any)\n`); return 2; }
   if (o.badFileMode != null) { process.stderr.write(`memglow-memory-server: bad --file-mode "${o.badFileMode}" (expected an octal mode such as 0664)\n`); return 2; }
   const root = path.resolve(o.root);
+  // First run: a notes folder that does not exist yet. With writes on it is created (an empty
+  // memory is a fine start); read-only, the server says so instead of indexing nothing in silence.
+  const rootState = ensureRoot(root, o.readOnly);
+  if (rootState.error) { process.stderr.write(`memglow-memory-server: ${rootState.error}\n`); return 1; }
+  if (rootState.message) log(`memglow memory server: ${rootState.message}`);
   const t0 = Date.now();
   const fsyncInfo = resolveFsyncMode(o, env);
   // memory_core / memory_index_level (always-loaded cost, per-project core loading): the coreMap
@@ -500,4 +524,4 @@ function main(argv = process.argv.slice(2), env = process.env) {
 
 if (require.main === module) { const code = main(); if (code != null) process.exitCode = code; }
 
-module.exports = { main, parseArgs, createMemoryServer, runStdio, resolveFsyncMode, resolveLeanAnswers, HELP };
+module.exports = { main, parseArgs, createMemoryServer, runStdio, resolveFsyncMode, resolveLeanAnswers, ensureRoot, HELP };
