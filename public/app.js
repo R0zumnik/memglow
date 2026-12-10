@@ -2435,6 +2435,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       finSimulation();
     }).onNodeHover(function(n) {
       survol = n || null;
+      // Over a bubble the library shows the pointing hand; elsewhere the stage shows the open
+      // hand (app.css): the view can be taken and turned.
+      el.classList.toggle("mem-canvas--survol", !!n);
     }).onNodeClick(cliquerNoeud).onBackgroundClick(function(ev) {
       // A finger that lands beside a 6 px bubble: open the note nearest to the tap (touch only).
       var voisine = ev && ev.pointerType === "touch" ? noteSousLeDoigt(ev) : null;
