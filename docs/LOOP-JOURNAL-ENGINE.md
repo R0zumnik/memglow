@@ -719,3 +719,264 @@ the body). Next, best first:
 4. The 25 ms left in hub detection: lines that hold no link copied at every call.
 5. From round 3, unchanged: round 2.2 again when the set holds a few dozen post-split
    episodes; a label rule for title searches when there are more than two labels to judge.
+
+# Round 5 (2026-12-10)
+
+Fifth night, on 0.7.5. This round looks at the maintenance workers and at start-up more than at
+ranking: no change touches a rank, a score or an excerpt, so the gate was again "the same
+scorecard on all 173 episodes" (same set, same split, same 573-note copy as rounds 3 and 4), and
+each change has its own replay or both-order measure. New data, read-only: the production data
+folder (the workers' logs and verdict caches, 2026-10-27 to 2026-12-10) and the memory's own git
+history (717 snapshots), which gives any note as it was on the day a worker judged it. Scripts
+and runs are in `~/.memglow/eval/engine5-loop/`.
+
+## What the production logs say about the workers' AI calls (candidate 3): ANALYSIS
+
+| week of | archive | split | structure | duplicates | calls |
+|---|---|---|---|---|---|
+| 2026-10-26 | 3 | 9 | 0 | 16 | 28 |
+| 2026-11-02 | 2 | 8 | 5 | 2 | 17 |
+| 2026-11-09 | 2 | 4 | 1 | 5 | 12 |
+| 2026-11-16 | 3 | 8 | 3 | 0 | 14 |
+| 2026-11-23 | 10 | 68 | 1 | 0 | 79 |
+| 2026-11-30 | 32 | 19 | 0 | 0 | 51 |
+| 2026-12-07 (4 days) | 30 | 3 | 1 | 0 | 34 |
+
+(One logged decision = one call; a split refused once and asked again is two, so the split column
+is a floor.) Three facts:
+
+- **The week of 2026-11-23 is a runaway, already fixed.** 65 of its 68 split calls are two
+  chains (40 and 25 calls) that split a part into a single part again and again, 59 times, until
+  the file name was too long; the two notes then failed with `ENAMETOOLONG` once a day (22
+  calls) until 2026-12-07. The guards of 0.7.1 (depth,
+  "fewer than 2 parts", outcomes kept by content) ended it; nothing left to do here.
+- **Since then the archive worker is the caller**: 62 of the last 85 calls. It asks about five
+  notes a day, the cap, because sections dated in early October cross the 60-day line every day.
+- **The prompts are already small.** Replayed on the note as it was: an archive call is 410
+  tokens (median, system prompt included; 524 at most), a split call about 650 (353 of system
+  prompt, 298 of outline for a note of 5300 tokens). Both send headings and sizes, never the
+  text. A real `claude -p` call with a 400-token prompt was billed 1303 input tokens and one with
+  a two-line prompt 661: Claude Code adds about 600 tokens of its own, more than a prompt could
+  give back. There is no token round to run on the prompts; the lever is the number of calls.
+
+## Round 5.1 — the structure worker's audit hands hub detection the store's note: KEPT (small)
+
+- **Hypothesis** (idea 3 of round 4). `audit()` runs hub detection over every note three or four
+  times per scan without `ref`, so each pass parses every note again: "about 80 ms" per pass.
+- **Change.** `recordsFrom()` (lib/star-audit.js) puts the store's note in each record as `ref`.
+  The store replaces a note's object when its file changes, so a changed note is parsed again
+  and no other.
+- **Numbers.** `audit()` on the 435 notes in the worker's scope, the 0.7.5 code and the new one
+  in turn in one process, 12 times each, then the two swapped: 123 → 78 ms and 128 → 75 ms on a
+  quiet machine (220 → 127 under load), same issues (hash). So 45 ms per pass, not 80: round
+  4's figure was taken under load.
+- **`bench/health.js --vs`, three runs a side, both orders, three times** (this change alone;
+  the final tree; the final tree with a longer idle read). 0.7.5 → new, base first then new
+  first:
+
+  | | base first | new first |
+  |---|---|---|
+  | CPU of the 15 s after the first answer, s (this change) | 1.07 [1.05 – 1.09] → 0.92 [0.92 – 1.11] | 1.04 [1.01 – 1.10] → 1.00 [0.94 – 1.05] |
+  | the same, final tree | 1.08 [1.07 – 1.37] → 1.01 [0.92 – 1.08] | 1.05 [0.99 – 1.08] → 0.92 [0.92 – 0.95] |
+  | the same, final tree, third bench | 0.99 [0.90 – 1.00] → 0.87 [0.80 – 0.88] | 0.94 [0.93 – 0.97] → 0.84 [0.77 – 0.87] |
+  | peak RSS at start-up, MB (the three benches) | 168.7 → 164.4, 170.0 → 165.2, 170.4 → 163.6 | 173.2 → 167.8, 168.9 → 165.8, 170.5 → 165.3 |
+  | heap used at steady, MB (58.8 → 61.1 in the third bench, read later) | 56.4 → 58.6 | 56.4 → 58.6 |
+  | idle CPU read 100 to 130 s after the start, % of a core | 0.43 [0.40 – 0.50] → 0.43 [0.37 – 0.43] | 0.40 [0.30 – 0.43] → 0.40 [0.37 – 0.43] |
+
+  The CPU of the first scan goes the right way in every pair, by 0.04 to 0.15 s, with ranges
+  apart in four of the six. The start-up peak is 3 to 7 MB lower in every pair, which was not the
+  target: the peak is the worker's first scan (health loop), and its second and third passes
+  no longer parse every note again.
+- **What the bench caught against the change.** Heap at steady +2.2 to +2.3 MB in every pair. It is the parse kept for each note. Checked apart (`heap-ref.js`):
+  `memory_core` keeps the very same parse for the same notes since round 4.1 (+5.5 MB for the
+  573 notes), and after it the audit adds nothing (+0.7 MB, as much as the old code). The
+  2.2 MB are real only on a server where no session has started yet: the bench, not production.
+- **A false alarm, checked.** The first two benches read idle CPU 40 to 60 s after the start
+  and gave the new code 0.05 to 0.2 point more in all four pairs. The health journal had
+  warned that V8's heap shrink falls in that window; read from 100 s on, the two codes are the
+  same.
+- **Self-critique.** A tenth of a second of CPU a day and a few megabytes of a peak. Kept
+  because its one cost is already paid in production and each pass holds the event loop 45 ms
+  less.
+- **Lesson.** "Next idea: about 80 ms" was a number from a loaded night, repeated without a
+  measure: a next-idea line should say how its number was obtained. And four pairs agreeing on
+  a line the change cannot explain are a reason to measure again properly, not a finding.
+
+## Round 5.2 — the archive worker does not ask about a note nothing can be archived from: KEPT
+
+- **Hypothesis.** 12 of the 66 "left" verdicts of the log read "chosen sections are 98% of the
+  note's own body, over maxShare": the AI picked the only old section, and the code refused it.
+  For some notes every possible answer ends that way, and that can be known before asking.
+- **Change.** `canArchiveSomething` (lib/auto-archive.js), in the scan's AI-free pre-filter: the
+  sections whose heading date is past the cutoff are the only ones `attemptOne()` keeps; if no
+  set of them has a size between `minTokens` and `maxShare` of the body (a subset sum over
+  whole token counts, with the worker's own two tests), the note is skipped: no call, no log
+  line, no call of the scan's budget taken, exactly like the size pre-filter.
+- **Eval: the recorded decisions replayed.** For each of the 82 logged decisions (66 "left", 16
+  "archived") the note was taken from the memory's git history at the snapshot before the
+  decision. All 66 "left" were confirmed as the text the worker judged: the cache key computed
+  from the snapshot is in the production verdict cache, written within ten minutes of the log
+  line. Result: **19 of the 66 "left" calls are not made** (17 of the 57 since 2026-11-23), and
+  **all 16 archivings are still asked**. 6752 of 33 091 prompt tokens, 19 of 82 calls (23%).
+- **Verdicts unchanged, by construction and by test.** A skipped note has no acceptable answer,
+  so its verdict was "left" whatever the AI said; an archived note had one, so it is never
+  skipped. A test compares the function with a brute-force walk over every subset of 400 random
+  outlines, with the worker's own two inequalities.
+- **Self-critique.** The first replay matched only 17 verdicts, then 25: the cache key changed
+  format in 0.7.1 and a snapshot can be one or two commits away from the decision. The count
+  was only believed once every one of the 66 was matched. Two existing tests failed and were
+  right to: their fixtures were notes that are 77% and 99% old, which the worker now leaves
+  without asking; the fixtures were given a larger current section, their assertions kept. The full
+  `npm test` found a third such fixture that the targeted runs had missed (the restart test of
+  the verdict cache: 1201 passed, 1 failed), fixed the same way and its file run again. A
+  skipped note is not written to the verdict cache (the check is a few microseconds), so the
+  panel shows nothing for it, like the size pre-filter. And the calls saved are not calls
+  removed from a day while a backlog exists: the cap of five is then spent on notes that can be
+  archived from, so the backlog ends sooner.
+- **Not done, and why.** 8 more "left" are a choice over `maxShare` where a smaller choice would
+  have fitted: the prompt never tells the AI about the limit. Saying it would change verdicts
+  (more archivings), which no replay without the AI can check.
+- **Lesson.** A rule enforced after the AI's answer is a question the code can often answer
+  before it. Read the reasons of the refusals in the log, not only their count.
+
+## Round 5.3 — the workers' `claude -p` children run one at a time: KEPT
+
+- **Hypothesis** (health loop: the container reached its 512 MB limit because of the children,
+  not the server). Two ways were offered: smaller prompts, no parallel children.
+- **Measured first** (`child-mem.js`: the provider's own arguments, a synthetic outline as the
+  prompt, `VmHWM` of the child read from `/proc`). One child, 400-token prompt: **213 MB**. One
+  child, 6000-token prompt: **215 MB**. Three children at once: 212 + 215 + 209, **602 MB**
+  resident at the same time. The size of the prompt does not matter; the number of children is
+  the whole story. The server is 130 to 170 MB: one child fits in 512 MB, two do not.
+- **Why they were parallel.** Each worker scans at start and every 24 hours after, so the three
+  scans begin within the same second every day, and each called the provider on its own. In the
+  production logs, decisions of two different workers end within 30 s of each other on 15 of
+  the 38 days that had AI calls.
+- **Change.** `run()` of lib/ai-provider.js: the calls of a command-line provider wait in one
+  line per process and run one after the other; a call that fails does not hold the line; the
+  wait is not part of a call's timeout (it starts with the child). HTTP providers start no
+  process and are not queued.
+- **Numbers.** Test with a stand-in `claude` that writes when it starts and ends: four calls
+  made together gave four children at once before, one after, in the order asked. With the
+  measured 213 MB per child that is 602 → 213 MB of children at the daily scan.
+- **Self-critique.** Nothing was measured in the production container itself (no deploy in
+  this loop): the 213 MB are this machine's `claude` 2.1.330, and the peak of the container
+  after the change is an addition, not a reading. A scan now lasts as long as its calls in a
+  row (at most 11 calls a day, a few seconds to half a minute each). The panel's assistant
+  calls the provider directly and is not in the line: a click during the daily scan is still
+  a second child.
+- **Lesson.** Measure both suspects before choosing. "Smaller prompts" was the idea that
+  sounded like engineering, and it is worth 2 MB.
+
+## Round 5.4 — what a note's aliases are worth, measured by taking them away: KEPT (tooling)
+
+- **Hypothesis** (round 4.6's next step: aliases written blind, on notes created after the
+  change). Can it be measured tonight? No: not one note of the memory carries `aliases:` (0 of
+  390 today, 0 of 573 in the copy). So the measurement was built, as asked, and nothing else.
+- **Design.** The trap of round 4.6 was an oracle that wrote aliases after reading the questions.
+  The clean test needs no second set and no label rule: the same engine ranks every labelled
+  episode twice, on the notes as they are and on the same notes with the `aliases` key hidden
+  (`aliasReplay`, block `search.aliases`, option `--aliases-since DATE` for the day the aliases
+  started to be written, so that only later questions count). It reports the episodes whose
+  note carries aliases (with / without), the better / worse counts on every other note (round
+  4.6 saw 2 of 157 get worse under stuffed notes), and the unconfirmed labels apart. Not in the
+  gate; absent while no note has the key.
+- **Checked** on a four-note fixture: a note found only through its alias (rank 0 → 1), a
+  borrowed word that costs nothing here, an episode before the date left out, no file written,
+  the live engine untouched. The fixture scorecard and the private one do not move.
+- **What it still needs.** Someone to write aliases blind. That is a change of a tool
+  description or of a worker (tokens at each note creation), to be decided by a person, and a
+  few dozen episodes recorded afterwards.
+- **Lesson.** When the thing to test does not exist yet, the useful night's work is the
+  instrument, with the leak it must avoid written into its options.
+
+## Round 5.5 — start-up: where the time is (candidate 4): ANALYSIS
+
+`start-prof.js`: the store's load then the index build, as the server chains them, with CPU and
+wall time per phase and a CPU profile (573 notes, 5.83 M characters, load average 4 to 5).
+
+| phase | CPU | wall |
+|---|---|---|
+| loading the store and search modules | 36 ms | 40–56 ms |
+| listing, stat, reading and parsing the 573 files | 720–740 ms | 0.9–1.1 s |
+| per-note index entries (the words of each note turned into ids, then counted) | about 1600 ms | |
+| assembling the index from the entries | 176 ms (270 the first time) | |
+| index, both steps | 1830–1880 ms | 2.1–2.6 s |
+
+- **The biggest remaining cost is giving each word of each body its id**: `textOf()` is 1150 ms
+  of the profile's 2900 busy (40%), of which the Map lookup per word alone (`wordId`) is 436 and
+  the matching of the words 103; `docOf()`'s own counting is 340, the garbage collector 275,
+  parsing the notes 616 in all. 896 921 words for 35 595 distinct ones.
+- **Wall time is not CPU time.** The same code is 2.6 s of CPU here and 3.0 to 3.7 s of wall;
+  the server's "indexed in" line of the health bench is 4.3 to 5.5 s at load 5, and the 12 s
+  seen in production are the same 2.6 s shared with whatever else runs: between two pieces of 16
+  notes the server gives its turn away. Nothing in the code waits.
+- **What would cut it.** Not doing it: the word ids of a note kept on disk under the hash of
+  its text (3.6 MB for this memory) would spare up to 1.6 of the 2.6 s at each start, for the
+  price of a file to keep in step with the word table. Not built: it is a feature with its own
+  failure modes (a stale or half-written file), not a round of a loop.
+
+## Round 5.6 — the words of a line found in place, without a string per word: REVERTED
+
+- **Hypothesis.** A line that is ASCII once folded (nearly all) can be read character by
+  character, the hash of each word worked out on the way, and a table of ids (open addressing,
+  the slot checked against the word in place) answers without a substring or a Map lookup:
+  the 436 + 103 ms above, and some of the garbage, should mostly go.
+- **Change (reverted).** `pushAsciiWordIds()` in lib/store/search.js, a new word still going
+  through `wordId()` so that every id and term stays what it was.
+- **Numbers.** Index build, CPU, 0.7.5 and the new code in turn, three pairs of fresh
+  processes: 1882 → 1729, 1849 → 1642, 1865 → 1828 ms. Between 2 and 11%, the last pair inside
+  the noise. The profile says why: the new function alone is 777 ms, as much as the three
+  lines it replaced. The folded lines are slices of one long string, and reading a slice a
+  character at a time from JavaScript is not faster than V8's own regular expression and Map.
+- **Verdict.** Not a both-order gain worth 60 lines in the hottest path of the index. Reverted;
+  the patch is kept apart (`round5-inplace-word-scanner.patch`).
+- **Lesson.** The tokeniser is at the speed of the engine underneath: the same plateau as the
+  BM25 constants, on the speed side. What is left at start-up can be skipped (5.5), not
+  hurried.
+
+## Where round 5 stopped (3 changes and 1 tooling change kept, 1 reverted, 2 analyses)
+
+| | 0.7.5 | now |
+|---|---|---|
+| every search score (strict, family, phrasings, usage replay, excerpts) | — | identical, +0 −0 on 173 episodes |
+| maintenance dry-run | zero loss | zero loss |
+| archive worker, the 82 recorded production decisions replayed | 82 AI calls | 63 (19 "left" not asked, the 16 archivings asked) |
+| the same, prompt tokens | 33 091 | 26 339 |
+| `claude -p` children at the same time (four calls made together) | 4 | 1 |
+| memory of the children at the daily scan, three workers asking | 602 MB (measured, three at once) | 213 MB (one) |
+| `audit()` of the structure worker, 435 notes, CPU (two orders) | 123 / 128 ms | 78 / 75 ms |
+| bench/health.js, CPU of the 15 s after the first answer (final tree, four pairs) | 1.08 / 1.05 / 0.99 / 0.94 s | 1.01 / 0.92 / 0.87 / 0.84 s |
+| bench/health.js, peak RSS at start-up (the same pairs) | 170.0 / 168.9 / 170.4 / 170.5 MB | 165.2 / 165.8 / 163.6 / 165.3 MB |
+| bench/health.js, heap at steady, no session started | 56.4 MB | 58.6 MB |
+| the worth of aliases | not measurable | `search.aliases`, waiting for notes that carry some |
+
+The scorecard against round 4's baseline: no regression, nothing improved (as expected: no
+ranking change). The round's private baseline is `baseline-engine5-loop.json`, this time with
+the maintenance block.
+
+Stopped because the two questions asked of the workers are answered (the calls that could be
+spared without touching a verdict are spared; the memory peak was the number of children, not
+their prompts) and start-up has no line left that can be hurried. Next, best first:
+
+1. **Tell the archive AI about `maxShare`.** 8 of the 66 recorded "left" are a choice over the
+   limit where a smaller one fitted (replay, round 5.2). One sentence in the prompt; it changes
+   verdicts, so it needs real calls on recorded notes (a few dozen, haiku) and a person to read
+   what gets archived. Not measured: only counted.
+2. **The structure worker repeats itself in the production log**: the same two `R3` fixes fail
+   every day since 2026-11-30 at least ("fix cannot be built", on the two notes of the split runaway),
+   and `append-hub-parts-line` is applied to the same hubs again days apart, three times in one
+   scan on 2026-12-10. No AI call is involved, so it was out of this round's question; read
+   from the log, not reproduced.
+3. **A saved index** (round 5.5): up to 1.6 of the 2.6 s of start-up CPU, measured as the time
+   of a second build over entries already made (176 ms against 1788). A feature to design, with
+   a stale-file story.
+4. **Aliases written blind** (round 5.4): the instrument is there; the writer is a product
+   decision.
+5. **The panel's assistant in the children's line** (round 5.3): today a click during the daily
+   scan is a second child. Read from the code, not measured.
+6. From rounds 3 and 4, unchanged: round 2.2 again with a few dozen post-split episodes; a label
+   rule for title searches with more than two labels.
+
+Tests: one full `npm test` at the end, 1201 passed and 1 failed (the fixture above); after the
+fixture was corrected that file passes. The full suite was not run a second time.
