@@ -236,7 +236,27 @@ test("mobile: a tap opens the note the finger came down on, even if the layout m
   assert.strictEqual(app.viseDoigt({ id: 7, x: 100, y: 200, note: null }, { pointerId: 7, clientX: 100, clientY: 200 }), null, "nothing under it when it came down: look again");
   assert.strictEqual(app.viseDoigt(null, { pointerId: 7, clientX: 100, clientY: 200 }), null);
   const src = read("public/app.js");
-  assert.match(src, /el\.addEventListener\("pointerdown", function\(ev\) \{\s*vise = ev\.pointerType === "touch"[^;]*noteSousLeDoigt\(ev\) \} : null;\s*\}, true\);/, "taken at pointerdown, touch only, before the library's own handlers");
+  assert.match(src, /el\.addEventListener\("pointerdown", function\(ev\) \{\s*if \(!ev\.isTrusted\) return;\s*vise = ev\.pointerType === "touch"[^;]*noteSousLeDoigt\(ev\) \} : null;\s*\}, true\);/, "taken at pointerdown, touch only, before the library's own handlers");
+});
+
+test("mobile: the tap that follows a pinch is not lost — the library's drag flag is cleared when the last finger lifts", () => {
+  const d = app.suiviDoigts();
+  d.down(1);
+  assert.strictEqual(d.up(1), false, "one finger, a tap or a drag: nothing to clear");
+  d.down(1); d.down(2);
+  assert.strictEqual(d.up(1), false, "first finger of a pinch lifts: one is still down");
+  assert.strictEqual(d.up(2), true, "the last finger of a pinch lifts: clear");
+  d.down(3);
+  assert.strictEqual(d.up(3), false, "the next single tap: nothing again");
+  d.down(4); d.down(4); d.down(5); d.up(9);
+  assert.strictEqual(d.up(5), false);
+  assert.strictEqual(d.up(4), true, "a finger counted once, an unknown one ignored");
+  const src = read("public/app.js");
+  assert.match(src, /\["pointerdown", "pointermove", "pointerup"\]\.forEach\(function\(type\) \{\s*c\.dispatchEvent\(new PointerEvent\(type, \{ pointerType: "mouse", button: 0, movementX: 4, movementY: 4, bubbles: false \}\)\);/, "a made-up drag on the library's container, heard by nobody else");
+  assert.match(src, /if \(ev\.isTrusted && ev\.pointerType === "touch" && doigts\.up\(ev\.pointerId\)\) setTimeout\(finPincement, 0\);/, "real touches only, after the library has seen the real release");
+  // The fix leans on the vendored library keeping one pressed flag and this container: say so if a new bundle changes them.
+  const vendor = read("public/vendor/memglow-graph.js");
+  ["isPointerPressed", "isPointerDragging", 'className="scene-container"', "clickAfterDrag"].forEach((k) => assert.ok(vendor.includes(k), "vendored library still has " + k));
 });
 
 test("mobile: a long list of the Memory cost tile folds to five rows and a '+ n more.' button", () => {

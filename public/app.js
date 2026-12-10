@@ -499,6 +499,21 @@ function viseDoigt(vise, ev) {
   if (!vise || !vise.note || !ev || vise.id !== ev.pointerId) return null;
   return Math.hypot(ev.clientX - vise.x, ev.clientY - vise.y) <= 12 ? vise.note : null;
 }
+/** Fingers on the graph, counted: down(id) / up(id) for each touch pointer. up() → true when the
+    finger that lifts is the LAST one of a gesture that had two or more down at once (a pinch). */
+function suiviDoigts() {
+  var actifs = {}, n = 0, plusieurs = false;
+  return {
+    down: function(id) { if (!actifs[id]) { actifs[id] = true; n++; } if (n > 1) plusieurs = true; },
+    up: function(id) {
+      if (actifs[id]) { delete actifs[id]; n--; }
+      if (n > 0) return false;
+      var fin = plusieurs;
+      plusieurs = false;
+      return fin;
+    }
+  };
+}
 /** Back button / back gesture on a phone: it closes what is open (the note sheet, the Settings
     sheet) instead of leaving the page. o = { history, onPop(fn), compact() }.
     opened(key, close): a layer has just opened — one history entry is pushed for it (phone layout
@@ -1250,7 +1265,7 @@ function mgClearBanner(els) {
 
 if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
-  COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, chercherNotes, lueurDensite,
+  COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, densiteLointaine, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
@@ -2508,8 +2523,30 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // or the neighbour that had slid under it.
   var vise = null;
   el.addEventListener("pointerdown", function(ev) {
+    if (!ev.isTrusted) return;
     vise = ev.pointerType === "touch" && ev.isPrimary !== false ? { id: ev.pointerId, x: ev.clientX, y: ev.clientY, note: noteSousLeDoigt(ev) } : null;
   }, true);
+  // After a pinch the next tap did nothing. The library marks "dragging" on any touch move, and
+  // clears it only when a pointer it saw go down comes up — but it keeps ONE "pressed" flag for
+  // all fingers: the first finger to lift clears it, the other one still moves ("dragging" again),
+  // and its own lift clears nothing. The next tap is then taken for the end of a drag and thrown
+  // away. So when the last finger of a pinch lifts, the library is shown a made-up press, move
+  // and release on its own container (not bubbling: nobody else hears them) — a drag that ends,
+  // which leaves both of its flags down and reports no click.
+  var doigts = suiviDoigts();
+  function finPincement() {
+    var c = el.querySelector(".scene-container");
+    if (!c || typeof PointerEvent !== "function") return;
+    ["pointerdown", "pointermove", "pointerup"].forEach(function(type) {
+      c.dispatchEvent(new PointerEvent(type, { pointerType: "mouse", button: 0, movementX: 4, movementY: 4, bubbles: false }));
+    });
+  }
+  el.addEventListener("pointerdown", function(ev) { if (ev.isTrusted && ev.pointerType === "touch") doigts.down(ev.pointerId); }, true);
+  ["pointerup", "pointercancel"].forEach(function(type) {
+    el.addEventListener(type, function(ev) {
+      if (ev.isTrusted && ev.pointerType === "touch" && doigts.up(ev.pointerId)) setTimeout(finPincement, 0);
+    }, true);
+  });
   function toucher(n, ev) {
     var sous = viseDoigt(vise, ev) || noteSousLeDoigt(ev);
     vise = null;
