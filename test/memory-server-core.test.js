@@ -154,13 +154,15 @@ test("memory_core (0.5.4/0.5.6): a one-line \"maintenance: …\" summary from th
     const outOff = off.tools.call("memory_core", {}).content[0].text;
     assert.match(outOff, /maintenance: 0 structure issues, 0 notes over threshold \(auto-split off, archive off\)\.\n/);
     // 0.5.8: WEEKLY MAINTENANCE REPORT — a second, trailing line, same gate as maintenanceLine.
-    assert.match(outOff, /maintenance this week: 0 split, 0 structure fixes, 0 archived, 0 possible duplicates, 0 AI calls\.\n$/);
+    // Engine loop round 4: zero counts are not said, and a week with nothing has no line.
+    assert.doesNotMatch(outOff, /maintenance this week/);
+    assert.match(outOff, /\(auto-split off, archive off\)\.\n$/);
     off.close();
 
     const on = createMemoryServer({ root: kb.root, watch: false, pollMs: 0, readOnly: false, autoSplit: { enabled: true, thresholdTokens: 50 }, structure: { enabled: true } });
     const outOn = on.tools.call("memory_core", {}).content[0].text;
     assert.match(outOn, /maintenance: \d+ structure issues?, \d+ notes? over threshold \(auto-split on, archive off\)\.\n/);
-    assert.match(outOn, /maintenance this week: \d+ split, \d+ structure fix(es)?, \d+ archived, \d+ possible duplicates?, \d+ AI calls?\.\n$/);
+    assert.doesNotMatch(outOn, /maintenance this week: .*\b0 /, "never a zero count");
     const json = JSON.parse(on.tools.call("memory_core", { output_format: "json" }).content[0].text);
     assert.match(json.text, /maintenance: /);
     on.close();

@@ -195,3 +195,34 @@ test("round 4.1 (2026-12-10) — hub detection parses a note once per version of
     assert.match(await level1(), /- Garden Project/, "and the first call after the delete forgets it");
   } finally { srv.close(); kb.cleanup(); }
 });
+
+test("round 4.2 (2026-12-10) — the weekly line of memory_core names only what happened; a week with nothing has no line", () => {
+  const { createMemoryServer } = require("../memory-server/memglow-memory-server");
+  const { estimateTokens } = require("../lib/cost");
+  const kb = makeKb();
+  const weekly = (events) => {
+    const srv = createMemoryServer({ root: kb.root, watch: false, pollMs: 0, maxFileBytes: 200 * 1024 });
+    srv.autoSplit.recentEvents = () => events.split || [];
+    srv.structure.recentEvents = () => events.structure || [];
+    srv.archive.recentEvents = () => events.archive || [];
+    try {
+      const text = srv.tools.call("memory_core", {}).content[0].text;
+      return { text, line: text.split("\n").find((l) => l.startsWith("maintenance this week")) || null };
+    } finally { srv.close(); }
+  };
+  try {
+    const t = Date.now();
+    const quiet = weekly({});
+    assert.strictEqual(quiet.line, null, "nothing happened: no line");
+    assert.match(quiet.text, /\nmaintenance: 0 structure issues, 0 notes over threshold \(auto-split off, archive off\)\.\n$/, "the state line is untouched");
+    const one = weekly({ split: [{ t, kind: "split", note: "a", detail: "2 part(s): a-1, a-2" }] });
+    assert.strictEqual(one.line, "maintenance this week: 1 split, 1 AI call.", "a split is one AI call; fixes, archives and duplicates were zero and are not named");
+    const busy = weekly({
+      split: [{ t, kind: "split", note: "a", detail: "2 part(s): a-1, a-2" }, { t, kind: "split", note: "b", detail: "2 part(s): b-1, b-2" }],
+      structure: [{ t, kind: "fix", note: "c", detail: "R2 — moved on c.md" }],
+    });
+    assert.strictEqual(busy.line, "maintenance this week: 2 split, 1 structure fix, 2 AI calls.");
+    const before = "maintenance this week: 0 split, 0 structure fixes, 0 archived, 0 possible duplicates, 0 AI calls.\n";
+    assert.strictEqual(estimateTokens(quiet.text + before) - estimateTokens(quiet.text), 25, "what a quiet week used to cost at every session start");
+  } finally { kb.cleanup(); }
+});
