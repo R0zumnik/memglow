@@ -84,6 +84,22 @@ a { color: var(--bn-accent-teal); }
   .mem-canvas:not(.mem-canvas--survol) canvas { cursor: grab !important; }
   .mem-canvas:not(.mem-canvas--survol) canvas:active { cursor: grabbing !important; }
 }
+/* First visit, with a mouse: the cursor only speaks once the mouse is on the stage, so one short
+   line says it in words — turn, zoom, open. A dark pill with light ink on every background (as the
+   Settings card), out of the way at the bottom, never in the way of a click. app.js shows it when
+   nobody has moved this view yet and removes it for good at the first gesture on the graph. */
+.mem-astuce {
+  position: absolute; left: 50%; bottom: var(--bn-space-4); transform: translateX(-50%); z-index: 2;
+  margin: 0; padding: 6px 14px; border-radius: 999px; white-space: nowrap; pointer-events: none;
+  max-width: calc(100% - 2 * var(--bn-space-4)); box-sizing: border-box; overflow: hidden; text-overflow: ellipsis;
+  background: rgba(4, 18, 15, .78); border: 1px solid rgba(234, 244, 240, .18); color: #EAF4F0;
+  font-size: .82rem; line-height: 1.4; transition: opacity .4s;
+}
+.mem-astuce[hidden] { display: none; }
+.mem-astuce--part { opacity: 0; }
+@media not ((hover: hover) and (pointer: fine)) { .mem-astuce { display: none; } }
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) { .mem-astuce { display: none; } }
+@media (prefers-reduced-motion: reduce) { .mem-astuce { transition: none; } }
 
 .mem-hud {
   position: absolute;
@@ -227,6 +243,20 @@ a { color: var(--bn-accent-teal); }
 .mem-stage--clair .mem-options > summary:focus-visible,
 .mem-stage--clair .mem-legende-dd > summary:focus-visible .mem-chip,
 .mem-stage--clair .mem-cherche input:focus-visible { outline-color: #0B6B4A; }
+
+/* Seen from close (a note open: the camera stands inside the graph), bubbles and threads pass
+   behind the counters, the legend and "Settings", which sit straight on the scene. The legend and
+   "Settings" get the glass of the search field beside them (the legend's is drawn in its own
+   margin: nothing moves) — next to nothing where the background is empty, so the opening view is
+   unchanged — and the counters a dark edge around their glyphs. On "Light" the glass and the edge
+   are light. Not the phone layout, which has its own chips. */
+@media (min-width: 641px) and (min-height: 501px), (min-width: 641px) and (orientation: portrait) {
+  .mem-hud__stat { text-shadow: 0 0 2px rgba(1, 5, 4, .95), 0 0 5px rgba(1, 5, 4, .9), 0 1px 9px rgba(1, 5, 4, .75); }
+  .mem-stage--clair .mem-hud__stat { text-shadow: 0 0 2px rgba(255, 255, 255, .95), 0 0 5px rgba(255, 255, 255, .9); }
+  .mem-legende { width: fit-content; margin: -4px -10px; padding: 4px 10px; border-radius: 999px; background: rgba(4, 18, 15, .72); }
+  .mem-stage--clair .mem-legende { background: rgba(255, 255, 255, .72); }
+  .mem-options > summary { background: rgba(4, 18, 15, .72); }
+}
 
 .mem-options { pointer-events: auto; max-width: 300px; }
 .mem-options > summary {

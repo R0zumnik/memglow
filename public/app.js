@@ -635,6 +635,41 @@ function plancherRayon(r, d, tanDemiFov, hauteurPx, minPx) {
   return { rayon: mini, lointain: Math.min(1, (mini / r - 1) / 2) };
 }
 
+/* Flying to a note (search, a chip of the note panel, a journal line): the camera used to stop 90
+   units away whatever the note. Right for an ordinary note; a hub is five times wider and came out
+   as one saturated disc a sixth of the stage high, with a halo to match. distanceVisee backs the
+   camera off so that the bubble's radius takes at most VISEE_PART of the stage's height
+   (perspective: r / (d · tan(fov/2)) is the radius as a share of half the height). Never closer
+   than before. Pure. */
+var VISEE_DISTANCE = 90, VISEE_PART = 0.045;
+function distanceVisee(rayon, tanDemiFov) {
+  if (!(rayon > 0) || !(tanDemiFov > 0)) return VISEE_DISTANCE;
+  return Math.max(VISEE_DISTANCE, rayon / (2 * VISEE_PART * tanDemiFov));
+}
+
+/* A bubble seen from close keeps its theme's colour. The glow adds a blurred copy of every bright
+   pixel: around a small bubble that is a halo; inside a bubble wider than the blur it is the
+   bubble's own light added once more — green and blue hit the ceiling, and a Family-green hub came
+   out as the same pale cyan disc as a Tech one. teinteProche is the factor that brings such a
+   bubble's light just under the glow's threshold (it stops feeding its own glow and shows the
+   colour of the legend): 1 under PROCHE_PX_MIN px of radius — every bubble of the opening view —
+   then eased in up to PROCHE_PX_MAX. `lum`: the colour's relative luminance, linear. Pure. */
+var PROCHE_PX_MIN = 6, PROCHE_PX_MAX = 20, PROCHE_MARGE = 0.03;
+function teinteProche(lum, pxRayon, seuil) {
+  if (!(lum > 0) || !(pxRayon > PROCHE_PX_MIN) || !(seuil > 0)) return 1;
+  var cible = Math.max(0, seuil - PROCHE_MARGE) / lum;
+  if (cible >= 1) return 1;
+  var u = Math.min(1, (pxRayon - PROCHE_PX_MIN) / (PROCHE_PX_MAX - PROCHE_PX_MIN));
+  return 1 + (cible - 1) * u * u * (3 - 2 * u);
+}
+
+/* The first-visit line of words on the stage ("Drag to turn · scroll to zoom · click a note"):
+   shown only when it can teach something — no camera saved for this view (nobody has moved it),
+   never dismissed in this browser, a mouse, and not the phone layout. Pure. */
+function astuceUtile(o) {
+  return !!o && !o.camera && !o.vue && !!o.souris && !o.compact;
+}
+
 /* The floor follows the density. Zoomed out, every bubble sits at its floor: 543 bubbles of 5 px
    in a graph 90 px wide cover it one and a half times over — one pale blob, no colour, no shape.
    densiteLointaine is the share of the floor (and of what the floor brings: the whitening, the
@@ -646,6 +681,19 @@ function densiteLointaine(nb, rayonPx) {
   if (!(nb > 0) || !(rayonPx > 0)) return 1;
   var px = rayonPx * Math.sqrt(PLANCHER_COUVERTURE / nb);
   return Math.max(PLANCHER_PART_MIN, Math.min(1, px / PLANCHER_PX_REF));
+}
+
+/* The resting threads follow the density too. A thread is one pixel wide whatever the zoom: the
+   threads that read as a light web across the opening view pile up into a pale mat once the graph
+   is half as wide — the ink per pixel grows as threads / radius. densiteLiens is the share of
+   their resting opacity that keeps that ink at what LIENS_PAR_PX threads per pixel of on-screen
+   radius give (the opening view of a graph of a few hundred notes: 1); never under
+   LIENS_PART_MIN, so the web still shows from afar. A lit link is not concerned; neither is the
+   "Light" background (see vivre). Pure. */
+var LIENS_PAR_PX = 3.3, LIENS_PART_MIN = 0.3;
+function densiteLiens(nbLiens, rayonPx) {
+  if (!(nbLiens > 0) || !(rayonPx > 0)) return 1;
+  return Math.max(LIENS_PART_MIN, Math.min(1, rayonPx * LIENS_PAR_PX / nbLiens));
 }
 
 /* Signal speed: time a comet takes along one link — 1.8 s at the default (×1), bounds 0.3 to 2.
@@ -857,14 +905,40 @@ function hauteurNom(h, minPx, d, tanDemiFov, hauteurPx) {
    until hovered. The most linked notes (the hubs: at least `min` links, the `max` first) carry
    their name all the time, with the same on-screen floor and the same declutter as the sub-theme
    names — at their smallest size (11 px), plain ink, so the sub-theme names stay the upper level.
-   notesReperes: { id: true } from a table of link counts; ties go to the lower id (stable).
+   notesReperes: { id: true } from a table of link counts; ties go to the lower id (stable); with
+   `groupeDe` (id → theme) the places are dealt by theme, in turns.
    nomCourt: a long title is cut at a word and ends with "…". Both pure. */
 var REPERES_MAX = 12, REPERES_DEGRE_MIN = 10, NOM_REPERE_PX = 11, NOM_REPERE_H = 3.6, NOM_REPERE_LONGUEUR = 26;
-function notesReperes(degres, max, min) {
+function notesReperes(degres, max, min, groupeDe) {
   var out = {};
-  Object.keys(degres || {}).filter(function(id) { return degres[id] >= min; }).sort(function(a, b) {
+  var ids = Object.keys(degres || {}).filter(function(id) { return degres[id] >= min; }).sort(function(a, b) {
     return degres[b] - degres[a] || (a < b ? -1 : a > b ? 1 : 0);
-  }).slice(0, Math.max(0, max)).forEach(function(id) { out[id] = true; });
+  });
+  max = Math.max(0, max);
+  if (typeof groupeDe !== "function") {
+    ids.slice(0, max).forEach(function(id) { out[id] = true; });
+    return out;
+  }
+  // By theme, in turns: the most linked note of each theme, then the second of each, and so on
+  // until `max`. Taken globally, the landmarks all went to the one or two themes with the most
+  // links (five of twelve in Home, none in Work): a theme with fewer links was left without a
+  // single named entry point. Themes are served in the order of their best note.
+  var files = {}, ordre = [];
+  ids.forEach(function(id) {
+    var g = String(groupeDe(id));
+    if (!files[g]) { files[g] = []; ordre.push(g); }
+    files[g].push(id);
+  });
+  for (var tour = 0, n = 0, pris = true; pris && n < max; tour++) {
+    pris = false;
+    for (var i = 0; i < ordre.length && n < max; i++) {
+      var id = files[ordre[i]][tour];
+      if (id === void 0) continue;
+      out[id] = true;
+      n++;
+      pris = true;
+    }
+  }
   return out;
 }
 function nomCourt(texte, max) {
@@ -1267,7 +1341,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, densiteLointaine, dureeComete, niveauLien, ecrireNappe, creerCollision,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, distanceVisee, VISEE_DISTANCE, teinteProche, densiteLointaine, densiteLiens, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
@@ -1492,7 +1566,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       degre[s] = (degre[s] || 0) + 1;
       degre[t] = (degre[t] || 0) + 1;
     });
-    reperes = notesReperes(degre, REPERES_MAX, REPERES_DEGRE_MIN);
+    var themeParId = {};
+    data.nodes.forEach(function(n) { themeParId[n.id] = themeDe(n); });
+    reperes = notesReperes(degre, REPERES_MAX, REPERES_DEGRE_MIN, function(id) { return themeParId[id] || ""; });
   }
   var geo = new THREE.SphereGeometry(1, 20, 14);
   var BLANC = new THREE.Color("#FFFFFF");
@@ -1847,12 +1923,21 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         var cad = cadrage(vis, camera ? camera.fov : 50, 1);
         etendue = { t: t, c: cad ? cad.centre : null, rayon: cad ? cad.rayon : 0, nb: vis.length };
       }
-      var dense = 1;
+      var dense = 1, fils = 1;
       if (cp && etendue.c && tanDemi > 0) {
         var dCentre = Math.hypot(etendue.c[0] - cp.x, etendue.c[1] - cp.y, etendue.c[2] - cp.z);
         // Inside the graph, or close to it: the floor as it is.
-        if (dCentre > etendue.rayon) dense = densiteLointaine(etendue.nb, etendue.rayon * (H / 2) / (dCentre * tanDemi));
+        if (dCentre > etendue.rayon) {
+          var rayonPx = etendue.rayon * (H / 2) / (dCentre * tanDemi);
+          dense = densiteLointaine(etendue.nb, rayonPx);
+          // The resting threads thin out with the same on-screen radius (densiteLiens): one
+          // opacity on their shared object, nothing rewritten. Not on "Light" (the ink the
+          // threads were given at load): dark threads on a pale ground do not pile up into a
+          // white mat, and thinned they vanish — the web is what gives the picture its shape there.
+          if (nappe && !estClair) fils = densiteLiens(nappeNb, rayonPx);
+        }
       }
+      if (nappe && Math.abs(nappe.material.opacity - fils) > 0.01) nappe.material.opacity = fils;
       // The glow is a blur in screen pixels: the same halo that sits around one bubble up close
       // covers the whole graph once it is small — it follows the density too (appliquerLueur).
       if (Math.abs(dense - densiteVue) > 0.01 || (dense === 1) !== (densiteVue === 1)) {
@@ -1881,6 +1966,16 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         if (n.__cible) {
           var stc = cible.etat(n, t, reduit);
           if (stc) colorerCible(n, stc);
+        }
+        // Seen from close, a bubble wider than the glow's blur keeps its colour (teinteProche).
+        // Not the index: the "sun" is meant to burn. The colour is rebuilt from its base on the
+        // next frame (above), so the factor never accumulates.
+        if (bloom && !n.__halo && dist > 0 && tanDemi > 0) {
+          var pxR = m.scale.x * (H / 2) / (dist * tanDemi);
+          if (pxR > PROCHE_PX_MIN) {
+            var kP = teinteProche(0.2126 * mat.color.r + 0.7152 * mat.color.g + 0.0722 * mat.color.b, pxR, bloom.threshold);
+            if (kP < 1) mat.color.multiplyScalar(kP);
+          }
         }
         if (n.__halo) n.__halo.material.opacity = 0.36 + 0.06 * Math.sin(t * 7e-4) + 0.2 * act;
         if (n.__nom && modeNoms === "actifs") n.__nom.visible = act > 0.06;
@@ -2123,7 +2218,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // the resting threads. The bundle exports Line but not LineSegments; the renderer picks
   // "separate segments" from the isLineSegments flag alone, so the flag is set by hand
   // (test/page-bundle.test.js checks the bundle still reads it).
-  var nappe = null, nappePos = null, nappeCol = null, nappeSale = true, nappeTic = -1, nappeQuand = 0;
+  var nappe = null, nappePos = null, nappeCol = null, nappeSale = true, nappeTic = -1, nappeQuand = 0, nappeNb = 0;
   function boutsLien(l) {
     var a = noeudDe(l.source), b = noeudDe(l.target);
     return a && b ? [a, b] : null;
@@ -2157,6 +2252,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     }
     var n = ecrireNappe(nappePos.array, nappeCol.array, liste, boutsLien, alphaNappe, GRIS_LIEN.r, GRIS_LIEN.g, GRIS_LIEN.b);
     nappe.geometry.setDrawRange(0, n * 2);
+    nappeNb = n;
     nappe.visible = n > 0;
     nappePos.needsUpdate = true;
     nappeCol.needsUpdate = true;
@@ -2438,6 +2534,23 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // touches the view, it is framed whole: twice while the layout spreads, once when it settles
   // (then saved, like any camera). A saved camera, or any gesture, switches this off for good.
   var cadrageAuto = !(dispoDepart && dispoDepart.camera), CADRAGE_TICS = [40, 120];
+  // The same first visit gets one line of words (index.html, "stage.hint"): nobody has moved this
+  // view yet, a mouse is there, and the line was never dismissed in this browser. The first press
+  // or wheel turn on the graph, or the first note opened, removes it for good. Not on the phone layout (hidden by CSS too).
+  var astuce = document.getElementById("mem-astuce"), retirerAstuce = null;
+  if (astuce && astuceUtile({ camera: !!(dispoDepart && dispoDepart.camera), vue: lireLocal("memglow.astuce"), souris: !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches), compact: compact() })) {
+    astuce.hidden = false;
+    retirerAstuce = function() {
+      if (astuce.hidden) return;
+      el.removeEventListener("pointerdown", retirerAstuce, true);
+      el.removeEventListener("wheel", retirerAstuce, true);
+      ecrireLocal("memglow.astuce", "1");
+      astuce.classList.add("mem-astuce--part");
+      setTimeout(function() { astuce.hidden = true; }, reduit ? 0 : 450);
+    };
+    el.addEventListener("pointerdown", retirerAstuce, true);
+    el.addEventListener("wheel", retirerAstuce, { capture: true, passive: true });
+  }
   function cadrer(ms) {
     if (!graphe || !camera || !controles || !controles.target) return;
     var c = cadrage(donnees.nodes.filter(function(n) { return visible(themeDe(n)); }), camera.fov, (el.clientWidth || 1) / (el.clientHeight || 1));
@@ -3757,10 +3870,15 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   document.getElementById("mem-fermer").addEventListener("click", fermerNote);
   function ouvrir(id, viser, diffId) {
     var n = parId[id];
+    // A note opens: the first-visit line has nothing left to say over a close view.
+    if (retirerAstuce) retirerAstuce();
     montrerDiff(avecCorps ? diffId : null);
     if (n && viser && typeof n.x === "number") {
       if (suivi) suivi.interaction();
-      var d = 90, r = Math.hypot(n.x, n.y, n.z) || 1, k = 1 + d / r;
+      // A hub is looked at from further away than a leaf (distanceVisee). The phone layout keeps
+      // the one distance it always had.
+      var d = compact() || !camera ? VISEE_DISTANCE : distanceVisee(rayonDe(n), Math.tan((camera.fov || 50) * Math.PI / 360));
+      var r = Math.hypot(n.x, n.y, n.z) || 1, k = 1 + d / r;
       graphe.cameraPosition({ x: n.x * k, y: n.y * k, z: n.z * k }, n, 1200);
       planifierCamera();
       if (controles) controles.autoRotate = false;

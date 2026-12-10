@@ -17,6 +17,7 @@
   "search.label": "Encontrar uma nota",
   "search.placeholder": "Encontrar uma nota…",
   "search.noMatch": "Nenhuma nota correspondente.",
+  "stage.hint": "Arraste para girar · role para ampliar · clique em uma nota",
 
   "settings.summary": "Configurações",
   "settings.close": "Fechar configurações",

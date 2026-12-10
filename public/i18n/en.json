@@ -17,6 +17,7 @@
   "search.label": "Find a note",
   "search.placeholder": "Find a note…",
   "search.noMatch": "No matching note.",
+  "stage.hint": "Drag to turn · scroll to zoom · click a note",
 
   "settings.summary": "Settings",
   "settings.close": "Close settings",

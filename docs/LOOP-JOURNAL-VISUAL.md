@@ -779,3 +779,295 @@ round adds seven test blocks of its own). The page smoke test was run with every
 PID and checked silent; one had outlived its PID file — `nohup` had recorded the wrapper's PID,
 not the server's — and was found by its working directory, proven to be this loop's by the
 `app.js` it served, then stopped.
+
+# Round 4 (2026-12-10)
+
+Fourth night, desktop only (a mobile agent owns the phone media queries at the end of `app.css` /
+`panel.css` and the touch chain of `app.js`). Same fixed rubric and states (rest, note open, Light,
+reduced motion, mid and far zoom), same knowledge-base copy (543 notes, 874 links). Branch
+`feat/visual4-loop`, from `release/0.7.4`. Candidates: round 3's next ideas, plus the Night Shift
+panel on a desktop and, this time, wording allowed for a first-visit hint.
+
+## The machine, and what the pass became
+
+Two other agents were measuring on the same two cores (load 11–15). One scenario of the fixed pass
+(`scn.js dark`: opening view, pan, mid, far, focus) took **28 minutes**, the note scenario 11. So
+the baseline pass was cut to *dark* and *note open* — the two states this round's candidates aim
+at; Light and reduced motion are visited by the final pass, against round 3's final pictures of
+the same desktop code. Per round, the cheapest instrument that can see the change:
+
+- `step.js` — one page load on a fresh server, the steps given on the command line (`wait:`,
+  `find:`, `out:`, `shot:`, `draws:`, `eval:`, `drag`…): 4 to 6 minutes;
+- `px.js` / `sat.js` — a 40-line PNG reader: the colour and width of a disc, the share of
+  near-white pixels inside a circle. Pictures were *measured*, not only looked at;
+- `pcard.js` — the panel's "This week" ledger and worker cards with canned data, no WebGL: the
+  empty pixels inside each row and each card, three languages, dark and light — seconds.
+
+The two panel rounds ran while the viewer baseline was still measuring: the viewer page loads
+neither `panel.css` nor `control.js` (checked in `index.html`), so nothing served to the pass
+changed under it. No viewer file was edited while a viewer pass ran.
+
+## Baseline (0.7.4)
+
+| | Value |
+|---|---|
+| Interactive / first graph paint | 17.7 s / 37.9 s (load 11–15) |
+| Draw calls per frame | pan 655 · mid 659 · far 631 (idle: fewer than two frames in the 7 s window) |
+| Own bytes, raw (gzip) | app.js 169.5 kB (53.2) · app.css 49.2 kB (11.2) · panel.css 36.5 kB (8.8) · control.js 106.2 kB (30.4) |
+| Console errors | 0 at rest, 0 with a note open |
+| Contrast (DOM text) | 0 / 611 failing at rest (min 5.34) · 0 / 641 with a note open |
+| Overflow at 1280 | 0 |
+| Focus | visible on every stop (5 / 5) |
+| Stars | none |
+| Note open, the found hub ("Our family", 47 links, Family) | a disc **101 px** wide, rgb 102 255 255 — **hue 180**, the legend's Family green is hue 155 |
+| Mid zoom, centre of the graph (r = 60 px) | 31 % of the pixels near-white; in the whole disc 74 % of the lit pixels are pale (saturation under 0.25) |
+| Landmark names by theme | Home 5 · Family 3 · Tech 3 · Work 0 · Archive 0 (+ the index) |
+| Panel, "This week" ledger at 1280 | 96 px of nothing inside the "Notes split" row (card 426 px) |
+| Panel, worker cards at 1280 | 126 and 154 px of nothing between "Queue" and the last events (190 and 206 in German) |
+
+Subjective, dark at rest: hierarchy 4.5 · readability 4.5 · coherence 4.5 · next step 4.5 (round
+3's final scores, confirmed). Judged apart: **note open** 4.5 / 4 / 4 / 4.5 — the found hub is a
+pale cyan disc a sixth of the stage high, whatever its theme, and the legend and "Settings" have
+bubbles passing behind them. **Mid zoom** coherence 4 (a pale mat of threads in the centre).
+**Far** 4 / 3.5. **Panel, desktop** hierarchy 4.5, density 3.5 (holes inside the ledger and two of
+the three worker cards).
+
+## Rounds
+
+### Round 4.1 — the week's ledger in two independent columns — KEPT
+
+- **Why**: candidate 6, with a ruler first (round 2's lesson 6). The ledger was a grid of paired
+  rows: "Structure fixes", with its breakdown by rule, made the row beside it as tall as itself.
+- **Change** (`panel.css`, from 641 px up only): two column flows instead of paired rows; a line
+  is never cut between them; every line keeps its top rule and the first of each column is
+  clipped. Left: the three workers' figures; right: the neutral counters.
+- **Measured** (`pcard.js`): empty pixels inside the rows 96 → 0; card 426 → 363 px (German and
+  French 383); overflow 0 at 1280 and 900; errors 0; dark and light. Phone layout untouched by
+  construction (its single grid column is asserted by a test).
+- **Subjective** (panel, desktop): density 3.5 → 4.
+- **Lesson**: a grid pairs rows — fine while every cell has the same height, a hole as soon as one
+  cell may grow. When one item of a list can carry a breakdown, the columns must be flows.
+
+### Round 4.2 — a worker's last events follow its facts — KEPT
+
+- **Why**: same ruler. The three cards share one height and the events list was pinned to the
+  bottom: in the two shorter cards, a hole in the middle and a rule floating at three different
+  heights.
+- **Change** (`panel.css`, one value): the list follows the facts; the spare room sits at the
+  bottom of the card.
+- **Measured**: gap before the events 126 / 12 / 154 px → 12 / 12 / 12 (German 190 / 12 / 206 →
+  12 / 12 / 12); the three rules line up; page height unchanged; errors 0.
+- **Subjective** (panel, desktop): density 4 → 4.5.
+- **Lesson**: empty space reads as room at the end of a card and as something missing in its
+  middle. Same pixels, different place.
+
+### Round 4.3 — a hub that is found is looked at from further away — KEPT
+
+- **Why**: candidate 1, "tone down the found bubble when a note is open". The camera stopped 90
+  units from the note whatever the note: an ordinary note came out under 40 px wide, a 47-link hub 101.
+- **Change**: `distanceVisee` (pure, tested): the camera backs off so that the bubble's radius
+  takes at most 4.5 % of the stage's height; never closer than before, so a note with five links
+  or fewer is seen from exactly where it was. Desktop layout only.
+- **Measured** (`px.js` on the note-open shot): disc 101 → 53 px; its neighbours are in view;
+  errors 0; draw calls not concerned (no object).
+- **Tried inside the round and taken back**: with the camera further away the name over the
+  bubble was smaller, so I gave the target's name sprite an on-screen floor — and the picture did
+  not change. The name on screen was not that sprite (it belongs to agent events) but the
+  landmark name, which has its own 11 px floor. Removed: a change that shows nothing is not kept.
+- **Subjective** (note open): coherence 4 → 4 (smaller, but still the same pale cyan: see 4.4).
+- **Lesson**: before resizing a thing, find which object draws it — three different sprites can
+  write the same words over the same bubble.
+
+### Round 4.4 — seen from close, a big bubble keeps its theme's colour — KEPT
+
+- **Why**: the disc of 4.3 was still pale cyan for a *Family* note. First guess: the cyan of a
+  "read" event still running. Checked with the cheapest instrument (curl on the event stream
+  while fetching the note): no event. The pixel said rgb 102 255 255; the theme is 46 232 155.
+  Cause: the glow adds a blurred copy of every bright pixel; inside a bubble wider than the blur
+  that copy is the bubble's own light once more — green and blue hit the ceiling. Every big
+  bubble of a light theme burnt to the same cyan-white: the colour code was gone exactly where
+  one looks.
+- **Change**: `teinteProche` (pure, tested): above 6 px of on-screen radius a bubble is eased,
+  up to 20 px, just under the glow's threshold — it stops feeding its own glow. Rebuilt from the
+  base colour every frame; not the index (the "sun" is meant to burn); nothing on Light (its
+  threshold is above every bubble).
+- **Measured**: found hub rgb 102 255 255 (hue 180) → **52 232 157 (hue 155)**, the legend's
+  green; a Home hub beside it 255 255 255 → 255 197 117. Opening view: no bubble reaches 6 px
+  (the biggest hub is 5.4), identical by construction. Errors 0.
+- **Subjective** (note open): coherence 4 → 4.5, hierarchy 4.5 → 4.5. The price: a big bubble is
+  now a matte disc among glowing dots (as Work-blue bubbles always were, their colour sits under
+  the threshold). Accepted; a soft shading for close bubbles is in the next ideas.
+- **Lesson**: "a large saturated disc" was one sentence for two defects — a size and a colour —
+  with two unrelated causes. A description of a picture names a symptom; sample the pixel and
+  compare it with the value the code meant before deciding what it is.
+
+### Round 4.5 — zoomed out, the resting threads thin out — KEPT
+
+- **Why**: candidate 2. Round 3's idea was to scale the threads with *the same density factor*
+  as the bubbles' floor. Computed first: at mid zoom that factor is 0.77–0.93 — it would have done
+  next to nothing. Threads follow another law: a thread is one pixel wide whatever the zoom, so
+  the ink per pixel grows as threads / radius.
+- **Change**: `densiteLiens` (pure, tested): the resting threads' opacity follows the graph's
+  on-screen radius — 1 at the opening view of the reference graph (3.3 threads per pixel of
+  radius), never under 0.3. One opacity on the threads' shared object: nothing rewritten, no
+  object added; a lit link is not concerned.
+- **Measured** (`sat.js`, mid zoom): near-white pixels in the centre 31.1 % → 20.5 %; pale pixels
+  among the lit ones 73.7 % → 50.4 %; mean saturation 0.20 → 0.25. Far: near-white 9.5 % → 1.8 %.
+  Draw calls mid 659 → 650. Errors 0.
+- **Amended after the final pass's Light state**: on Light the thinned threads vanished at mid
+  zoom and the graph lost its shape. Dark threads on a pale ground do not pile up into white:
+  there was nothing to cure there. The thinning is off on Light (own commit; Light mid and far
+  shot again: the web is back).
+- **Subjective**: mid coherence 4 → 4.5; far 4 → 4.5 (dots and colours instead of a pale core).
+- **Lesson**: an idea that says "reuse the factor we have" deserves one multiplication before one
+  line of code. Each effect has its own scaling law (area for bubbles, length for threads).
+
+### Round 4.6 — landmark notes are dealt by theme — KEPT (modest)
+
+- **Why**: candidate 3. The twelve named notes were the twelve most linked of the whole graph:
+  Home 5, Family 3, Tech 3 — Work and Archive had no named entry point.
+- **Change**: `notesReperes` takes the theme of each note and deals the places in turns (the best
+  note of each theme, then the second of each…). Same twelve places, same minimum of ten links,
+  same declutter. Rows read first this time (round 3's lesson 3).
+- **Measured** (the pure function on the real graph): themes with a named landmark 3 of 5 → 5 of
+  5 (Home 3 · Family 3 · Tech 2 · Work 2 · Archive 1). On screen at the opening view: "Pro ibs"
+  appears in the Work cluster; "Ibs presentations" yields to the sub-theme "Ibs" (round 3.3's
+  rule); draw calls 650; errors 0.
+- **Subjective**: readability 4.5 → 4.5 (fairer, not a half-point).
+
+### Round 4.7 — a first-visit line of words — KEPT
+
+- **Why**: candidate 5, "next step" — round 3 ended on "still no word for someone who never moves
+  the mouse there". Wording is allowed this round.
+- **Change**: on a first visit (no camera saved for this view), with a mouse, one line at the
+  bottom of the stage: "Drag to turn · scroll to zoom · click a note", in the eight languages
+  (`stage.hint`). Light ink on its own dark pill (16:1 on the dark backgrounds, 9.6:1 on Light,
+  under test), never in the way of a click. `astuceUtile` (pure, tested) decides; the first press
+  or wheel turn on the graph removes it for good.
+- **Measured** (`step.js`): shown on a fresh instance; a drag → hidden, the flag stored; errors 0;
+  +0.1 kB of strings per language.
+- **Amended after looking at the other states**: on the note-open state the line was still there,
+  telling to click a note over an open note. Opening a note now removes it too (own commit).
+- **Subjective**: next step 4.5 → 5.
+- **Lesson**: a new element is designed in one state and lives in all of them. Look at it in every
+  state of the rubric before calling the round done — the fault was on the second picture.
+
+### Round 4.8 — seen from close, the legend and Settings sit on glass — KEPT
+
+- **Why**: second half of round 3's idea 1, and what the note-open pictures of 4.3–4.7 kept
+  showing: with the camera inside the graph, bubbles and threads pass behind the legend (dim
+  12 px ink) and "Settings" (no backing at all).
+- **Attempt 1 — a dark edge around the glyphs (text-shadow)**: "Archive" and "Index" stayed
+  washed over a bright bubble. Not enough.
+- **Attempt 2 — kept; what differs**: the legend and "Settings" get the glass of the search field
+  beside them (the legend's is drawn in its own margin: nothing moves); the counters keep the
+  dark edge. Light glass on Light. What differs from the card reverted on the first night
+  (round 1.4): 488 × 36 px hugging one line instead of a 460 × 208 slab.
+- **Measured**: legend ink over a burning bubble 1.8:1 → 4.4:1 (arithmetic, under test); layout
+  identical (legend text still at x = 33). At the opening view the glass is a quiet capsule over
+  the empty corner, of a kind with the search field under it — visible, not a slab. Errors 0.
+  CSS +1.1 kB.
+- **Subjective** (note open): readability 4 → 4.5.
+- **Lesson**: the reverted card of the first night was the right idea at the wrong size. "Reverted"
+  records a dose as much as a direction — retry at the smallest size that does the job.
+
+### Candidate 4 — colour space on the theme-name and ring textures — NOT A ROUND
+
+Read before scheduling, as round 2 asked ("check them with one screenshot each before touching
+them"): the theme-name sprites are never visible (`placerNomsThemes` sets `visible = false`
+unconditionally — dead code since the sub-theme names took over), and the ring texture is pure
+white, tinted by its material's colour, which the renderer already converts. Nothing on screen
+would change. Left as it is; the dead sprites are in the next ideas.
+
+## Final state after round 4 (eight rounds, eight kept; two amended after a look at another state)
+
+Final pass on the final tree. The machine got worse during it (load 22, then 30 to 55 while other
+sessions ran): the dark scenario went through `scn.js` as usual (35 minutes); the note-open
+scenario timed out there (a locator that never saw two stable frames) and a first Light run timed
+out on a screenshot at load 40–55. Note open, Light and reduced motion were then taken with
+`step.js` (same page, same gestures, the contrast function borrowed from `scn.js`).
+
+| | Baseline (0.7.4) | Final |
+|---|---|---|
+| Draw calls per frame (pan · mid · far) | 655 · 659 · 631 | 655 · 650 · 630 (mid from round 4.5's run, far from the reduced-motion run: at load 22 the dark scenario's windows held fewer than two frames) |
+| Interactive / first graph paint | 17.7 s / 37.9 s at load 11–15 | 29.0 s / 62.1 s at load 22 — the machine, no claim |
+| Own bytes, raw (gzip) | app.js 169.5 (53.2) · app.css 49.2 (11.2) · panel.css 36.5 (8.8) kB | 176.3 (55.5) · 51.6 (11.8) · 37.1 (9.0) kB — app.js +4.0 %; viewer page on the wire ≈ +0.6 % |
+| Console errors | 0 | 0 — every run of the night, drag included |
+| Contrast (DOM text) | 0 / 611 at rest · 0 / 641 note open | 0 / 612 at rest (the hint is the new node) · 0 / 641 note open · 0 / 612 on Light; min 5.34 |
+| Overflow at 1280 | 0 | 0 (rest, note open, Light; panel at 1280 and 900) |
+| Focus visible | 5 / 5 | 5 / 5 |
+| Stars | none | none |
+| Note open: the found hub | 101 px wide, hue 180 (pale cyan) | **52 px wide, hue 154** (rgb 57 235 158 — the legend's Family green) |
+| Note open: legend ink over a burning bubble | 1.8:1, "Settings" with no backing | 4.4:1 on glass; "Settings" on the search field's glass |
+| Mid zoom: near-white pixels in the centre · pale among the lit pixels | 31.1 % · 73.7 % | **15.9 % · 52.1 %** (same scenario, same gestures) |
+| Far zoom: near-white pixels | 9.5 % | 1.5 % |
+| Themes with a named landmark note | 3 of 5 | 5 of 5 |
+| First visit: words on the stage | none | one line, eight languages, gone at the first gesture |
+| Panel: empty px inside the ledger's rows · before a worker's events | 96 · 126 / 154 (de 190 / 206) | 0 · 12 / 12 (en, fr, de) |
+
+| Subjective (dark at rest) | Start | End | Why |
+|---|---|---|---|
+| Hierarchy | 4.5 | 4.5 | Unchanged: legend, tinted sub-theme names, plain-ink landmarks — now with one in every theme. The legend sits in a quiet capsule, like the search field under it. |
+| Readability | 4.5 | 4.5 | The web is a little lighter at the opening view; the tight centre before the layout settles is still busy. |
+| Coherence / beauty | 4.5 | 4.5 | Opening view nearly identical; the gains are in the states judged apart. |
+| Next step | 4.5 | 5 | A first visit is told in words what the stage does, and the words leave at the first gesture. |
+
+Judged apart — **note open**: 4.5 / 4 / 4 / 4.5 → 4.5 / 4.5 / 4.5 / 4.5 (the found hub is a disc of
+its theme's colour half as wide, its neighbours in view, the legend and "Settings" readable over
+whatever passes behind). **Mid zoom**: coherence 4 → 4.5. **Far**: coherence 4 → 4.5,
+readability 3.5 → 3.5. **Light**: 4.5 → 4.5 (white glass under the legend; threads as before, see
+4.5). **Reduced motion**: 4 → 4, same gains at mid and far. **Panel, desktop**: density 3.5 → 4.5.
+
+## Lessons carried forward (round 4)
+
+1. A description of a picture names a symptom, not a defect. "A large saturated disc" was a size
+   (one camera distance for every radius) *and* a colour (the glow adding a bubble's light to
+   itself). Sample the pixel, compare it with the value the code meant, then decide what it is.
+2. Before resizing or recolouring a thing, find which object draws it: the name over the found
+   bubble was the landmark sprite, not the target sprite I gave a floor to.
+3. "Reuse the factor we have" deserves one multiplication before one line of code: the bubbles'
+   density factor is 0.8–0.9 at mid zoom, useless for threads, whose ink grows as
+   threads / radius. Each effect has its own scaling law.
+4. A new element is designed in one state and lives in all of them. The hint sat over an open
+   note, the thinned threads vanished on Light: both were found by looking at the *other* states
+   — one during the round, one only in the final pass. Visit every state of the rubric before
+   closing a round whose change is not confined to one state by construction.
+5. A grid pairs rows: as soon as one cell may grow, use independent flows. Empty space reads as
+   room at the end of a card and as something missing in its middle.
+6. Some candidates are already dead: the theme-name sprites are never shown
+   (`placerNomsThemes` hides them unconditionally) and the ring texture is pure white tinted by
+   its material — "declare their colour space" had nothing to fix. Check that an idea's object
+   reaches the screen before scheduling a round for it.
+7. Make a new assertion fail once: the hint's contrast test passed with 0–255 values fed to a
+   function that takes 0–1. The glass test, printed first, said 3.0:1 and changed the design
+   (0.62 → 0.72).
+8. A hang right after a change is not always the machine either (round 2's lesson, mirrored): the
+   panel ruler's screenshot hung because the page scrolls smoothly, so the clip box was read
+   before the scroll and lay outside the viewport. Print the box.
+9. Rounds whose served files do not overlap can share the clock: the two panel rounds ran while
+   the viewer baseline measured (the viewer page loads no panel file — checked, not assumed).
+
+## Next ideas (not tried)
+
+1. **Close bubbles look flat**: a big bubble is now a matte disc of the right colour among glowing
+   dots; a soft rim or a hint of shading from 6 px up would read as a sphere.
+2. **Names of notes an agent touches** (the read / write / search target sprite) have a fixed
+   world size: about 4 px tall at the opening view. Same on-screen floor as the other names —
+   needs a stream event in the pass to be seen.
+3. **A note open, threads everywhere**: with the camera inside the graph the whole web is at full
+   strength behind the panel; dim the threads that do not touch the open note while it is open.
+4. **Dead code**: the five theme-name sprites (canvas, texture, scene object each) are created and
+   never shown; remove them or bring theme names back from afar, where sub-theme names give up.
+5. **The hint on Light** is a dark pill on a pale stage; a light glass variant would sit better.
+6. **Light and reduced motion through the full `scn.js` pass** on a quieter machine, and frame
+   time / start-up on a machine with a GPU (unchanged since the first night).
+7. **The vendored controls**: the phantom `pointerup` guard of round 3.4 is still needed.
+
+## Test suite at the end (round 4)
+
+`npm test`, once, on the final tree (after the last code commit; only this journal was written
+afterwards): 1187 tests, 1187 pass (1173 at the end of round 3; this round adds nine test blocks
+of its own, in `test/app.test.js` and `test/i18n.test.js`). The page smoke test was run with
+every change to `public/app.js`; it caught one of them (the thread count read from a geometry
+field its stub does not have — the count is now kept by the code that writes the threads). Test
+servers (ports 4767 and 4768) stopped by PID after every run and checked silent at the end.

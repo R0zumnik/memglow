@@ -414,3 +414,113 @@ test("names: their canvas is declared sRGB, so a name shows the colour it was pa
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function spriteTexte(")[1].split("\n  }")[0];
   assert.ok(/var tex = new THREE\.CanvasTexture\(c\);[\s\S]*?tex\.colorSpace = "srgb";/.test(src), "undeclared, the renderer encodes the pixels twice and every name is washed out");
 });
+
+test("flying to a note: a hub is looked at from further away, an ordinary note from where it always was", () => {
+  const tan = Math.tan(25 * Math.PI / 180); // the viewer's 50° camera
+  assert.strictEqual(M.distanceVisee(M.rayonNote({ degre: 2 }), tan), M.VISEE_DISTANCE, "a leaf: unchanged");
+  assert.strictEqual(M.distanceVisee(M.rayonNote({ degre: 5 }), tan), M.VISEE_DISTANCE);
+  const hub = M.rayonNote({ degre: 47 }), d = M.distanceVisee(hub, tan);
+  assert.ok(d > 150 && d < 220, "a 47-link hub backs off: " + d);
+  // On screen, the radius as a share of the stage's height: a tenth before, under a twentieth now.
+  const part = (r, dist) => r / (2 * dist * tan);
+  assert.ok(part(hub, M.VISEE_DISTANCE) > 0.09);
+  assert.ok(part(hub, d) <= 0.0451);
+  assert.ok(M.distanceVisee(20, tan) > M.distanceVisee(10, tan), "monotonic");
+  [[0, tan], [NaN, tan], [5, 0], [undefined, undefined]].forEach(([r, t]) => assert.strictEqual(M.distanceVisee(r, t), M.VISEE_DISTANCE));
+});
+
+test("seen from close, a big bubble keeps its theme's colour instead of burning to pale cyan", () => {
+  const seuil = 0.58, lumFamily = 0.72; // Family green written today, linear luminance
+  assert.strictEqual(M.teinteProche(lumFamily, 5.4, seuil), 1, "the biggest hub at the opening view: untouched");
+  assert.strictEqual(M.teinteProche(lumFamily, 2, seuil), 1);
+  const k = M.teinteProche(lumFamily, 26, seuil);
+  assert.ok(close(k * lumFamily, seuil - 0.03), "a wide bubble sits just under the glow's threshold: " + k);
+  const mid = M.teinteProche(lumFamily, 13, seuil);
+  assert.ok(mid < 1 && mid > k, "eased in between 6 and 20 px");
+  assert.strictEqual(M.teinteProche(0.4, 40, seuil), 1, "a colour already under the threshold is left alone");
+  assert.strictEqual(M.teinteProche(0.9, 40, 0.97), 1, "Light: the threshold is above every bubble, nothing changes");
+  [[0, 30, seuil], [NaN, 30, seuil], [0.7, NaN, seuil], [0.7, 30, 0]].forEach((a) => assert.strictEqual(M.teinteProche(...a), 1));
+});
+
+test("zoomed out, the resting threads thin out with the graph's size on screen: no pale mat", () => {
+  assert.strictEqual(M.densiteLiens(874, 290), 1, "the opening view of the reference graph: as it was");
+  assert.strictEqual(M.densiteLiens(874, 600), 1, "closer: as it was");
+  const mid = M.densiteLiens(874, 125);
+  assert.ok(mid > 0.4 && mid < 0.5, "half the radius, about half the ink: " + mid);
+  assert.strictEqual(M.densiteLiens(874, 30), 0.3, "never under the floor: the web still shows from afar");
+  assert.strictEqual(M.densiteLiens(120, 100), 1, "a small memory has room for its threads");
+  assert.ok(M.densiteLiens(3000, 267) < 0.5, "a big memory is thinned at the opening view already");
+  assert.ok(M.densiteLiens(874, 100) <= M.densiteLiens(874, 150), "monotonic");
+  [[0, 100], [874, 0], [NaN, NaN], [-1, 50]].forEach(([n, r]) => assert.strictEqual(M.densiteLiens(n, r), 1));
+  // Light: dark threads on a pale ground do not whiten, and thinned they vanish — left as they were.
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.match(src, /if \(nappe && !estClair\) fils = densiteLiens\(nappeNb, rayonPx\);/);
+});
+
+test("landmark notes are dealt by theme, in turns: no theme takes them all, none is left without a name", () => {
+  // Home has the most links, Work the fewest: taken globally, the four places all go to Home.
+  const deg = { h1: 40, h2: 30, h3: 25, h4: 24, f1: 35, f2: 12, w1: 17, w2: 16, w3: 9, t1: 11 };
+  const theme = (id) => ({ h: "home", f: "family", w: "work", t: "tech" })[id[0]];
+  assert.deepStrictEqual(Object.keys(M.notesReperes(deg, 4, 10)).sort(), ["f1", "h1", "h2", "h3"], "without themes: the most linked, as before");
+  assert.deepStrictEqual(Object.keys(M.notesReperes(deg, 4, 10, theme)).sort(), ["f1", "h1", "t1", "w1"], "first turn: the best note of each theme");
+  assert.deepStrictEqual(Object.keys(M.notesReperes(deg, 6, 10, theme)).sort(), ["f1", "f2", "h1", "h2", "t1", "w1"], "second turn, themes in the order of their best note");
+  const all = Object.keys(M.notesReperes(deg, 12, 10, theme));
+  assert.strictEqual(all.length, 9, "never under the minimum (w3: 9 links), never more than there are");
+  assert.ok(!all.includes("w3"));
+  assert.deepStrictEqual(M.notesReperes(deg, 0, 10, theme), {});
+  assert.deepStrictEqual(M.notesReperes({}, 12, 10, theme), {});
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.match(src, /notesReperes\(degre, REPERES_MAX, REPERES_DEGRE_MIN, function\(id\)/, "the viewer deals them by theme");
+});
+
+test("first visit, with a mouse: one short line of words on the stage, in every language, gone at the first gesture", () => {
+  const fs = require("node:fs"), path = require("node:path"), pub = path.join(__dirname, "..", "public");
+  // Shown only when it can teach something.
+  assert.strictEqual(M.astuceUtile({ camera: false, vue: null, souris: true, compact: false }), true);
+  assert.strictEqual(M.astuceUtile({ camera: true, vue: null, souris: true, compact: false }), false, "someone already moved this view");
+  assert.strictEqual(M.astuceUtile({ camera: false, vue: "1", souris: true, compact: false }), false, "dismissed once: for good");
+  assert.strictEqual(M.astuceUtile({ camera: false, vue: null, souris: false, compact: false }), false, "no mouse: the line talks about a mouse");
+  assert.strictEqual(M.astuceUtile({ camera: false, vue: null, souris: true, compact: true }), false, "phone layout: never");
+  assert.strictEqual(M.astuceUtile(null), false);
+  // In the page, hidden until app.js says so; never in the way of a click.
+  const html = fs.readFileSync(path.join(pub, "index.html"), "utf8"), css = fs.readFileSync(path.join(pub, "app.css"), "utf8");
+  assert.match(html, /<p class="mem-astuce" id="mem-astuce" data-i18n="stage\.hint" hidden>/);
+  const rule = css.match(/\n\.mem-astuce \{([^}]*)\}/)[1];
+  assert.match(rule, /pointer-events: none/);
+  assert.match(css, /@media not \(\(hover: hover\) and \(pointer: fine\)\) \{ \.mem-astuce \{ display: none; \} \}/);
+  assert.ok(css.includes("@media " + M.COMPACT_QUERY + " { .mem-astuce { display: none; } }"), "hidden on the phone layout by CSS too");
+  // Readable on every background: light ink on its own dark pill, over the darkest and the lightest tint.
+  const ink = [234, 244, 240], pill = [4, 18, 15], a = 0.78;
+  const ratio = (fg, bg) => { const L = (c) => M.luminanceRelative(c[0] / 255, c[1] / 255, c[2] / 255); const x = L(fg), y = L(bg); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  assert.match(rule, /background: rgba\(4, 18, 15, \.78\)/);
+  assert.match(rule, /color: #EAF4F0/);
+  for (const tint of [[11, 43, 37], [212, 230, 218], [255, 255, 255]]) assert.ok(ratio(ink, pill.map((v, i) => v * a + tint[i] * (1 - a))) >= 4.5, "tint " + tint);
+  // Gone at the first press or wheel turn on the graph, and when a note opens (it would sit over a close view).
+  const js = fs.readFileSync(path.join(pub, "app.js"), "utf8");
+  assert.match(js, /el\.addEventListener\("pointerdown", retirerAstuce, true\)/);
+  assert.match(js, /el\.addEventListener\("wheel", retirerAstuce, \{ capture: true, passive: true \}\)/);
+  assert.match(js.split("function ouvrir(id, viser, diffId) {")[1].slice(0, 300), /if \(retirerAstuce\) retirerAstuce\(\);/);
+  // Very short, everywhere.
+  for (const code of ["en", "fr", "de", "es", "pt-BR", "ja", "ko", "zh-CN"]) {
+    const t = JSON.parse(fs.readFileSync(path.join(pub, "i18n", code + ".json"), "utf8"))["stage.hint"];
+    assert.ok(typeof t === "string" && t.length >= 8 && t.length <= 70, code + ": " + t);
+    assert.strictEqual(t.split(" · ").length, 3, code + ": three gestures");
+  }
+});
+
+test("seen from close, the legend and Settings sit on glass and the counters keep a dark edge (desktop layout only)", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const css = fs.readFileSync(path.join(__dirname, "..", "public", "app.css"), "utf8");
+  const bloc = css.split("@media (min-width: 641px) and (min-height: 501px), (min-width: 641px) and (orientation: portrait) {")[1];
+  assert.ok(bloc, "scoped to what is not the phone layout (COMPACT_QUERY's complement)");
+  const b = bloc.split("\n}\n")[0];
+  assert.match(b, /\.mem-legende \{[^}]*margin: -4px -10px; padding: 4px 10px;[^}]*background: rgba\(4, 18, 15, \.72\)/, "the glass is drawn in the legend's own margin: nothing moves");
+  assert.match(b, /\.mem-options > summary \{ background: rgba\(4, 18, 15, \.72\); \}/, "same glass as the search field");
+  assert.match(b, /\.mem-hud__stat \{ text-shadow:/);
+  assert.match(b, /\.mem-stage--clair \.mem-legende \{ background: rgba\(255, 255, 255, \.72\); \}/, "Light: light glass under the dark ink");
+  // Dim legend ink on the glass, whatever passes behind: against the glass over black and over a white bubble.
+  const L = (c) => M.luminanceRelative(c[0] / 255, c[1] / 255, c[2] / 255), ratio = (x, y) => (Math.max(L(x), L(y)) + 0.05) / (Math.min(L(x), L(y)) + 0.05);
+  const sur = (fond, a, verre) => verre.map((v, i) => v * a + fond[i] * (1 - a));
+  const before = ratio([169, 201, 191], [255, 255, 255]), after = ratio([169, 201, 191], sur([255, 255, 255], 0.72, [4, 18, 15]));
+  assert.ok(before < 2 && after > 4.3, "over a burning bubble: " + before.toFixed(2) + " -> " + after.toFixed(2));
+});
