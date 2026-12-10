@@ -349,6 +349,7 @@ test("the layout stops when it has cooled, not after 15 s of wall clock (a slow 
   const js = read("public/app.js");
   assert.match(js, /graphe\.cooldownTime\(Infinity\)\.d3AlphaMin\(ALPHA_FIN\);/, "the clock is off, the energy decides");
   assert.ok(!/cooldownTime\((?!Infinity)/.test(js), "no other wall-clock limit");
+  assert.match(js, /else if \(cadrageAuto && !cadrageHorloge && performance\.now\(\) - debutLayout > CADRAGE_MS\) \{\s*cadrageHorloge = true;\s*cadrer\(900\);/, "a slow device still gets its framing 15 s in, as when the layout stopped there");
   // The vendored library must still end a layout on the energy floor (and by nothing else we did not set).
   const vendor = read("public/vendor/memglow-graph.js");
   assert.ok(/cooldownTime:\{default:15e3/.test(vendor), "library default: 15 s — the one this change switches off");
