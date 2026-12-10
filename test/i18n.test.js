@@ -652,3 +652,10 @@ test("panel: from 641 px up the week's ledger is two independent flows — a tal
   assert.match(m[2], /break-inside: avoid/, "a line is never cut between the two columns");
   assert.match(css, /@media \(max-width: 640px\) \{[\s\S]*?\.ledger \{ grid-template-columns: minmax\(0, 1fr\); \}/);
 });
+
+test("panel: a worker's last events follow its facts, the spare room sits at the bottom of the card", () => {
+  const css = fs.readFileSync(path.join(PUBLIC, "panel.css"), "utf8");
+  const m = css.match(/\n\.events \{([^}]*)\}/);
+  assert.ok(m);
+  assert.doesNotMatch(m[1], /margin:\s*auto/, "pinned to the bottom, the list left a hole of 126 to 206 px in the middle of the shorter cards");
+});
