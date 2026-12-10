@@ -290,7 +290,10 @@ function resolveSearchArchivePenalty(env = process.env) {
 function createMemoryServer({ root, project = "main", readOnly = true, pollMs = 3000, watch = true, maxFileBytes, log = () => {},
   fsync = true, fsyncMode = null, cleanupTempsMinAgeMs = 60000, fileMode = null, serveFiles = "text", structuredRead = true, leanAnswers = false, onWrite = "", onWriteDelayMs = 10000, overwriteDefault = false, kebabFilenames = false, updatePermalinksOnMove = false, writerHooks = {}, chownToParent, allInOne, deferStart = false,
   coreMap = {}, dataDir = null, indexNote = ["MEMORY", "index"], autoSplit = null, structure = null, archive = null, duplicates = null, searchUsage = null, archivePenalty }) {
-  let tools = null, warmTimer = null, isReady = !deferStart;
+  let tools = null, warmTimer = null, isReady = !deferStart, closed = false;
+  // health loop: one turn of the event loop — requests that are waiting get their answer between
+  // two long synchronous steps of a deferred start, instead of after all of them.
+  const turn = () => new Promise((ok) => setImmediate(ok));
   // The search index is rebuilt lazily by the next search anyway; warming it after a change is
   // coalesced (a burst of writes costs one rebuild, not one per write).
   const onChange = () => {
@@ -336,16 +339,18 @@ function createMemoryServer({ root, project = "main", readOnly = true, pollMs = 
     ready = store.startAsync()
       .then(() => { try { startupChecks(); } catch { /* best effort */ } })
       .then(() => tools.engine.warmAsync())
+      .then(turn)
       // 0.4.10.3: the levers' note index (fed from the store) built now, not by the first request.
       .then(() => { try { if (aio && aio.lv && aio.lv.index) aio.lv.index.allNotes(); } catch { /* lazily then */ } })
       .catch(() => { /* a request still gets the plain scan / a lazy index */ })
       .then(() => { isReady = true; });
   }
-  ready.then(() => recovery).then(() => {
-    try { autoSplitWorker.start(); } catch { /* inert is the safe default */ }
-    try { structureWorker.start(); } catch { /* inert is the safe default */ }
-    try { archiveWorker.start(); } catch { /* inert is the safe default */ }
-  });
+  // health loop: with a deferred start, each worker's first scan begins in a turn of its own —
+  // the requests that waited for `ready` are answered first (the three scans used to run in the
+  // very turn that made the server ready: 3 s without an answer on a 2-core NAS).
+  const startWorker = (w) => { if (closed) return; try { w.start(); } catch { /* inert is the safe default */ } };
+  if (!deferStart) ready.then(() => recovery).then(() => { startWorker(autoSplitWorker); startWorker(structureWorker); startWorker(archiveWorker); });
+  else ready.then(() => recovery).then(turn).then(() => startWorker(autoSplitWorker)).then(turn).then(() => startWorker(structureWorker)).then(turn).then(() => startWorker(archiveWorker));
   const rawRpc = createRpc({ tools, instructions: readOnly ? INSTRUCTIONS : INSTRUCTIONS_RW });
   const aio = allInOne ? createAllInOne({ rpc: rawRpc, root, log, store, ...(allInOne === true ? {} : allInOne) }) : null;
   const inner = aio ? aio.rpc : rawRpc;
@@ -357,7 +362,7 @@ function createMemoryServer({ root, project = "main", readOnly = true, pollMs = 
   } : inner;
   return {
     store, tools, rpc, rawRpc, aio, writer, journal, recovery: () => recovery, ready, isReady: () => isReady, autoSplit: autoSplitWorker, structure: structureWorker, archive: archiveWorker,
-    close: () => { if (warmTimer) { clearImmediate(warmTimer); warmTimer = null; } autoSplitWorker.stop(); structureWorker.stop(); archiveWorker.stop(); if (journal) journal.flush(); store.stop(); if (writer) writer.flushHook(); if (aio) aio.close(); },
+    close: () => { closed = true; if (warmTimer) { clearImmediate(warmTimer); warmTimer = null; } autoSplitWorker.stop(); structureWorker.stop(); archiveWorker.stop(); if (journal) journal.flush(); store.stop(); if (writer) writer.flushHook(); if (aio) aio.close(); },
   };
 }
 
