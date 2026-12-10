@@ -325,7 +325,8 @@ test("far away, the floor follows the density: no white blob", () => {
   assert.ok(/plancherRayon\(m\.userData\.rayon, dist, tanDemi, H, \(m\.userData\.minPx \|\| 2\) \* dense\)/.test(boucle), "every bubble's floor goes through the density");
   // The glow (a blur in screen pixels) follows it too, on every preset, with the Glow slider.
   const js = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
-  assert.ok(/bloom\.strength = lueur \* \(typeof p\.coefLueur === "number" \? p\.coefLueur : 1\) \* densiteVue;/.test(js));
+  assert.ok(/bloom\.strength = lueur \* \(typeof p\.coefLueur === "number" \? p\.coefLueur : 1\) \* Math\.min\(dense, densiteVue\);/.test(js),
+    "with the phone's crowding factor (1 on a computer): the smaller of the two, never their product");
   assert.ok(/densiteVue = dense;\s*appliquerLueur\(\);/.test(boucle), "re-applied when the density moves, not every frame");
 });
 
