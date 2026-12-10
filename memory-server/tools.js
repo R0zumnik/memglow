@@ -665,19 +665,26 @@ function createTools({ store, project = store.project, readOnly = true, startedA
 
   /**
    * Which of the index's own entries (lib/index-tree.js's flat entry list) are CONFIRMED hubs
-   * (lib/hub-spoke.js `detect()`, computed fresh from the store's own notes — same cost every
-   * other hub-and-spoke tool already pays, no cache). lib/hub-spoke.js matches a `part_of`/
+   * (lib/hub-spoke.js `detect()` over the store's own notes). Engine loop, round 4: the set of
+   * hub titles is kept for the store's current `version()` (any write, move, delete or rescan
+   * that changes a note bumps it), so memory_index_level and a memory_core for another folder do
+   * not detect the hubs again between two changes. lib/hub-spoke.js matches a `part_of`/
    * `parent` marker, and resolves links, against whatever id scheme the caller feeds it — the
    * convention every other caller uses (lib/memory.js's own `id`, mcp-server/memglow-mcp.js,
    * server.js) is the note's bare TITLE (a wikilink's own target text, not its folder-qualified
    * `rel`), so entries built here follow the same rule, case-insensitively.
    */
+  let hubTitlesCache = { version: -1, indexTitle: null, titles: null };
   function hubEntryIds(entries, indexTitle) {
-    let hubTitlesLower;
-    try {
-      const records = store.notes().map((n) => ({ id: n.title || n.base, label: n.title, text: n.raw, folder: n.dir || "" }));
+    const v = store.version();
+    let hubTitlesLower = hubTitlesCache.version === v && hubTitlesCache.indexTitle === indexTitle ? hubTitlesCache.titles : null;
+    if (!hubTitlesLower) try {
+      // `ref`: the store replaces a note's object when its file changes, so hub-spoke parses a
+      // note once per version of it, not once per call (engine loop, round 4).
+      const records = store.notes().map((n) => ({ id: n.title || n.base, label: n.title, text: n.raw, folder: n.dir || "", ref: n }));
       const r = hubSpoke.detect({ notes: records, indexId: indexTitle });
       hubTitlesLower = new Set(r.hubs.map((h) => h.id.toLowerCase()));
+      hubTitlesCache = { version: v, indexTitle, titles: hubTitlesLower };
     } catch { hubTitlesLower = new Set(); }
     const out = new Set();
     for (const e of entries) if (hubTitlesLower.has(e.id.toLowerCase())) out.add(e.id);
@@ -726,7 +733,9 @@ function createTools({ store, project = store.project, readOnly = true, startedA
    * workers' own event logs), only when autoSplit/structure were both handed to createTools()
    * (same gate as maintenanceLine() above — "" otherwise, so output is unchanged for any caller
    * that does not wire this in). archive/duplicates/structure are each optional on top of that,
-   * same as maintenanceLine(). Never a secret — only counts.
+   * same as maintenanceLine(). Never a secret — only counts. Engine loop, round 4: only the
+   * counts above zero are named ("maintenance this week: 5 split, 52 AI calls."), and the line
+   * is left out when all are zero.
    */
   /**
    * 0.6.0 — the "Needs your eye" line: ONE compact line naming what needs the owner's eye, and nothing
@@ -771,7 +780,7 @@ function createTools({ store, project = store.project, readOnly = true, startedA
     return all.length ? `${WATCH_LABEL} ${all.join("; ")}.` : "";
   }
 
-  function weeklyLine() {
+  function weeklyLine({ duplicates = true } = {}) {
     if (!autoSplit || typeof autoSplit.recentEvents !== "function" || !structure || typeof structure.recentEvents !== "function") return "";
     const since = weeklyReport.weeklyReportSince(Date.now());
     const evOf = (w) => (w && typeof w.recentEvents === "function" ? w.recentEvents(since) : []);
@@ -779,8 +788,13 @@ function createTools({ store, project = store.project, readOnly = true, startedA
       autoSplitEvents: evOf(autoSplit), structureEvents: evOf(structure), archiveEvents: evOf(archive),
       duplicateCandidates: structure.status().issues.byRule.D1 || 0,
     });
-    return `maintenance this week: ${wk.notesSplit} split, ${wk.structureFixes} structure fix${wk.structureFixes === 1 ? "" : "es"}, `
-      + `${wk.sectionsArchived} archived, ${wk.duplicatesFound} possible duplicate${wk.duplicatesFound === 1 ? "" : "s"}, ${wk.aiCalls} AI call${wk.aiCalls === 1 ? "" : "s"}.`;
+    // Engine loop, round 4: a count of zero is not said ("0 split, 0 archived…" told the reader
+    // nothing at every session start), and a week where nothing happened has no line at all.
+    const items = [
+      [wk.notesSplit, "split", "split"], [wk.structureFixes, "structure fix", "structure fixes"], [wk.sectionsArchived, "archived", "archived"],
+      [duplicates ? wk.duplicatesFound : 0, "possible duplicate", "possible duplicates"], [wk.aiCalls, "AI call", "AI calls"],
+    ].filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+    return items.length ? `maintenance this week: ${items.join(", ")}.` : "";
   }
 
   /**
@@ -836,12 +850,11 @@ function createTools({ store, project = store.project, readOnly = true, startedA
     const now = Date.now();
     if (now - coreTailCache.at > CORE_TAIL_MAX_AGE_MS) {
       let ml = maintenanceLine();
-      let wl = weeklyLine();
       const al = watchLine();
       // 0.7.1: the "Needs your eye" line already gives the same structure-issue count, by rule — say it once.
       if (/ \(R\d+\)/.test(al)) ml = ml.replace(/^maintenance: \d+ structure issues?, /, "maintenance: ");
       // 0.7.2: same for the possible duplicates: the weekly line repeated the very same current count.
-      if (/ \(D1\)/.test(al)) wl = wl.replace(/, \d+ possible duplicates?/, "");
+      const wl = weeklyLine({ duplicates: !/ \(D1\)/.test(al) });
       coreTailCache = { at: now, text: [ml, wl, al].filter(Boolean).join("\n") };
     }
     return coreTailCache.text;
