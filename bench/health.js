@@ -13,6 +13,9 @@
  *     --n 200           calls of the light load (half searches, half reads, 20 ms apart)
  *     --soak-s 0        then a soak of that many seconds: reads, searches and writes, a snapshot
  *                       every 30 s after a forced GC (the server runs with --expose-gc)
+ *     --soak-session-ops 50  operations per client session during the soak (the levers keep
+ *                       state per session, 200 sessions at most: fewer operations per session
+ *                       reach that cap sooner, which tells a cache filling up from a leak)
  *     --server DIR      another checkout of memglow to measure (default: this one)
  *     --vs DIR          a second checkout, measured in turn with the first (run 1 of each, run 2
  *                       of each…), so a change of machine load hits both alike; the report then
@@ -61,7 +64,7 @@ function prodConfig(stub) {
 }
 
 function args(argv) {
-  const o = { kb: "", prodData: "", runs: 3, steadyS: 120, idleS: 60, n: 200, soakS: 0, server: path.join(__dirname, ".."), vs: "", nodeArgs: [], env: {}, workers: true, label: "", json: false, out: "", keep: false };
+  const o = { kb: "", prodData: "", runs: 3, steadyS: 120, idleS: 60, n: 200, soakS: 0, soakSessionOps: 50, server: path.join(__dirname, ".."), vs: "", nodeArgs: [], env: {}, workers: true, label: "", json: false, out: "", keep: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--kb") o.kb = argv[++i] || "";
@@ -71,6 +74,7 @@ function args(argv) {
     else if (a === "--idle-s") o.idleS = Math.max(1, Number(argv[++i]) || 60);
     else if (a === "--n") o.n = Math.max(0, Number(argv[++i]) || 0);
     else if (a === "--soak-s") o.soakS = Math.max(0, Number(argv[++i]) || 0);
+    else if (a === "--soak-session-ops") o.soakSessionOps = Math.max(1, Number(argv[++i]) || 50);
     else if (a === "--server") o.server = path.resolve(argv[++i] || ".");
     else if (a === "--vs") o.vs = path.resolve(argv[++i] || ".");
     else if (a === "--node-arg") o.nodeArgs.push(argv[++i] || "");
@@ -225,13 +229,13 @@ async function oneRun(o, runNo) {
       const points = [], live = [];
       let ops = 0, failed = 0, k = 0, nextSnap = Date.now();
       const end = Date.now() + o.soakS * 1000;
-      const worst = { search: 0, read: 0, write: 0 };
+      const worst = { search: 0, read: 0, write: 0 }, all = { search: [], read: [], write: [] };
       while (Date.now() < end && !exited) {
-        if (Date.now() >= nextSnap) { const s = await snapshot(); const q = procOf(p.pid); if (s && q) points.push({ tS: Math.round((s.t - t0) / 1000), heapUsedMB: r2(s.heapUsed / MB), heapTotalMB: r1(s.heapTotal / MB), externalMB: r2(s.external / MB), rssMB: r1(q.rssMB), lagMaxMs: s.lag ? r1(s.lag.max) : null, ops }); nextSnap += 30000; }
+        if (Date.now() >= nextSnap) { const s = await snapshot(); const q = procOf(p.pid); if (s && q) points.push({ tS: Math.round((s.t - t0) / 1000), heapUsedMB: r2(s.heapUsed / MB), heapTotalMB: r1(s.heapTotal / MB), externalMB: r2(s.external / MB), rssMB: r1(q.rssMB), lagP99Ms: s.lag ? r1(Math.max(0, s.lag.p99)) : null, lagMaxMs: s.lag ? r1(s.lag.max) : null, ops }); nextSnap += 30000; }
         const step = k++ % 10;
         let r, kind;
-        // one session name per 50 operations: the levers keep per-session state, as real clients make them do
-        const session = "health-soak-" + Math.floor(k / 50);
+        // one session name per --soak-session-ops operations (50): the levers keep per-session state, as real clients make them do
+        const session = "health-soak-" + Math.floor(k / o.soakSessionOps);
         if (step < 6) { kind = "read"; r = await call("read_note", { identifier: wl.reads[k % wl.reads.length] }, session); }
         else if (step < 9) { kind = "search"; r = await call("search_notes", { query: wl.queries[k % wl.queries.length] }, session); }
         else {
@@ -243,15 +247,19 @@ async function oneRun(o, runNo) {
           else r = await call("edit_note", { identifier: live[0], operation: "append", content: `- appended ${k}\n` }, session);
         }
         ops++; if (!r.ok) failed++;
-        worst[kind] = Math.max(worst[kind], r.ms);
+        worst[kind] = Math.max(worst[kind], r.ms); all[kind].push(r.ms);
         await sleep(30);
       }
-      { const s = await snapshot(); const q = procOf(p.pid); if (s && q) points.push({ tS: Math.round((s.t - t0) / 1000), heapUsedMB: r2(s.heapUsed / MB), heapTotalMB: r1(s.heapTotal / MB), externalMB: r2(s.external / MB), rssMB: r1(q.rssMB), lagMaxMs: s.lag ? r1(s.lag.max) : null, ops }); }
+      { const s = await snapshot(); const q = procOf(p.pid); if (s && q) points.push({ tS: Math.round((s.t - t0) / 1000), heapUsedMB: r2(s.heapUsed / MB), heapTotalMB: r1(s.heapTotal / MB), externalMB: r2(s.external / MB), rssMB: r1(q.rssMB), lagP99Ms: s.lag ? r1(Math.max(0, s.lag.p99)) : null, lagMaxMs: s.lag ? r1(s.lag.max) : null, ops }); }
       // least-squares slope over the second half, in MB per hour
       const half = points.slice(Math.floor(points.length / 2));
       const slope = (key) => { if (half.length < 3) return null; const xs = half.map((q) => q.tS / 3600), ys = half.map((q) => q[key]); const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length; let nu = 0, de = 0; for (let i = 0; i < xs.length; i++) { nu += (xs[i] - mx) * (ys[i] - my); de += (xs[i] - mx) ** 2; } return de ? r1(nu / de) : null; };
       out.soak = { seconds: o.soakS, ops, failed, opsPerS: r1(ops / o.soakS), heapFirstMB: points[0] && points[0].heapUsedMB, heapLastMB: points.length ? points[points.length - 1].heapUsedMB : null, rssFirstMB: points[0] && points[0].rssMB, rssLastMB: points.length ? points[points.length - 1].rssMB : null,
         heapSlopeMBh: slope("heapUsedMB"), rssSlopeMBh: slope("rssMB"), worstMs: { search: r1(worst.search), read: r1(worst.read), write: r1(worst.write) }, points };
+      // the first snapshot's window is the load before the soak; a snapshot's forced GC lands in the next window's max, not in its p99
+      const p99s = points.slice(1).map((q) => q.lagP99Ms).filter((x) => typeof x === "number");
+      Object.assign(out, { soakLagP99: quant(p99s, 0.5), soakWorstReadMs: r1(worst.read), soakWorstSearchMs: r1(worst.search), soakWorstWriteMs: r1(worst.write),
+        soakReadP95: r2(quant(all.read, 0.95)), soakReadP99: r2(quant(all.read, 0.99)), soakSearchP95: r2(quant(all.search, 0.95)), soakSearchP99: r2(quant(all.search, 0.99)), soakWriteP50: r2(quant(all.write, 0.5)), soakWriteP95: r2(quant(all.write, 0.95)) });
     }
     const fin = procOf(p.pid);
     if (fin) { out.peakMB = r1(fin.peakMB); out.cpuTotalS = fin.cpuS; }
@@ -276,7 +284,9 @@ const KEYS = [
   ["rssAfterLoadMB", "memory: RSS after the load (MB)"], ["peakMB", "memory: peak RSS, whole run (MB)"],
   ["idleCpuPct", "idle: CPU (% of one core)"], ["idleWakeupsPerS", "idle: wake-ups per second"],
   ["searchP50", "load: search p50 (ms)"], ["searchP95", "load: search p95 (ms)"], ["readP50", "load: read p50 (ms)"], ["readP95", "load: read p95 (ms)"],
-  ["loadLagP50", "load: event-loop delay p50 (ms)"], ["loadLagP99", "load: event-loop delay p99 (ms)"], ["loadLagMaxMs", "load: event-loop delay max (ms)"], ["shutdownMs", "stop: SIGTERM to exit (ms)"],
+  ["loadLagP50", "load: event-loop delay p50 (ms)"], ["loadLagP99", "load: event-loop delay p99 (ms)"], ["loadLagMaxMs", "load: event-loop delay max (ms)"], ["soakLagP99", "soak: event-loop delay p99, median of the 30 s windows (ms)"], ["soakReadP95", "soak: read p95 (ms)"], ["soakReadP99", "soak: read p99 (ms)"], ["soakSearchP95", "soak: search p95 (ms)"], ["soakSearchP99", "soak: search p99 (ms)"], ["soakWriteP50", "soak: write p50 (ms)"], ["soakWriteP95", "soak: write p95 (ms)"],
+  ["soakWorstReadMs", "soak: slowest read (ms)"], ["soakWorstSearchMs", "soak: slowest search (ms)"], ["soakWorstWriteMs", "soak: slowest write (ms)"],
+  ["shutdownMs", "stop: SIGTERM to exit (ms)"],
 ];
 
 function summarize(runs) {

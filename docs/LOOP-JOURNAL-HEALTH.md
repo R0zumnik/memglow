@@ -146,3 +146,49 @@ plus one of those children.
   the safety net guarantees — not done.
 - **Lesson.** `fs.promises` is the comfortable API, not the cheap one: for hundreds of calls in a
   loop that runs forever, callbacks halve the bill.
+
+## Soak — 10 minutes of reads, searches and writes: no leak, one finding
+
+`--soak-s 600`: 10 557 operations (17.6 per second: 60% reads, 30% searches, 10% writes, edits
+and deletes; a new client session every 50 operations), a forced GC before each 30 s reading.
+
+- **Heap after GC** 56.8 → 61.3 MB, flat over the last minute. It is the levers' per-session
+  state filling up to its cap of 200 sessions (reached at the end of the run), not a leak: with a
+  new session every 8 operations (`--soak-session-ops 8`, 720 sessions in 330 s) the cap is
+  reached after 90 s and the heap then gains 0.5 MB in 210 s (59.2 → 59.7 MB) — learned aliases
+  (cap 2000), negative cache (cap 1000) and the soak's own notes growing. Every cache met has a
+  bound. Production agrees: 97 MB of RSS after 32 hours.
+- **RSS** 163.6 → 170.2 MB, following the heap.
+- **Finding: the slowest answers.** Reads that take 4 ms took up to 0.8 s, searches up to 0.9 s.
+  A CPU profile of one minute of soak shows the event loop held 15% of the time by two system
+  calls, `rename` and `open`: the synchronous saves of three small state files
+  (`negative-cache.json`, `learned-aliases.json`, `proxy-savings.json`), each rewritten 2 s after
+  any change. On this volume, under load, creating and renaming a file takes 50 to 300 ms, and
+  every request waits behind it. That is round 6.
+
+## Round 6 — the three state files saved off the event loop: REVERTED (reads better, writes worse)
+
+- **Hypothesis.** The synchronous saves hold the event loop 15% of the time under load (soak
+  above). Saving with the asynchronous fs calls (same content, same 2 s delay, a flush that still
+  writes before it returns and always has the last word) frees the loop for the requests.
+- **Change.** A small `lib/state-file.js` (one save at a time, a flush that overrides a save
+  still running) used by `learned-aliases`, `negative-cache` and the savings counters; 5 tests.
+- **Numbers** (soak, three A/B of 3 runs each).
+  - Reads: p99 86 [56 – 99] → 37 [19 – 54] ms, then 89 [55 – 92] → 39 [30 – 41] ms; slowest read
+    316 [255 – 428] → 34 [30 – 35] ms on the quietest run. A clear gain.
+  - Writes: p95 184 [120 – 202] → 382 [109 – 439] ms, then 108 [103 – 108] → 259 [105 – 271] ms
+    with the saves queued one after the other; p50 28 → 34 ms. A clear loss, twice.
+  - Searches: p95 33 [30 – 35] → 41 [34 – 47] ms. Slightly worse.
+  - Idle CPU, RSS, start-up: unchanged once measured after V8's heap shrink (see below).
+- **Why.** A note write is a chain of a dozen asynchronous fs calls, each one waiting for a free
+  thread among libuv's four. Synchronous saves never took one of those threads; asynchronous
+  ones do, next to the deferred fsyncs and the 573 stats of the rescan, and each takes 50 to
+  300 ms on this disk. The cost did not disappear: it moved from whoever was being served to the
+  writes. In real usage writes and edits are half of the calls (745 of 1468 in the eval set).
+- **A trap met on the way.** The first A/B showed "idle CPU 0.5% → 2.8%" and "RSS 164 → 124 MB":
+  neither was the change. V8's idle-time heap shrink (one collection of about 300 ms) happened
+  to fall inside the 10 s idle window of one side and after it for the other. Idle and steady
+  figures are only comparable when read after that shrink (idle window from 100 s on).
+- **Lesson.** Moving blocking work to the thread pool only helps if the pool has room; here the
+  pool is the scarcer resource. To retry only together with a larger pool
+  (`UV_THREADPOOL_SIZE`), measured on writes first. The patch is kept outside the repository.
