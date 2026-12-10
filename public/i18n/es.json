@@ -17,6 +17,7 @@
   "search.label": "Buscar una nota",
   "search.placeholder": "Buscar una nota…",
   "search.noMatch": "Ninguna nota coincide.",
+  "stage.hint": "Arrastra para girar · desplaza para acercar · haz clic en una nota",
 
   "settings.summary": "Ajustes",
   "settings.close": "Cerrar ajustes",

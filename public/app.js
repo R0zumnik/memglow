@@ -640,6 +640,13 @@ function teinteProche(lum, pxRayon, seuil) {
   return 1 + (cible - 1) * u * u * (3 - 2 * u);
 }
 
+/* The first-visit line of words on the stage ("Drag to turn · scroll to zoom · click a note"):
+   shown only when it can teach something — no camera saved for this view (nobody has moved it),
+   never dismissed in this browser, a mouse, and not the phone layout. Pure. */
+function astuceUtile(o) {
+  return !!o && !o.camera && !o.vue && !!o.souris && !o.compact;
+}
+
 /* The floor follows the density. Zoomed out, every bubble sits at its floor: 543 bubbles of 5 px
    in a graph 90 px wide cover it one and a half times over — one pale blob, no colour, no shape.
    densiteLointaine is the share of the floor (and of what the floor brings: the whitening, the
@@ -1310,7 +1317,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, distanceVisee, VISEE_DISTANCE, teinteProche, densiteLointaine, densiteLiens, dureeComete, niveauLien, ecrireNappe, creerCollision,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, distanceVisee, VISEE_DISTANCE, teinteProche, densiteLointaine, densiteLiens, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
@@ -2501,6 +2508,22 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // touches the view, it is framed whole: twice while the layout spreads, once when it settles
   // (then saved, like any camera). A saved camera, or any gesture, switches this off for good.
   var cadrageAuto = !(dispoDepart && dispoDepart.camera), CADRAGE_TICS = [40, 120];
+  // The same first visit gets one line of words (index.html, "stage.hint"): nobody has moved this
+  // view yet, a mouse is there, and the line was never dismissed in this browser. The first press
+  // or wheel turn on the graph removes it for good. Not on the phone layout (hidden by CSS too).
+  var astuce = document.getElementById("mem-astuce");
+  if (astuce && astuceUtile({ camera: !!(dispoDepart && dispoDepart.camera), vue: lireLocal("memglow.astuce"), souris: !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches), compact: compact() })) {
+    astuce.hidden = false;
+    var retirerAstuce = function() {
+      el.removeEventListener("pointerdown", retirerAstuce, true);
+      el.removeEventListener("wheel", retirerAstuce, true);
+      ecrireLocal("memglow.astuce", "1");
+      astuce.classList.add("mem-astuce--part");
+      setTimeout(function() { astuce.hidden = true; }, reduit ? 0 : 450);
+    };
+    el.addEventListener("pointerdown", retirerAstuce, true);
+    el.addEventListener("wheel", retirerAstuce, { capture: true, passive: true });
+  }
   function cadrer(ms) {
     if (!graphe || !camera || !controles || !controles.target) return;
     var c = cadrage(donnees.nodes.filter(function(n) { return visible(themeDe(n)); }), camera.fov, (el.clientWidth || 1) / (el.clientHeight || 1));
