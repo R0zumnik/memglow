@@ -77,6 +77,13 @@ a { color: var(--bn-accent-teal); }
   touch-action: none;
 }
 .mem-canvas canvas { display: block; border-radius: inherit; }
+/* With a mouse, the stage says what it does without a word: an open hand over the background (the
+   view can be taken and turned), a closed hand while turning it, the pointing hand over a bubble
+   (set by the graph library, which writes "auto" inline elsewhere: hence !important here). */
+@media (hover: hover) and (pointer: fine) {
+  .mem-canvas:not(.mem-canvas--survol) canvas { cursor: grab !important; }
+  .mem-canvas:not(.mem-canvas--survol) canvas:active { cursor: grabbing !important; }
+}
 
 .mem-hud {
   position: absolute;

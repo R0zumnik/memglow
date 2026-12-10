@@ -594,12 +594,24 @@ function cEventText(e, T) {
  * from CSS variables (--w-<id>, --c-night, --c-line, --c-ink, --c-bg, --crit), so the same SVG
  * follows the theme without a redraw. Pure.
  */
+/* The label gutter of the lanes is as wide as the longest worker name, so a name never runs over
+   the start of its lane ("Automatische Archivierung" is half as long again as "Auto-archive").
+   `labelPx` is the widest name in px as measured by the page; without it (tests, no DOM) the width
+   is estimated from the characters (wide scripts count double). Never under 148 px (the former
+   fixed gutter: short names keep the same chart), never over 38 % of the chart. Pure. */
+function controlLaneGutter(names, w, labelPx) {
+  var px = labelPx > 0 ? labelPx : (names || []).reduce(function (m, n) {
+    var t = String(n || ""), wide = (t.match(/[\u1100-\uFFDC]/g) || []).length;
+    return Math.max(m, (t.length + wide) * 6.9);
+  }, 0);
+  return Math.round(Math.max(148, Math.min(19 + px + 16, w * 0.38)));
+}
 function controlLanesSvg(o) {
   var T = o.T || defaultControlT, lang = o.lang;
   var w = Math.max(260, Math.round(o.w || 600)), compact = !!o.compact;
   var rows = o.workers || [];
   var narrow = !compact && w < 560;
-  var gutter = compact || narrow ? 0 : 148;
+  var gutter = compact || narrow ? 0 : controlLaneGutter(rows.map(function (r) { return T(r.name); }), w, o.labelPx);
   var laneH = compact ? 26 : narrow ? 42 : 40, axis = 24, top = 4;
   var h = top + rows.length * laneH + axis;
   var x = function (t) { return gutter + (t - o.from) / (o.to - o.from) * (w - gutter); };
@@ -1223,7 +1235,7 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     cEsc: cEsc, EN_CONTROL: EN_CONTROL, resolveTextControl: resolveTextControl, defaultControlT: defaultControlT,
     controlAgo: controlAgo, controlSourceText: controlSourceText, controlEventClass: controlEventClass, controlModel: controlModel,
-    controlLanesSvg: controlLanesSvg, controlSparkSvg: controlSparkSvg, controlMiniBars: controlMiniBars, controlBarsSvg: controlBarsSvg,
+    controlLanesSvg: controlLanesSvg, controlLaneGutter: controlLaneGutter, controlSparkSvg: controlSparkSvg, controlMiniBars: controlMiniBars, controlBarsSvg: controlBarsSvg,
     controlRenderBanner: controlRenderBanner, controlRenderHero: controlRenderHero, controlRenderVitals: controlRenderVitals,
     controlRenderLedger: controlRenderLedger, controlRenderIssues: controlRenderIssues, cIssueDetail: cIssueDetail, cIssueKey: cIssueKey, cIssueOpenId: cIssueOpenId, controlIssuePrompt: controlIssuePrompt, controlRenderSteps: controlRenderSteps, controlRenderWorkers: controlRenderWorkers,
     controlRenderMaintenance: controlRenderMaintenance, controlRenderSavings: controlRenderSavings, controlRenderProvider: controlRenderProvider,
@@ -1293,8 +1305,17 @@ if (typeof module !== "undefined" && module.exports) {
     var each = function (name, fn) {
       Array.prototype.forEach.call(body.querySelectorAll('[data-chart="' + name + '"]'), function (el) {
         var w = el.clientWidth;
-        if (w > 0) el.innerHTML = fn(w);
+        if (w > 0) el.innerHTML = fn(w, el);
       });
+    };
+    // The widest worker name as this browser draws it (the chart's own font, 12.5 px): the lanes
+    // start after it. 0 when it cannot be measured: the chart then estimates from the characters.
+    var labelWidth = function (el, list) {
+      try {
+        var c = document.createElement("canvas").getContext("2d");
+        c.font = "12.5px " + (getComputedStyle(el).fontFamily || "sans-serif");
+        return list.reduce(function (m, r) { return Math.max(m, c.measureText(T(r.name)).width); }, 0);
+      } catch (e) { return 0; }
     };
     var rows = model.workers.filter(function (w) { return w.on; });
     each("strip", function (w) {
@@ -1302,7 +1323,7 @@ if (typeof module !== "undefined" && module.exports) {
       return controlLanesSvg({ from: model.now - 24 * 3600000, to: model.now, w: w, workers: rows, compact: true, T: T, lang: lang, aria: T("panel.stripAria") }) +
         (has ? "" : '<p class="strip__empty">' + cEsc(T("panel.stripEmpty")) + '</p>');
     });
-    each("lanes", function (w) { return controlLanesSvg({ from: model.now - 7 * 86400000, to: model.now, w: w, workers: rows, T: T, lang: lang, aria: T("panel.lanesAria") }); });
+    each("lanes", function (w, el) { return controlLanesSvg({ from: model.now - 7 * 86400000, to: model.now, w: w, workers: rows, labelPx: labelWidth(el, rows), T: T, lang: lang, aria: T("panel.lanesAria") }); });
     each("spark", function (w) { var v = model.byDay.slice(-7).map(function (p) { return p.saved || 0; }); return v.some(Boolean) ? controlSparkSvg(v, w) : ""; });
     each("bars", function (w) { return controlBarsSvg(model.byDay, w, T, lang); });
   }
