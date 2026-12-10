@@ -218,7 +218,13 @@ test("mobile: a tap beside a bubble opens the note nearest to the finger", () =>
   assert.strictEqual(app.plusProche(pts, 115, 100, 24), 2, "same distance: the one in front wins");
   assert.strictEqual(app.plusProche([], 0, 0, 24), -1);
   // Wired for touch only: a mouse click on the background stays a background click.
-  assert.match(read("public/app.js"), /ev\.pointerType === "touch" \? noteSousLeDoigt\(ev\) : null/);
+  // The note under the finger at the moment of the tap decides — whatever the library reports (a
+  // bubble, a line, the background); a mouse click keeps the library's answer.
+  const src = read("public/app.js");
+  assert.match(src, /onNodeClick\(function\(n, ev\) \{\s*if \(ev && ev\.pointerType === "touch"\) toucher\(n, ev\);\s*else cliquerNoeud\(n\);/);
+  assert.match(src, /onLinkClick\(function\(l, ev\) \{[^}]*if \(ev && ev\.pointerType === "touch"\) toucher\(null, ev\);/);
+  assert.match(src, /onBackgroundClick\(function\(ev\) \{\s*if \(ev && ev\.pointerType === "touch"\) toucher\(null, ev\);\s*else cliquerFond\(\);/);
+  assert.match(src, /function toucher\(n, ev\) \{\s*var sous = noteSousLeDoigt\(ev\);\s*if \(sous\) \{ cliquerNoeud\(sous\); return; \}/);
 });
 
 test("mobile: a long list of the Memory cost tile folds to five rows and a '+ n more.' button", () => {
@@ -246,4 +252,41 @@ test("mobile: a long list of the Memory cost tile folds to five rows and a '+ n 
   const css = read("public/app.css");
   assert.match(css, /\n\.bn-btn\.mg-cost__more \{ display: none; \}/);
   assert.match(css, /@media [^{]*\{\s*\.mg-cost__list--folded > li:nth-child\(n\+6\) \{ display: none; \}/);
+});
+
+test("phone search: matching notes ranked for a list of rows; the list exists only in the phone layout", () => {
+  const nodes = [
+    { id: "a", label: "Garden plan" }, { id: "b", label: "Plan of the week" }, { id: "c", label: "Airplane tickets" },
+    { id: "plan-b", label: "Fallback" }, { id: "e", label: "Planning 2026" }, { id: "f", label: "Other" },
+  ];
+  assert.deepStrictEqual(app.chercherNotes(nodes, " PLAN ", 6).map((n) => n.id), ["b", "e", "a", "c", "plan-b"],
+    "starts with it, then a word starts with it, then contains (name or id)");
+  assert.deepStrictEqual(app.chercherNotes(nodes, "plan", 2).map((n) => n.id), ["b", "e"], "capped");
+  assert.deepStrictEqual(app.chercherNotes(nodes, "  ", 6), [], "nothing typed: no list");
+  assert.deepStrictEqual(app.chercherNotes(nodes, "zzz", 6), []);
+  assert.match(read("public/index.html"), /<ul class="mem-cherche__resultats" id="mem-cherche-resultats" role="listbox"[^>]* hidden>/);
+  const css = read("public/app.css");
+  assert.match(css, /\n\.mem-cherche__resultats \{ display: none; \}/, "hidden outside the phone layout");
+  assert.match(css, /@media \(max-width: 640px\)[^{]*\{\s*\.mem-cherche\.mem-cherche--ouverte \.mem-cherche__resultats:not\(\[hidden\]\) \{\s*display: block;/);
+});
+
+test("Memory cost: the graph being ready or a new language redraws the report, without fetching it again", () => {
+  const cost = require("../public/cost.js");
+  assert.strictEqual(cost.costOnEvent(true, false), "draw");
+  assert.strictEqual(cost.costOnEvent(true, true), "draw", "a refresh in flight will draw again when it lands");
+  assert.strictEqual(cost.costOnEvent(false, true), "wait", "the first load is on its way: no second request");
+  assert.strictEqual(cost.costOnEvent(false, false), "fetch", "nothing yet and nothing coming");
+  const src = read("public/cost.js");
+  assert.doesNotMatch(src, /addEventListener\("memglow:(pret|language)", load\)/);
+});
+
+test("phone: the glow follows the density of notes on the screen, and only in the phone layout", () => {
+  assert.strictEqual(app.lueurDensite(1280 * 720, 543), 1, "a computer screen: the glow as set");
+  const phone = app.lueurDensite(356 * 523, 543);
+  assert.ok(phone > 0.45 && phone < 0.5, "543 notes on a phone: about half (" + phone + ")");
+  assert.strictEqual(app.lueurDensite(356 * 523, 5000), 0.45, "never under 0.45");
+  assert.strictEqual(app.lueurDensite(356 * 523, 40), 1, "a small memory keeps its glow");
+  assert.strictEqual(app.lueurDensite(0, 543), 1);
+  assert.strictEqual(app.lueurDensite(356 * 523, 0), 1);
+  assert.match(read("public/app.js"), /var dense = compact\(\) && donnees \? lueurDensite\(/);
 });
