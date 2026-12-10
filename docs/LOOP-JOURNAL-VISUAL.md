@@ -533,3 +533,249 @@ readability 2 → 4. **Panel on a phone**: hierarchy 4 → 4.5.
 7. **Theme-name and ring textures** (`spriteTheme`, `textureAnneau`) also lack a colour-space
    declaration — check them with one screenshot each before touching them.
 8. Profile start-up and frame time on a machine with a GPU: the links layer should show there.
+
+# Round 3 (2026-12-09)
+
+Third night, desktop only (a mobile agent owns the phone media queries at the end of `app.css` /
+`panel.css`). Same fixed rubric, same knowledge-base copy (543 notes, 874 links), same machine
+(load 4–11, one frame every 3–7 s in software GL). Branch `feat/visual3-loop`, from
+`release/0.7.3`. Candidates: round 2's next ideas.
+
+## The fixed pass, extended
+
+Round 2's first lesson was "a fixed rubric only sees the states it visits". The pass (`scn.js`, one
+scenario per fresh server) now visits five states instead of one: **dark at rest**, **a note
+open** (found by search, panel and chips on screen), **Light loaded** (stored preset, not switched
+live), **reduced motion**, and for each of dark / Light / reduced motion two zoomed-out views
+(**mid**: five wheel notches out, **far**: fourteen). The contrast script skips `:disabled`
+controls and takes the preset's tint as the background of text that sits on the canvas. The
+panel's "Who worked when" chart has its own ruler (`lanes.js`: right edge of each label against
+the start of its lane, three languages, dark and light, 1280 and 900 px).
+
+Two instrument faults met on the way, both silent: the first "far" shot was a picture of the page
+scrolled down (the focus test, run before it, had moved the page: the wheel then scrolled the
+document, not the graph) — the focus test now runs last; and the contrast script reported 11
+failures on Light for dark ink that was plainly readable, because it stopped at the stage's own
+CSS background, which the canvas covers.
+
+## Baseline (0.7.3)
+
+| | Value |
+|---|---|
+| Interactive / first graph paint | 16.2 s / 27.9 s (load 8–10) |
+| Draw calls per frame | idle 653 · pan 653 · mid 653 · far 631 |
+| Own bytes, raw (gzip) | app.js 158.3 kB (49.5) · control.js 104.6 kB (29.8) · app.css 45.2 kB (10.2) |
+| Console errors | 0 at rest, note open, Light, reduced motion — **1 per bubble drag** (found in round 3.3, reproduced on the untouched 0.7.3 tree: 2 drags, 2 errors) |
+| Contrast (DOM text) | 0 / 611 failing at rest (min 5.34) · 0 / 641 with a note open · Light and reduced motion 0 |
+| Overflow at 1280 | 0, every state |
+| Focus | visible on every stop |
+| Stars | none |
+| Panel lanes, labels over their lane | en 1 of 3 · fr 3 of 3 · de 2 of 3 (headless fallback font, wider than a real one — see 3.1) |
+| Cursor over the stage | `auto` on the background, `pointer` on a bubble |
+
+Subjective, dark at rest: hierarchy 4.5 · readability 4.5 · coherence 4.5 · next step 4 (round 2's
+final scores, confirmed on this run's screenshots). Judged apart: **note open** 4.5 / 4.5 / 4 / 4.5
+(panel and chips read well; the found bubble is a large saturated disc). **Light** readability 4
+(sub-theme names pale on their white backing). **Reduced motion** 4. **Zoomed out, mid**
+coherence 3 (centre washed white); **far** coherence 1.5, readability 1 — one white disc, 90 px
+wide, no colour, one name.
+
+## Rounds
+
+### Round 3.1 — the lanes start after the longest worker name — KEPT
+
+- **Why**: round 2's idea 6, left then because another agent was in `control.js`. The label
+  gutter of "Who worked when" was a fixed 148 px; a longer name ran over the first dots of its
+  own lane and the first night band.
+- **Change**: `controlLaneGutter` (pure, tested): the gutter is the width of the longest name —
+  measured by the page with the chart's own font, estimated from the characters where nothing can
+  be measured — never under 148 px (short names: the same chart as before), never over 38 % of
+  the chart. Lanes, night bands and day labels all start from it.
+- **Measured** (`lanes.js`): labels over their lane en 1 → 0, fr 3 → 0, de 2 → 0, at 1280 and
+  900 px, dark and light; overflow 0; errors 0. control.js +1.5 kB raw.
+- **Subjective** (panel, desktop): readability 4 → 4.5 in the long-name languages.
+- **Honest limit**: the headless machine has no `system-ui` font and falls back to a wide
+  monospace, so English ("Structure guardian", 163 px there) probably fitted on a real Mac;
+  German ("Automatische Archivierung") and French did not fit on any font.
+- **Lesson**: a fixed number that fits the language you write in is a bug waiting in the seven
+  others — when a layout depends on a text's length, measure the text, in the longest language.
+
+### Round 3.2 — zoomed out, the bubbles' floor follows the density — KEPT
+
+- **Why**: candidate 1, and the weakest score of the baseline (far: coherence 1.5). Every bubble
+  has a minimum on-screen size (≈ 5 px across) so it never vanishes; zoomed out, all 543 sit at
+  that floor in a graph 90 px wide and cover its disc one and a half times over. The floor also
+  whitens and solidifies what it enlarges.
+- **Change**: `densiteLointaine` (pure, tested): the share of the floor that still fits when the
+  floor-sized bubbles may cover about an eighth of the disc the graph takes on screen; 1 at the
+  opening view and closer, never under 0.38 (a 2 px dot). The graph's centre and radius are
+  recomputed twice a second (`cadrage`, already there). No new object.
+- **Measured**: draw calls mid 653 → 653, far 631 → 629; errors 0; app.js +1.9 kB raw. Far: a
+  white disc → separate dots, three names instead of one, still a pale core. Mid: a little less
+  white in the centre. Opening view: identical by construction (factor 1).
+- **Subjective**: far coherence 1.5 → 3, readability 1 → 2.5; mid 3 → 3.5.
+- **Lesson**: a floor is a promise made for one object ("never smaller than this"); five hundred
+  objects keeping the same promise in the same place break it for all of them. Any minimum size
+  needs to know how many neighbours are claiming it.
+
+### Round 3.3 — a landmark note named like a sub-theme yields to it — KEPT (second attempt)
+
+- **Why**: candidate 3. "Ca savings hub" beside "Ca savings", "Rental building purchase 2026"
+  beside "Rental building purchase": the same words twice a few pixels apart, in a view where
+  room for names is what is scarce.
+- **Attempt 1 — yield to the note's *own* sub-theme — no effect**: the screenshot still showed
+  both pairs. The data said why: these hubs are not filed under the sub-theme that carries their
+  name ("Ca savings hub" is tech/project, "Rental building purchase 2026" is home/housing). Only
+  "Florent profile" under "Florent" matched.
+- **Attempt 2 — kept; what differs**: the landmark yields to *any* sub-theme name that is
+  showing and that its own name starts with (`nomRedondant`, pure, tested: case, accents and
+  punctuation aside, at a word boundary — "Machine learning" does not yield to "Mac"). It comes
+  back when that sub-theme's name is hidden.
+- **Measured**: duplicated pairs at the opening view 2–3 → 0; draw calls idle 653 → 653; contrast,
+  overflow, focus unchanged. One console error in both runs — see round 3.4: not this change.
+- **Subjective**: readability 4.5 → 4.5 (cleaner, not a half-point), coherence unchanged.
+- **Lesson**: I wrote the rule from the idea's sentence ("a hub under its sub-theme") instead of
+  from the data. Ten lines of the real graph (which hub, which folder) would have shown the
+  premise was wrong before the six-minute screenshot did. Look at the rows before coding the rule.
+
+### Round 3.4 — dragging a bubble no longer logs an error — KEPT
+
+- **Why**: "Console errors: 0" has been in the rubric since the first night, and the first night
+  met `TypeError: Cannot read properties of undefined (reading 'x')` once, could not reproduce
+  it, and wrote "not attributed; watched". It came back twice in round 3.3. This time the stack
+  was kept: it is wholly inside the vendored graph library. A replay on the untouched 0.7.3 tree
+  settled it: 2 bubble drags, 2 errors — in every release so far, at the end of each mouse drag
+  of a bubble. The pass's "pan" gesture only met it when its first point happened to land on a
+  bubble.
+- **Cause**: the library ends a drag by sending the orbit controls a made-up `pointerup` with no
+  pointer id; with a mouse the controls still hold the real pointer and read a touch position
+  they never stored.
+- **Change**: `pointeurFantome` (pure, tested): that synthetic event is skipped when the one
+  pointer held has no stored position. The real `pointerup` that follows releases the pointer as
+  it always did — the throw used to leave the same state, so nothing else changes; a touch drag
+  (position known) goes through as before. The vendor bundle is untouched; a test names the three
+  private fields the guard relies on, so a future bundle that renames them fails loudly.
+- **Measured** (`drag.js`): 2 drags, 2 errors → 2 drags, 0 errors. Final pass, pan included: 0.
+- **Lesson**: "could not reproduce" twice was a gesture that sometimes hit a bubble and sometimes
+  the background — the randomness was in my instrument, not in the bug. An intermittent error is
+  a deterministic one whose trigger has not been named; keep the stack the first time.
+
+### Round 3.5 — Light: sub-theme names in a darker shade of their theme — KEPT
+
+- **Why**: candidate 5, the retry of round 2.7. On Light a sub-theme name used the bubble's tint,
+  3.4:1 on its white backing. What differs from 2.7: since 2.8 the name textures declare their
+  colour space, so a darker ink painted is a darker ink shown.
+- **Change**: on Light only, the name takes a darker shade of the same hue (`ENCRE_NOM_CLAIR`).
+  First value (luminance 0.10, ≈ 6.6:1) read well but nearly black: the theme's colour was gone
+  and the names merged with the plain-ink landmarks. Second value, same change: 0.15, ≈ 5:1 —
+  every theme at 4.5 or more against the backing, under test, and still brown / teal / indigo.
+- **Measured** (Light loaded): names legible and tinted in the screenshot, as the arithmetic
+  says this time; contrast 0 failing; errors 0; dark presets byte-identical output
+  (`teinteLisible` returns the colour unchanged outside Light).
+- **Subjective** (Light): readability 4 → 4.5.
+- **Lesson**: a reverted idea is not a wrong idea — 2.7 was right and its pipeline was broken.
+  When a revert names the missing stage, write the retry into the next ideas with "what differs";
+  it cost one screenshot here.
+
+### Round 3.6 — the cursor says what the stage does — KEPT
+
+- **Why**: candidate 4, "next step" 4: nothing on the stage said the view can be turned. The
+  pointing hand over a bubble already existed; the background showed a plain arrow.
+- **Change**: with a mouse (`hover: hover` and `pointer: fine`), an open hand over the
+  background, a closed hand while turning, the pointing hand over a bubble as before. One class
+  on the stage while a bubble is hovered, three lines of CSS, no word added — a hint sentence
+  would be wording, in eight languages, and one more thing over the graph.
+- **Measured** (`cursor.js`): background `auto` → `grab`; turning → `grabbing`; bubble
+  `pointer`; back to `grab`. Errors 0. CSS +0.5 kB.
+- **Subjective**: next step 4 → 4.5 (modest: a cursor is only seen once the mouse is on the stage).
+- **Lesson**: before adding an affordance, list the ones already there — half of this candidate
+  ("hover cursor") existed, and the missing half was the cheapest one.
+
+### Round 3.7 — zoomed out, the glow follows the density too — KEPT
+
+- **Why**: after 3.2 the far view still had a pale core and a halo wider than the graph. The glow
+  is a blur measured in screen pixels: the halo that sits around one bubble up close covers the
+  whole graph once it is 90 px wide.
+- **Change**: the glow's strength is multiplied by the same density factor as the floor (1 at the
+  opening view and closer), re-applied only when the factor moves. Works with every preset and
+  with the Glow slider.
+- **Measured**: draw calls mid 651, far 632 (unchanged); errors 0. Far: the halo no longer floods
+  the ball; five names; clusters keep their colour (final pass: orange, cyan, green groups can be
+  told apart at 110 px). Mid: slightly less white.
+- **Subjective**: far coherence 3 → 4, readability 2.5 → 3.5; mid 3.5 → 4.
+- **Lesson**: effects defined in screen pixels (blur, minimum sizes, label heights) and things
+  defined in world units drift apart as the camera moves. Each screen-space effect needs one
+  look at the smallest size the scene can take.
+
+## Final state after round 3 (seven rounds, seven kept; two needed a second attempt)
+
+Full pass on the final tree, lower load (4–6) than the baseline.
+
+| | Baseline (0.7.3) | Final |
+|---|---|---|
+| Draw calls per frame (idle · pan · mid · far) | 653 · 653 · 653 · 631 | 651 · 648 · 652 · 625 |
+| Interactive / first graph paint | 16.2 s / 27.9 s at load 8–10 | 8.9 s / 15.5 s at load 4–6 — the machine, no claim |
+| Own bytes, raw (gzip) | app.js 158.3 (49.5) · control.js 104.6 (29.8) · app.css 45.2 (10.2) kB | 163.7 (51.5) · 106.2 (30.4) · 45.7 (10.4) kB — viewer page on the wire ≈ +0.4 % |
+| Console errors | 0 at rest; 1 per bubble drag | 0, drag included |
+| Contrast (DOM text) | 0 failing: rest, note open, Light, reduced motion | same (0 / 611, 0 / 641) |
+| Sub-theme names on Light | 3.4:1 | ≥ 4.5:1, every theme (under test) |
+| Overflow at 1280 | 0 | 0 |
+| Focus visible | all | all |
+| Panel lanes, labels over their lane (en · fr · de) | 1 · 3 · 2 | 0 · 0 · 0 |
+| Cursor on the background | `auto` | `grab` / `grabbing` |
+| Stars | none | none |
+
+| Subjective | Start | End | Why |
+|---|---|---|---|
+| Hierarchy | 4.5 | 4.5 | Unchanged at the opening view: legend, tinted sub-theme names, plain-ink landmarks. |
+| Readability | 4.5 | 4.5 | No name said twice any more; the tight centre before the layout settles is still busy. |
+| Coherence / beauty | 4.5 | 4.5 | Opening view identical by construction; the gain is in the states judged apart. |
+| Next step | 4 | 4.5 | The cursor shows the view can be taken; still no word for someone who never moves the mouse there. |
+
+Judged apart — **zoomed out, far**: coherence 1.5 → 4, readability 1 → 3.5. **Mid**: coherence
+3 → 4. **Light**: readability 4 → 4.5. **Note open**: unchanged (4.5 / 4.5 / 4 / 4.5).
+**Reduced motion**: 4 → 4, and its far view gains the same as the default. **Panel, desktop,
+long-name languages**: readability 4 → 4.5.
+
+## Lessons carried forward (round 3)
+
+1. A minimum size is a promise for one object; ask what happens when five hundred keep it in the
+   same place. Same for every effect measured in screen pixels (glow, floors, label heights):
+   look once at the smallest size the scene can take.
+2. An intermittent error is a deterministic one whose trigger is not named yet. Keep the stack
+   the first time; replay on the untouched tree before blaming or clearing a change.
+3. Write a rule from the rows, not from the idea's sentence (the hubs were not under the
+   sub-theme of their name).
+4. A reverted idea whose revert names the missing stage is the cheapest next round.
+5. Layout numbers that depend on a text's length are measured from the text, in the longest
+   language.
+6. The pass itself needs a pass: both instrument faults of the night (a scrolled "far" shot, a
+   contrast background the canvas covers) produced plausible output. Look at the first picture
+   and the first failure list of a new instrument before trusting the next ones.
+7. Edits to served files contaminate a measurement in flight — the server reads `public/` live.
+   Prepare patches as scripts, apply them when the pass is over.
+
+## Next ideas (not tried)
+
+1. **Note open**: the found bubble is a large saturated disc and the counters / legend sit on
+   bubbles once the camera has flown in; tune the target's size and colour, and check the HUD
+   over a close view.
+2. **Mid zoom, centre still pale**: the 874 resting threads add up where they converge; scale the
+   threads' resting alpha with the same density factor (one uniform on the links layer).
+3. **A first-visit hint in words** ("drag to turn · click a bubble"), dismissed for good at the
+   first gesture — wording in eight languages, so with whoever owns the strings.
+4. **Hubs chosen per theme**, not globally (round 2's idea 4, second half): ten of the twelve
+   landmarks are home / tech.
+5. **Theme-name and ring textures** still lack a colour-space declaration (round 2's idea 7).
+6. **The vendored controls**: the phantom `pointerup` is guarded from outside; drop the guard if
+   a newer bundle fixes it (the test that names the private fields will say when).
+7. Profile start-up and frame time on a machine with a GPU.
+
+## Test suite at the end (round 3)
+
+`npm test`, once, on the final tree: 1173 tests, 1173 pass (1152 at the end of round 2; this
+round adds seven test blocks of its own). The page smoke test was run with every change to
+`public/app.js`, as the first night's lesson asked. Test servers (ports 4797–4799) stopped by
+PID and checked silent; one had outlived its PID file — `nohup` had recorded the wrapper's PID,
+not the server's — and was found by its working directory, proven to be this loop's by the
+`app.js` it served, then stopped.

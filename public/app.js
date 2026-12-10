@@ -612,6 +612,19 @@ function plancherRayon(r, d, tanDemiFov, hauteurPx, minPx) {
   return { rayon: mini, lointain: Math.min(1, (mini / r - 1) / 2) };
 }
 
+/* The floor follows the density. Zoomed out, every bubble sits at its floor: 543 bubbles of 5 px
+   in a graph 90 px wide cover it one and a half times over — one pale blob, no colour, no shape.
+   densiteLointaine is the share of the floor (and of what the floor brings: the whitening, the
+   extra opacity) that still fits: the floor-sized bubbles may cover about an eighth of the disc the
+   graph takes on screen (`rayonPx`, its radius in px). 1 at the opening view of a graph of a few
+   hundred notes and closer; never under PLANCHER_PART_MIN (a bubble stays a dot of ≈ 2 px). Pure. */
+var PLANCHER_COUVERTURE = 0.12, PLANCHER_PX_REF = 2.4, PLANCHER_PART_MIN = 0.38;
+function densiteLointaine(nb, rayonPx) {
+  if (!(nb > 0) || !(rayonPx > 0)) return 1;
+  var px = rayonPx * Math.sqrt(PLANCHER_COUVERTURE / nb);
+  return Math.max(PLANCHER_PART_MIN, Math.min(1, px / PLANCHER_PX_REF));
+}
+
 /* Signal speed: time a comet takes along one link — 1.8 s at the default (×1), bounds 0.3 to 2.
    The ambient flow stays 2.4 times slower than a burst. */
 var DUREE_COMETE = 1800, VITESSE_MIN = 0.3, VITESSE_MAX = 2;
@@ -770,6 +783,7 @@ function luminanceRelative(r, g, b) {
    at or under `max` (default 0.24, ≈3.4:1 against Light's brightest tint). Left unchanged outside
    "clair" mode, already-dark colours, or an unparsable hex. Pure, no THREE, no DOM: notes, links,
    comets, sub-theme bubbles and the 3D legend all go through it (see the rendering code below). */
+var ENCRE_NOM_CLAIR = 0.15;
 function teinteLisible(hex, clair, max) {
   if (!clair || typeof hex !== "string") return hex;
   var m = /^#?([0-9a-fA-F]{6})$/.exec(hex.trim());
@@ -836,6 +850,31 @@ function nomCourt(texte, max) {
   var c = t.slice(0, max - 1), i = c.lastIndexOf(" ");
   if (i >= max * 0.6) c = c.slice(0, i);
   return c.replace(/[\s,;:.\-–—]+$/, "") + "…";
+}
+/* A landmark note named like a sub-theme ("Rental building purchase 2026" beside "Rental building
+   purchase", "Ca savings hub" beside "Ca savings") says the same thing twice, a few pixels apart:
+   it yields to the sub-theme's name. True when the note's name is the group's name,
+   or starts with it at a word boundary — case, accents and punctuation aside. Pure. */
+function nomRedondant(nomNote, nomGroupe) {
+  var plat = function(t) {
+    t = String(t == null ? "" : t).toLowerCase();
+    if (t.normalize) t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return t.replace(/[^a-z0-9\u00c0-\uffff]+/g, " ").trim();
+  };
+  var a = plat(nomNote), b = plat(nomGroupe);
+  if (!a || !b) return false;
+  return a === b || a.indexOf(b + " ") === 0;
+}
+/* The graph library ends every bubble drag by sending the orbit controls a made-up "pointerup"
+   (no pointer id). With a mouse the controls still hold the real pointer at that moment, and go
+   looking for a touch position they never stored: "Cannot read properties of undefined (reading
+   'x')" in the console at the end of each drag. The real pointerup follows and releases the
+   pointer properly, so this made-up one has nothing to do: pointeurFantome says when to skip it —
+   a synthetic event, one pointer still held, no position known for it. A touch drag (position
+   known) goes through as before. Pure. */
+function pointeurFantome(ev, pointeurs, positions) {
+  if (!ev || ev.isTrusted !== false || !pointeurs || pointeurs.length !== 1) return false;
+  return !(positions && positions[pointeurs[0]]);
 }
 /* Names never pile up: given screen boxes { x, y, w, h, poids } (centre, size in px), keep the
    heaviest first and drop every box that would touch one already kept (marge px of air around).
@@ -1205,9 +1244,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, dureeComete, niveauLien, ecrireNappe, creerCollision,
-  margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, opaciteNom, masquesValides, RAYON_INDEX,
-  pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, densiteLointaine, dureeComete, niveauLien, ecrireNappe, creerCollision,
+  margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
+  pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
   JOURNAL_ACTION_KEYS, SOURCE_LABELS, SOURCE_TRANSLATED_KEYS, CHANNEL_LABELS, CHANNEL_TRANSLATED_KEYS, formatJournalLine, VIEW_SETTINGS, settingsToLocal, settingsFromLocal,
   offsetFor, seedPositions, layoutOf, EN_APP, resolveTextApp, defaultT, appNum, appTime, appDateTime,
@@ -1514,7 +1553,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     n.__mesh = m;
     var g = new THREE.Group();
     g.add(m);
-    var s = spriteTexte(n.label, COULEUR[n.theme] || COULEUR.autre, 30, 700, 4.4, estClair ? "rgba(255,255,255,0.78)" : "rgba(3,14,11,0.62)");
+    // On "Light" the name is text, not a bubble: a darker shade of the theme's colour than the
+    // bubble's (ENCRE_NOM_CLAIR: about 5:1 on its white backing, where the bubble tint gives 3.4:1).
+    var s = spriteTexte(n.label, teinteLisible(COULEUR[n.theme] || COULEUR.autre, estClair, ENCRE_NOM_CLAIR), 30, 700, 4.4, estClair ? "rgba(255,255,255,0.78)" : "rgba(3,14,11,0.62)");
     s.position.y = r + 3.6;
     s.userData.ratio = s.scale.x / s.scale.y;
     s.userData.h = 4.4;
@@ -1730,6 +1771,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // camera), heaviest group first; a name that would touch a kept one is faded out. Hidden themes
   // and names behind the camera take no room.
   var dernierTriNoms = 0, pointNom = new THREE.Vector3();
+  var etendue = null; // centre, radius and number of the visible notes (see vivre)
+  var densiteVue = 1; // densiteLointaine at the current camera: 1 up close, less when the graph is small on screen
   function trierNomsRelais() {
     if (!camera) return;
     // Sub-theme names and landmark-note names share the room; a group's weight is its number of
@@ -1740,6 +1783,18 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     var W = el.clientWidth || 800, H = el.clientHeight || 600, boites = [];
     for (var i = 0; i < porteurs.length; i++) {
       var r = porteurs[i], s = r.__nomRelais || r.__nomRepere, b = null;
+      // A landmark named like a sub-theme (its own or another: "Ca savings hub" is filed under
+      // "Project") stays silent while that sub-theme's name is showing.
+      if (r.__nomRepere && sousCats) {
+        if (r.__jumeauxDe !== listeRelais) {
+          r.__jumeauxDe = listeRelais;
+          r.__jumeaux = listeRelais.filter(function(g) { return nomRedondant(r.label, g.label); });
+        }
+        for (var u = 0; s && u < r.__jumeaux.length; u++) {
+          var g = r.__jumeaux[u];
+          if (g.__nomVu !== false && g.__nomK > 0.5 && visible(themeDe(g))) s = null;
+        }
+      }
       if (s && typeof r.x === "number" && visible(themeDe(r))) {
         pointNom.set(r.x, r.y + s.position.y, r.z).project(camera);
         if (pointNom.z < 1 && Math.abs(pointNom.x) < 1.1 && Math.abs(pointNom.y) < 1.1) {
@@ -1762,6 +1817,25 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       var cp = camera && camera.position, H = el.clientHeight || 600;
       var tanDemi = camera ? Math.tan((camera.fov || 50) * Math.PI / 360) : 0;
       var seuilNoms = distNoms >= 20 ? Infinity : distNoms * 18 * ecart;
+      // How big the graph is on screen (twice a second: its centre and radius only move with the
+      // layout or a filter), then how much of the floor fits at that size (densiteLointaine).
+      if (!etendue || t - etendue.t > 500 || t < etendue.t) {
+        var vis = donnees.nodes.filter(function(q) { return visible(themeDe(q)); });
+        var cad = cadrage(vis, camera ? camera.fov : 50, 1);
+        etendue = { t: t, c: cad ? cad.centre : null, rayon: cad ? cad.rayon : 0, nb: vis.length };
+      }
+      var dense = 1;
+      if (cp && etendue.c && tanDemi > 0) {
+        var dCentre = Math.hypot(etendue.c[0] - cp.x, etendue.c[1] - cp.y, etendue.c[2] - cp.z);
+        // Inside the graph, or close to it: the floor as it is.
+        if (dCentre > etendue.rayon) dense = densiteLointaine(etendue.nb, etendue.rayon * (H / 2) / (dCentre * tanDemi));
+      }
+      // The glow is a blur in screen pixels: the same halo that sits around one bubble up close
+      // covers the whole graph once it is small — it follows the density too (appliquerLueur).
+      if (Math.abs(dense - densiteVue) > 0.01 || (dense === 1) !== (densiteVue === 1)) {
+        densiteVue = dense;
+        appliquerLueur();
+      }
       for (var i = 0; i < tous.length; i++) {
         var n = tous[i], m = n.__mesh;
         if (!m) continue;
@@ -1773,7 +1847,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         n.__act = act;
         var souffle = reduit ? 1 : 1 + 0.07 * Math.sin(t * 11e-4 + n.__phase);
         var dist = cp && n.x != null ? Math.hypot(n.x - cp.x, n.y - cp.y, n.z - cp.z) : 0;
-        var pl = plancherRayon(m.userData.rayon, dist, tanDemi, H, m.userData.minPx || 2);
+        var pl = plancherRayon(m.userData.rayon, dist, tanDemi, H, (m.userData.minPx || 2) * dense);
         m.scale.setScalar(pl.rayon * (souffle + 1.6 * act));
         var mat = m.material;
         // From afar, a bubble enlarged by the floor gets a little lighter to stay readable.
@@ -2394,6 +2468,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       finSimulation();
     }).onNodeHover(function(n) {
       survol = n || null;
+      // Over a bubble the library shows the pointing hand; elsewhere the stage shows the open
+      // hand (app.css): the view can be taken and turned.
+      el.classList.toggle("mem-canvas--survol", !!n);
     }).onNodeClick(function(n, ev) {
       if (ev && ev.pointerType === "touch") toucher(n, ev);
       else cliquerNoeud(n);
@@ -2808,7 +2885,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     bloom.threshold = typeof p.seuilLueur === "number" ? p.seuilLueur : 0.58;
     // Phone layout only: less glow when the notes are crowded on a small screen (lueurDensite).
     var dense = compact() && donnees ? lueurDensite((el.clientWidth || 0) * (el.clientHeight || 0), donnees.nodes.length) : 1;
-    bloom.strength = lueur * (typeof p.coefLueur === "number" ? p.coefLueur : 1) * dense;
+    // Desktop zoom density (densiteVue) and phone crowding (dense) both tame the glow: take the
+    // stronger of the two, never both multiplied.
+    bloom.strength = lueur * (typeof p.coefLueur === "number" ? p.coefLueur : 1) * Math.min(dense, densiteVue);
   }
   appliquerLueur();
   if (curseurLueur) {
@@ -2823,6 +2902,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     });
   }
   var controles = graphe.controls();
+  if (controles && typeof controles._onPointerUp === "function") {
+    var finPointeur = controles._onPointerUp;
+    controles._onPointerUp = function(ev) {
+      if (pointeurFantome(ev, controles._pointers, controles._pointerPositions)) return;
+      return finPointeur.apply(this, arguments);
+    };
+  }
   var caseRotation = document.getElementById("mem-rotation");
   var tourner = lireReglage("rotation", "1") === "1";
   function appliquerRotation() {

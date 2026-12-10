@@ -116,6 +116,20 @@ test("teinteLisible: darkens a colour for Light, same hue, leaves everything els
     .forEach((hex) => assert.ok(contrast(lum(hex), bg) >= 3, hex + " reads against the Light background"));
 });
 
+test("Light: a sub-theme name is text, in a darker shade of its theme than the bubbles", () => {
+  const contrast = (l1, l2) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  // The name sits on a 78 %-white backing over the Light background: at least as bright as the darkest tint.
+  const fond = lum(M.FONDS.clair.bord), plaque = 0.78 + 0.22 * fond;
+  ["#2EE89B", "#8FA8FF", "#FFB86B", "#4FD1E0", "#7E948D"].forEach((hex) => {
+    const bulle = M.teinteLisible(hex, true), nom = M.teinteLisible(bulle, true, M.ENCRE_NOM_CLAIR);
+    assert.ok(contrast(lum(nom), plaque) >= 4.5, hex + " as a name: " + contrast(lum(nom), plaque).toFixed(2));
+    assert.ok(lum(nom) <= lum(bulle), "never lighter than the bubble");
+    assert.strictEqual(M.teinteLisible(hex, false, M.ENCRE_NOM_CLAIR), hex, "dark presets: the theme colour as it is");
+  });
+  const js = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.ok(/spriteTexte\(n\.label, teinteLisible\(COULEUR\[n\.theme\] \|\| COULEUR\.autre, estClair, ENCRE_NOM_CLAIR\)/.test(js), "the sub-theme names use it");
+});
+
 test("CIBLE_COULEUR_CLAIR and COULEUR_CLAIR_INDEX: same hue family as the dark presets, dark enough to read", () => {
   const contrast = (l1, l2) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
   const bg = lum(M.FONDS.clair.centre);
@@ -293,6 +307,67 @@ test("links at rest: packed into one line-segments buffer, a link with no opacit
   assert.strictEqual(M.ecrireNappe(new Float32Array(6), new Float32Array(8), liens, bouts, (l) => l.al, 1, 1, 1), 1, "never writes past the buffers");
   const boucle = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function majLiens(t)")[1].split("function majNappe")[0];
   assert.ok(/l\.__nappe = base > 4e-3 \? base : 0;\s*mat\.visible = false;/.test(boucle), "a link at rest switches its own line off: one draw for all, not one each");
+});
+
+test("far away, the floor follows the density: no white blob", () => {
+  // 543 notes, graph 267 px in radius (the opening view): the floor as it always was.
+  assert.strictEqual(M.densiteLointaine(543, 267), 1);
+  assert.strictEqual(M.densiteLointaine(100, 120), 1, "a small graph keeps its floor longer");
+  // Zoomed out: smaller dots, so the floor-sized bubbles cover about an eighth of the graph's disc.
+  const k = M.densiteLointaine(543, 120);
+  assert.ok(k < 1 && k > 0.38);
+  assert.ok(close(543 * Math.pow(2.4 * k, 2) / (120 * 120), 0.12), "coverage held at 12 %");
+  assert.ok(M.densiteLointaine(2000, 267) < 1, "a big memory is dense at the opening view already");
+  assert.strictEqual(M.densiteLointaine(543, 20), 0.38, "a bubble stays a dot of about 2 px");
+  assert.ok(M.densiteLointaine(543, 60) <= M.densiteLointaine(543, 90), "monotonic");
+  [[0, 100], [543, 0], [NaN, NaN], [-1, 50]].forEach(([n, r]) => assert.strictEqual(M.densiteLointaine(n, r), 1));
+  const boucle = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function vivre(t)")[1].split("function passeReduite")[0];
+  assert.ok(/plancherRayon\(m\.userData\.rayon, dist, tanDemi, H, \(m\.userData\.minPx \|\| 2\) \* dense\)/.test(boucle), "every bubble's floor goes through the density");
+  // The glow (a blur in screen pixels) follows it too, on every preset, with the Glow slider.
+  const js = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.ok(/bloom\.strength = lueur \* \(typeof p\.coefLueur === "number" \? p\.coefLueur : 1\) \* densiteVue;/.test(js));
+  assert.ok(/densiteVue = dense;\s*appliquerLueur\(\);/.test(boucle), "re-applied when the density moves, not every frame");
+});
+
+test("a landmark note named like its sub-theme yields to it", () => {
+  assert.strictEqual(M.nomRedondant("Rental building purchase — hub and timeline", "Rental building purchase"), true);
+  assert.strictEqual(M.nomRedondant("Ca savings hub", "Ca savings"), true);
+  assert.strictEqual(M.nomRedondant("HOUSING", "Housing"), true, "case aside");
+  assert.strictEqual(M.nomRedondant("Énergie: suivi", "Energie"), true, "accents and punctuation aside");
+  assert.strictEqual(M.nomRedondant("Machine learning notes", "Mac"), false, "only at a word boundary");
+  assert.strictEqual(M.nomRedondant("Our family", "Household"), false);
+  assert.strictEqual(M.nomRedondant("Family admin and documents", "Admin"), false, "the start, not anywhere");
+  [["", "x"], ["x", ""], [null, undefined]].forEach(([n, g]) => assert.strictEqual(M.nomRedondant(n, g), false));
+  const tri = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function trierNomsRelais()")[1].split("function vivre(t)")[0];
+  assert.ok(/nomRedondant\(r\.label, g\.label\)/.test(tri) && /g\.__nomVu !== false && g\.__nomK > 0\.5 && visible\(themeDe\(g\)\)\) s = null;/.test(tri), "the declutter gives such a landmark no room while the sub-theme name shows");
+});
+
+test("dragging a bubble with a mouse leaves no error in the console", () => {
+  // The library's made-up pointerup at the end of a drag: skipped when the controls hold one
+  // pointer with no stored position (a mouse), let through otherwise.
+  assert.strictEqual(M.pointeurFantome({ isTrusted: false }, [1], {}), true);
+  assert.strictEqual(M.pointeurFantome({ isTrusted: false }, [7], { 7: { x: 1, y: 2 } }), false, "a touch drag: position known, as before");
+  assert.strictEqual(M.pointeurFantome({ isTrusted: true }, [1], {}), false, "a real pointerup always goes through");
+  assert.strictEqual(M.pointeurFantome({ isTrusted: false }, [], {}), false);
+  assert.strictEqual(M.pointeurFantome({ isTrusted: false }, [1, 2], {}), false);
+  assert.strictEqual(M.pointeurFantome(null, [1], {}), false);
+  assert.strictEqual(M.pointeurFantome({ isTrusted: false }, [1], null), true);
+  const fs2 = require("node:fs"), path2 = require("node:path");
+  const js = fs2.readFileSync(path2.join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.ok(/pointeurFantome\(ev, controles\._pointers, controles\._pointerPositions\)\) return;/.test(js), "wired on the orbit controls");
+  // The guard leans on three private names of the vendored controls: if a new bundle renames them, say so here.
+  const vendor = fs2.readFileSync(path2.join(__dirname, "..", "public", "vendor", "memglow-graph.js"), "utf8");
+  ["_onPointerUp=", "this._pointers[0]", "this._pointerPositions[e]"].forEach((k) => assert.ok(vendor.includes(k), "vendored controls still have " + k));
+});
+
+test("with a mouse the stage shows what can be done: open hand on the background, pointing hand on a bubble", () => {
+  const fs2 = require("node:fs"), path2 = require("node:path");
+  const js = fs2.readFileSync(path2.join(__dirname, "..", "public", "app.js"), "utf8"), css = fs2.readFileSync(path2.join(__dirname, "..", "public", "app.css"), "utf8");
+  assert.ok(/el\.classList\.toggle\("mem-canvas--survol", !!n\)/.test(js), "the stage knows when a bubble is under the pointer");
+  const bloc = /@media \(hover: hover\) and \(pointer: fine\) \{([^@]*?)\n\}/.exec(css);
+  assert.ok(bloc, "mouse only: a touch screen has no cursor to show");
+  assert.ok(/\.mem-canvas:not\(\.mem-canvas--survol\) canvas \{ cursor: grab !important; \}/.test(bloc[1]));
+  assert.ok(/\.mem-canvas:not\(\.mem-canvas--survol\) canvas:active \{ cursor: grabbing !important; \}/.test(bloc[1]));
 });
 
 test("landmark notes: the most linked notes, a bounded few, with a short name", () => {
