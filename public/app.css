@@ -958,3 +958,28 @@ a.bn-btn { text-decoration: none; }
   .mem-cherche.mem-cherche--ouverte input { min-height: 44px; background: #06211B; }
   .mem-stage--clair .mem-cherche.mem-cherche--ouverte input { background: #FFFFFF; }
 }
+
+/* ==========================================================================
+   SHEET CLOSE — phone only, last in the file (see TOUCH). "Close settings" was the first line of
+   the sheet, at the top of a 70 % sheet: the one control of the phone layout still out of the
+   thumb's reach. It is the last child now and sticks to the bottom right of the sheet while the
+   sliders scroll under it — same place, size and look as "Close" on a note.
+   ========================================================================== */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .mem-options__corps > .mem-options__fermer {
+    order: 99;
+    position: sticky;
+    bottom: calc(var(--bn-space-3) + env(safe-area-inset-bottom, 0px));
+    align-self: flex-end;
+    min-width: 96px;
+    min-height: 48px;
+    margin-top: var(--bn-space-2);
+    font-size: 16px;
+    font-weight: 600;
+    background: var(--bn-accent-teal);
+    border-color: var(--bn-accent-teal);
+    color: var(--bn-accent-teal-ink);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    z-index: 1;
+  }
+}
