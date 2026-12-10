@@ -148,3 +148,50 @@ test("round 3.3 (2026-12-09) — a write says which of its links resolve without
     assert.ok(srv.store.graph().outgoing instanceof Map);
   } finally { srv.close(); kb.cleanup(); }
 });
+
+test("round 4.1 (2026-12-10) — hub detection parses a note once per version of it, and a write still changes the hub list at once", async () => {
+  const hubSpoke = require("../lib/hub-spoke");
+  const mk = (id, text, ref) => ({ id, label: id, text, folder: "p", ...(ref ? { ref } : {}) });
+  const texts = {
+    hub: "# Hub\n\n- [[part-a]]\n- [[part-b]] and `[[not-a-link]]`\n",
+    "part-a": "---\npart_of: hub\n---\nUp: [[hub]]\n\nsee [[part-b]]\n",
+    "part-b": "Up: [[hub]]\n\ntext\n",
+    loner: "nothing here, [[hub]] is only cited\n",
+  };
+  const plain = () => Object.entries(texts).map(([id, t]) => mk(id, t));
+  const refs = Object.fromEntries(Object.keys(texts).map((id) => [id, {}]));
+  const withRefs = () => Object.entries(texts).map(([id, t]) => mk(id, t, refs[id]));
+  const strip = (r) => { const { _internal, ...rest } = r; return JSON.parse(JSON.stringify(rest)); };
+  const lines = (r) => [...r._internal.linesById].map(([id, l]) => [id, l]);
+  const first = hubSpoke.detect({ notes: withRefs() });
+  assert.deepStrictEqual(strip(first), strip(hubSpoke.detect({ notes: plain() })), "same report with and without `ref`");
+  assert.deepStrictEqual(first.hubs.map((h) => [h.id, h.subNotes]), [["hub", ["part-a", "part-b"]]]);
+  const again = hubSpoke.detect({ notes: withRefs() });
+  assert.deepStrictEqual(strip(again), strip(first));
+  assert.deepStrictEqual(lines(again), lines(first), "the lines handed to the callers are the same the second time");
+  assert.notStrictEqual(again._internal.linesById.get("hub"), first._internal.linesById.get("hub"), "and never the same arrays: a caller may change its own");
+  // The same `ref` with another text is parsed again (the text decides, the ref is only a handle).
+  texts["part-b"] = "No longer a part.\n";
+  assert.deepStrictEqual(strip(hubSpoke.detect({ notes: withRefs() })), strip(hubSpoke.detect({ notes: plain() })));
+  // A note that is not in this call no longer counts as a link target, whatever was parsed before.
+  delete texts["part-a"];
+  assert.deepStrictEqual(strip(hubSpoke.detect({ notes: withRefs() })), strip(hubSpoke.detect({ notes: plain() })));
+
+  // Through the server: the hub list of memory_index_level follows a write and a delete.
+  const { createMemoryServer } = require("../memory-server/memglow-memory-server");
+  const kb = makeKb();
+  kb.write("memory/MEMORY.md", "---\ntitle: MEMORY\npermalink: main/memory/memory\n---\n# Memory index\n\n## Work\n\n- [[Round Four Hub]] — a hub\n- [[Garden Project]] — a plain note\n");
+  const srv = createMemoryServer({ root: kb.root, readOnly: false, watch: false, pollMs: 0, maxFileBytes: 200 * 1024, fsync: false });
+  try {
+    const text = async (name, args) => (await srv.tools.call(name, args)).content[0].text;
+    await text("write_note", { title: "Round Four Hub", directory: "memory/projects", content: "# Round Four Hub\n\ntext\n" });
+    const level1 = () => text("memory_index_level", { level: 1 });
+    assert.strictEqual(await level1(), "## Work\n- Round Four Hub\n- Garden Project", "no hub yet: a group without one lists its entries");
+    await text("write_note", { title: "Round Four Part", directory: "memory/projects", content: "# Part\n\ntext\n", metadata: { part_of: "Round Four Hub" } });
+    assert.strictEqual(await level1(), "## Work\n- Round Four Hub", "the first call after the write sees the new part: one hub, shown alone");
+    assert.strictEqual(await level1(), await level1());
+    assert.match(await text("memory_core", { cwd: "/tmp/nowhere" }), /Work: Round Four Hub/);
+    await text("delete_note", { identifier: "main/memory/projects/round-four-part" });
+    assert.match(await level1(), /- Garden Project/, "and the first call after the delete forgets it");
+  } finally { srv.close(); kb.cleanup(); }
+});
