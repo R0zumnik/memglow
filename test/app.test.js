@@ -414,3 +414,17 @@ test("names: their canvas is declared sRGB, so a name shows the colour it was pa
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8").split("function spriteTexte(")[1].split("\n  }")[0];
   assert.ok(/var tex = new THREE\.CanvasTexture\(c\);[\s\S]*?tex\.colorSpace = "srgb";/.test(src), "undeclared, the renderer encodes the pixels twice and every name is washed out");
 });
+
+test("flying to a note: a hub is looked at from further away, an ordinary note from where it always was", () => {
+  const tan = Math.tan(25 * Math.PI / 180); // the viewer's 50° camera
+  assert.strictEqual(M.distanceVisee(M.rayonNote({ degre: 2 }), tan), M.VISEE_DISTANCE, "a leaf: unchanged");
+  assert.strictEqual(M.distanceVisee(M.rayonNote({ degre: 5 }), tan), M.VISEE_DISTANCE);
+  const hub = M.rayonNote({ degre: 47 }), d = M.distanceVisee(hub, tan);
+  assert.ok(d > 150 && d < 220, "a 47-link hub backs off: " + d);
+  // On screen, the radius as a share of the stage's height: a tenth before, under a twentieth now.
+  const part = (r, dist) => r / (2 * dist * tan);
+  assert.ok(part(hub, M.VISEE_DISTANCE) > 0.09);
+  assert.ok(part(hub, d) <= 0.0451);
+  assert.ok(M.distanceVisee(20, tan) > M.distanceVisee(10, tan), "monotonic");
+  [[0, tan], [NaN, tan], [5, 0], [undefined, undefined]].forEach(([r, t]) => assert.strictEqual(M.distanceVisee(r, t), M.VISEE_DISTANCE));
+});

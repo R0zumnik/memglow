@@ -612,6 +612,18 @@ function plancherRayon(r, d, tanDemiFov, hauteurPx, minPx) {
   return { rayon: mini, lointain: Math.min(1, (mini / r - 1) / 2) };
 }
 
+/* Flying to a note (search, a chip of the note panel, a journal line): the camera used to stop 90
+   units away whatever the note. Right for an ordinary note; a hub is five times wider and came out
+   as one saturated disc a sixth of the stage high, with a halo to match. distanceVisee backs the
+   camera off so that the bubble's radius takes at most VISEE_PART of the stage's height
+   (perspective: r / (d · tan(fov/2)) is the radius as a share of half the height). Never closer
+   than before. Pure. */
+var VISEE_DISTANCE = 90, VISEE_PART = 0.045;
+function distanceVisee(rayon, tanDemiFov) {
+  if (!(rayon > 0) || !(tanDemiFov > 0)) return VISEE_DISTANCE;
+  return Math.max(VISEE_DISTANCE, rayon / (2 * VISEE_PART * tanDemiFov));
+}
+
 /* The floor follows the density. Zoomed out, every bubble sits at its floor: 543 bubbles of 5 px
    in a graph 90 px wide cover it one and a half times over — one pale blob, no colour, no shape.
    densiteLointaine is the share of the floor (and of what the floor brings: the whitening, the
@@ -1244,7 +1256,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, densiteLointaine, dureeComete, niveauLien, ecrireNappe, creerCollision,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, distanceVisee, VISEE_DISTANCE, densiteLointaine, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
@@ -3705,7 +3717,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     montrerDiff(avecCorps ? diffId : null);
     if (n && viser && typeof n.x === "number") {
       if (suivi) suivi.interaction();
-      var d = 90, r = Math.hypot(n.x, n.y, n.z) || 1, k = 1 + d / r;
+      // A hub is looked at from further away than a leaf (distanceVisee). The phone layout keeps
+      // the one distance it always had.
+      var d = compact() || !camera ? VISEE_DISTANCE : distanceVisee(rayonDe(n), Math.tan((camera.fov || 50) * Math.PI / 360));
+      var r = Math.hypot(n.x, n.y, n.z) || 1, k = 1 + d / r;
       graphe.cameraPosition({ x: n.x * k, y: n.y * k, z: n.z * k }, n, 1200);
       planifierCamera();
       if (controles) controles.autoRotate = false;
