@@ -2418,6 +2418,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     panneau.hidden = true;
     noteOuverte = null;
     nappeSale = true;
+    passeReduite();
     if (retour) retour.closed("note");
   }
   // Escape: closes the Settings sheet first, else the note card.
@@ -3986,6 +3987,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       // The threads that do not touch the open note step back (filNoteOuverte).
       noteOuverte = id;
       nappeSale = true;
+      passeReduite(); // reduced motion: no loop to pick it up (threads, and the shade of the bubble now seen from close)
     }).catch(function(e) {
       // A 404 here is expected and stays quiet on purpose — the note vanished between the click
       // and the fetch (removed or archived by something else); the graph's own "removed" event
