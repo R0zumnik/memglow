@@ -696,6 +696,17 @@ function densiteLiens(nbLiens, rayonPx) {
   return Math.max(LIENS_PART_MIN, Math.min(1, rayonPx * LIENS_PAR_PX / nbLiens));
 }
 
+/* A note is open: the camera is inside the graph and the whole web runs at full strength behind
+   the panel, the open note’s own threads no stronger than any other. While it is open a resting
+   thread that does not touch it keeps FIL_HORS_NOTE of its opacity, and one that does is drawn at
+   FIL_NOTE at least: the picture says where one can go from here, as the chips of the panel do.
+   A thread that is hidden (opacity 0: "Links at rest: hidden", a masked theme) stays hidden. Pure. */
+var FIL_HORS_NOTE = 0.35, FIL_NOTE = 0.4;
+function filNoteOuverte(alpha, ouverte, touche) {
+  if (!ouverte || !(alpha > 0)) return alpha;
+  return touche ? Math.max(alpha, FIL_NOTE) : alpha * FIL_HORS_NOTE;
+}
+
 /* Signal speed: time a comet takes along one link — 1.8 s at the default (×1), bounds 0.3 to 2.
    The ambient flow stays 2.4 times slower than a burst. */
 var DUREE_COMETE = 1800, VITESSE_MIN = 0.3, VITESSE_MAX = 2;
@@ -1341,7 +1352,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, distanceVisee, VISEE_DISTANCE, teinteProche, densiteLointaine, densiteLiens, dureeComete, niveauLien, ecrireNappe, creerCollision,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, distanceVisee, VISEE_DISTANCE, teinteProche, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
@@ -2218,6 +2229,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // the resting threads. The bundle exports Line but not LineSegments; the renderer picks
   // "separate segments" from the isLineSegments flag alone, so the flag is set by hand
   // (test/page-bundle.test.js checks the bundle still reads it).
+  var noteOuverte = null; // id of the note whose panel is open (filNoteOuverte)
   var nappe = null, nappePos = null, nappeCol = null, nappeSale = true, nappeTic = -1, nappeQuand = 0, nappeNb = 0;
   function boutsLien(l) {
     var a = noeudDe(l.source), b = noeudDe(l.target);
@@ -2226,7 +2238,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   function alphaNappe(l) {
     if (!(l.__nappe > 0) || !l.__lineObj || !l.__lineObj.parent) return 0;
     var a = noeudDe(l.source), b = noeudDe(l.target);
-    return a && b && visible(themeDe(a)) && visible(themeDe(b)) ? l.__nappe : 0;
+    if (!a || !b || !visible(themeDe(a)) || !visible(themeDe(b))) return 0;
+    return filNoteOuverte(l.__nappe, noteOuverte, a.id === noteOuverte || b.id === noteOuverte);
   }
   function majNappe(liste, t) {
     if (!graphe) return;
@@ -2311,6 +2324,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   function fermerNote() {
     if (!panneau || panneau.hidden) return;
     panneau.hidden = true;
+    noteOuverte = null;
+    nappeSale = true;
     if (retour) retour.closed("note");
   }
   // Escape: closes the Settings sheet first, else the note card.
@@ -3887,7 +3902,12 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       if (!r2.ok) { var e = new Error(String(r2.status)); e.mgStatus = r2.status; throw e; }
       mgClearBanner(banner);
       return r2.json();
-    }).then(remplir).catch(function(e) {
+    }).then(function(f) {
+      remplir(f);
+      // The threads that do not touch the open note step back (filNoteOuverte).
+      noteOuverte = id;
+      nappeSale = true;
+    }).catch(function(e) {
       // A 404 here is expected and stays quiet on purpose — the note vanished between the click
       // and the fetch (removed or archived by something else); the graph's own "removed" event
       // drops it on its next SSE message. A confirmed auth failure is the one case that still
