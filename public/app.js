@@ -2510,11 +2510,12 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   var cadrageAuto = !(dispoDepart && dispoDepart.camera), CADRAGE_TICS = [40, 120];
   // The same first visit gets one line of words (index.html, "stage.hint"): nobody has moved this
   // view yet, a mouse is there, and the line was never dismissed in this browser. The first press
-  // or wheel turn on the graph removes it for good. Not on the phone layout (hidden by CSS too).
-  var astuce = document.getElementById("mem-astuce");
+  // or wheel turn on the graph, or the first note opened, removes it for good. Not on the phone layout (hidden by CSS too).
+  var astuce = document.getElementById("mem-astuce"), retirerAstuce = null;
   if (astuce && astuceUtile({ camera: !!(dispoDepart && dispoDepart.camera), vue: lireLocal("memglow.astuce"), souris: !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches), compact: compact() })) {
     astuce.hidden = false;
-    var retirerAstuce = function() {
+    retirerAstuce = function() {
+      if (astuce.hidden) return;
       el.removeEventListener("pointerdown", retirerAstuce, true);
       el.removeEventListener("wheel", retirerAstuce, true);
       ecrireLocal("memglow.astuce", "1");
@@ -3811,6 +3812,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   document.getElementById("mem-fermer").addEventListener("click", fermerNote);
   function ouvrir(id, viser, diffId) {
     var n = parId[id];
+    // A note opens: the first-visit line has nothing left to say over a close view.
+    if (retirerAstuce) retirerAstuce();
     montrerDiff(avecCorps ? diffId : null);
     if (n && viser && typeof n.x === "number") {
       if (suivi) suivi.interaction();
