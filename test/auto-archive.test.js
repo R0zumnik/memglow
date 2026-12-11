@@ -570,3 +570,53 @@ test("worker (engine loop, round 6): a \"left\" recorded on a section's cutoff d
     assert.strictEqual(seen.length, 1, "asked once: the answer given since is kept");
   } finally { cleanup(); fs.rmSync(dataDir, { recursive: true, force: true }); }
 });
+
+test("worker (engine loop, round 6): the AI naming a section and one of its own sub-sections archives the section once, instead of failing at every scan", async () => {
+  const text = ["---", "title: build", "theme: project", "---", "",
+    "## Current status", "Still going. " + "word ".repeat(900), "",
+    "## 2020-01-01 Old build", "intro ".repeat(200), "",
+    "### State as of 2020-01-02", "state ".repeat(250), "",
+    "### Undated detail", "detail ".repeat(50), "",
+    "## 2020-02-01 Another old one", "other ".repeat(300), "",
+  ].join("\n");
+  const cfg = { enabled: true, idleMinutes: 0, includeFolders: ["memory"], provider: "anthropic", apiKeyEnv: "FAKE" };
+  const { srv, cleanup } = makeSrv({ "memory/project/build.md": text }, cfg);
+  try {
+    const w = archive.createArchiveWorker({
+      store: srv.store, writer: srv.writer, env: { FAKE: "k" }, config: cfg,
+      aiRun: async () => ({ ok: true, text: JSON.stringify({ sections: ["S3", "S2", "S5"], reason: "closed builds" }) }),
+    });
+    assert.deepStrictEqual(await w.scanOnce(), ["memory/project/build.md"]);
+    const ev = w.recentEvents(0).map((e) => e.kind);
+    assert.ok(ev.includes("archived") && !ev.includes("archive-failed"), ev.join(","));
+    const kept = srv.store.resolve("build").raw, moved = srv.store.resolve("build-archive").raw;
+    for (const h of ["## 2020-01-01 Old build", "### State as of 2020-01-02", "### Undated detail", "## 2020-02-01 Another old one"]) {
+      assert.strictEqual(moved.split(h + "\n").length, 2, `${h}: in the archive, once`);
+      assert.ok(!kept.includes(h), `${h}: gone from the note`);
+    }
+    assert.strictEqual((moved.match(/state /g) || []).length, 250, "the sub-section's lines are moved once, not twice");
+    assert.match(kept, /## Current status/);
+  } finally { cleanup(); }
+});
+
+test("worker (engine loop, round 6): a sub-section named with its parent is counted once against minTokens and maxShare", async () => {
+  // Parent 620 tokens with its sub-section (300 of them): counted twice it was 920 of a body of
+  // about 1300, over maxShare; counted once it is 620, under it.
+  const text = ["---", "title: sizes", "theme: project", "---", "",
+    "## Current status", "Still going. " + "word ".repeat(520), "",
+    "## 2020-01-01 Old build", "intro ".repeat(210), "",
+    "### State as of 2020-01-02", "state ".repeat(200), "",
+  ].join("\n");
+  const cfg = { enabled: true, idleMinutes: 0, includeFolders: ["memory"], provider: "anthropic", apiKeyEnv: "FAKE" };
+  const { srv, cleanup } = makeSrv({ "memory/project/sizes.md": text }, cfg);
+  try {
+    const heads = archive.outline(text.split("---\n").slice(2).join("---\n"));
+    const body = heads[0].tokens + heads[1].tokens;
+    assert.ok((heads[1].tokens + heads[2].tokens) / body > 0.7 && heads[1].tokens / body <= 0.7, JSON.stringify(heads.map((h) => h.tokens)));
+    const w = archive.createArchiveWorker({
+      store: srv.store, writer: srv.writer, env: { FAKE: "k" }, config: cfg,
+      aiRun: async () => ({ ok: true, text: JSON.stringify({ sections: ["S2", "S3"], reason: "closed" }) }),
+    });
+    assert.deepStrictEqual(await w.scanOnce(), ["memory/project/sizes.md"]);
+  } finally { cleanup(); }
+});
