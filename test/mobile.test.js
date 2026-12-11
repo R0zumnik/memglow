@@ -378,3 +378,16 @@ test("the control panel has a door in the page header (a named link; on a phone 
   assert.match(phone, /\.mg-head__panneau span \{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect\(0 0 0 0\);/, "the name is clipped, not removed");
   assert.ok(!/\.mg-head__panneau span \{[^}]*display: none/.test(css));
 });
+
+test("the viewer page has its tab icon (the panel's dot) and paints the browser bar in the page's colour", () => {
+  const html = read("public/index.html"), panel = read("public/panel.html");
+  const icon = /<link rel="icon" href="data:image\/svg\+xml,[^"]+">/.exec(html);
+  assert.ok(icon, "no icon: a grey globe in the tab and a 404 for /favicon.ico");
+  assert.ok(panel.includes(icon[0]), "the same dot on both pages");
+  assert.ok(!/["<>]/.test(icon[0].slice('<link rel="icon" href="'.length, -2)), "the data URL holds no double quote and no raw angle bracket");
+  const bg = /body \{[^}]*background: (#[0-9A-Fa-f]{6});/.exec(read("public/app.css"))[1];
+  assert.ok(html.includes('<meta name="theme-color" content="' + bg + '">'), "the phone's browser bar takes the page background");
+  // The page's own policy allows it (img-src … data:), on both pages.
+  const csp = read("server.js").match(/"Content-Security-Policy": "[^"]+"/g);
+  assert.ok(csp.length >= 2 && csp.every((c) => /img-src 'self' data:/.test(c)));
+});
