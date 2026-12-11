@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Engine loop (docs/LOOP-JOURNAL-ENGINE.md, "Round 6")
+
+Search ranking is unchanged: every rank, score and excerpt is identical to 0.7.6.
+
+- **A faster start: the words of the notes are kept in the data folder** (`search-words.bin`).
+  A note that has not changed gets its words from the file instead of being cut into words
+  again: index build 1.9 → 1.4 s of CPU on 573 notes, the same index id for id. The file is
+  matched note by note on a hash of the text, refused whole when damaged, half-written or
+  written by another tokeniser or node version, and never needed: without it the notes are
+  tokenised as before. `MEMGLOW_SEARCH_WORDS_FILE=0` turns it off.
+- **The archive worker no longer asks the AI about a section on its cutoff day.** The prompt
+  says "older than the cutoff" and the AI reads it to the letter; the code counted the cutoff
+  day as old, so the question was asked on the one day the answer was no, and that "left" was
+  then cached under the key the note has from the next day on. On the 91 recorded production
+  decisions: 72 → 37 AI calls, the 20 archivings all still asked. A "left" recorded on such a
+  day by an earlier version is asked again once.
+- **A section the AI names together with one of its own sub-sections is archived once**; it
+  used to fail ("overlaps a section already chosen") and, a failure not being cached, to be
+  asked again at every scan.
+
 ## 0.7.6 — 2026-12-10
 
 Three improvement loops on 0.7.5 (search engine and workers, viewer on desktop and phone,

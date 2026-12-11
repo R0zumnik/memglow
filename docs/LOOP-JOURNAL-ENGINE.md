@@ -980,3 +980,257 @@ their prompts) and start-up has no line left that can be hurried. Next, best fir
 
 Tests: one full `npm test` at the end, 1201 passed and 1 failed (the fixture above); after the
 fixture was corrected that file passes. The full suite was not run a second time.
+
+# Round 6 (2026-12-11)
+
+Sixth night, on 0.7.6. Like round 5 this one is about the workers and start-up, not ranking: no
+change touches a rank, a score or an excerpt, and the gate was "the same scorecard" (same set,
+same split, same 573-note copy as rounds 3 to 5), run on the starting tree and on the last
+commit. New data, read-only: the production logs and
+verdict caches up to 2026-12-11 16:00, and the memory's git history (727 snapshots), which gives
+any note as it was when a worker judged it. Scripts and runs are in
+`~/.memglow/eval/engine6-loop/`.
+
+## Candidate 1 — the structure worker repeating itself: ANALYSIS, nothing to cache
+
+Round 5 read two repetitions in `structure-log.json`: the same two `R3` fixes failing every day,
+and `append-hub-parts-line` applied to the same hubs again and again. Each logged scan since
+2026-11-25 was replayed (`structure-replay.js`: the memory as it was two minutes before the scan,
+`audit()` of today's code, no write), and each logged fix was matched to the commit that holds
+its line.
+
+- **The failures are over, and were not a repetition to cache.** 21 `fix-failed` lines, one on
+  2026-11-27 then two a day until the morning of 2026-12-07, none since the server was started
+  again that evening (the scan of 21:22). On the same snapshots today's `audit()` offers 0 fix
+  that cannot be built: since 0.7.1 that case is "needs review" before the fix is tried.
+- **The repeated fixes are not repeats.** 68 logged `append-hub-parts-line`; since 0.6.4
+  (2026-11-22) each is found as a new line of its hub, and no part was ever listed twice. The
+  replay gives the same count as the log on every scan (17 fixes since 2026-11-28, 17 in the
+  log) and names the parts: 13 are the `…-archive` note the archive worker created the day
+  before, which declares its hub and is not yet listed there; the 4 others are new notes that
+  declare a hub. "Three times in one scan on 2026-12-10" is three archive notes under one hub.
+- **Not built: the archive worker writing the hub's line itself.** It would end the daily fix,
+  for the same number of writes one day sooner. But the two workers are separate switches, and
+  an archive worker that edits hubs would do structure fixes for someone who left them off.
+- **Lesson.** A log line that comes back every day is a repetition only if its object is the
+  same. The log names the hub, not the part: the answer was in the diff of the note, one
+  command away, and a cache "by content hash" would have cached nothing.
+
+## Round 6.1 — the words of the notes are kept between two starts: KEPT
+
+- **Hypothesis** (round 5.5, idea 3). Giving each word of each body its id is most of the index
+  build; the words of a note that has not changed are the same as at the last start.
+- **Measured first, and the first design was wrong.** `textOf()` alone is 890–930 ms of CPU for
+  the 573 notes (not the 1150 of round 5's profile: the profiler stretches it). A first file
+  with each note's own list of distinct words only brought it to 500: 309 000 words to look up
+  again (351 ms in the Map alone). One list of the 35 595 distinct words for the whole file, and
+  each note's sequence as numbers into it: 256–277 ms.
+- **Change.** `search-words.bin` in the data folder (lib/store/search.js,
+  `warmAsync({ wordsFile })`; 2.3 MB here, mode 600). Per note: a SHA-1 of exactly what is tokenised (title, description,
+  tags, body), the word sequence as 16-bit numbers, the line ends. A word of the list gets its
+  id when the first note that holds it is read, which is when a fresh pass would meet it.
+  Written to a temporary name and renamed, in the background after the index is ready, only
+  when a note had to be tokenised or the file holds entries no note uses.
+- **Invalidation, and the fallback.** Nothing is believed that is not checked: the file is
+  refused whole unless its last 20 bytes are the SHA-1 of the rest, and unless it was written
+  under the same tokeniser, which is a hash of the source of `fold()`, `words()`, `textOf()`,
+  the token patterns and node's Unicode, ICU and V8 versions (an edit of the tokeniser or a node
+  upgrade makes the file stale with no version number to remember). An edited note has another
+  hash; an entry whose numbers do not add up is dropped alone, before any word gets an id. In
+  every one of these cases the note is tokenised as before. `MEMGLOW_SEARCH_WORDS_FILE=0`, or no
+  data folder: the start-up of 0.7.6.
+- **Same index.** One digest over every note's word ids, line ends, lengths and term weights,
+  the vocabulary, the document frequencies and a search: identical in 30 fresh processes (10
+  without the file, 10 reading it, 10 writing it). The scorecard does not move.
+- **Numbers, fresh processes in turn, five each, both orders** (`ab-start.sh`; CPU, ms, median
+  [min – max]):
+
+  | | 0.7.6 | with the file | no file yet (writes it) |
+  |---|---|---|---|
+  | index build, base first | 1906 [1830 – 1924] | 1466 [1347 – 1510] | 2015 [1840 – 2103] |
+  | index build, new first | 1894 [1868 – 1935] | 1388 [1336 – 1436] | 2048 [1927 – 2154] |
+  | whole start, base first | 2774 [2687 – 2846] | 2270 [2136 – 2441] | 2943 [2912 – 3163] |
+  | whole start, new first | 2696 [2673 – 2750] | 2171 [2112 – 2236] | 2955 [2844 – 3108] |
+
+  0.44 to 0.5 s less at each start (23 to 27% of the index build), ranges apart in both orders.
+  The first start after an upgrade pays once: 0.1 to 0.15 s more in the build (the hashes) and
+  about 0.12 s to write the file.
+- **`bench/health.js --vs`, three runs a side, both orders** (the real server, the three workers
+  on). With the file in the data folder, 0.7.6 → new:
+
+  | | base first | new first |
+  |---|---|---|
+  | CPU until the first answer, s | 3.49 [3.28 – 3.51] → 2.89 [2.86 – 2.91] | 3.43 [3.15 – 3.51] → 2.91 [2.74 – 2.91] |
+  | first tool answer, ms (wall, load average 7) | 9153 → 8154 | 8898 → 6467 |
+  | "indexed in" of the server's log, ms | 7500 → 6072 | 7267 → 5281 |
+  | CPU of the 15 s after the first answer, s | 1.02 → 0.99 | 0.95 → 0.98 |
+  | peak RSS at start-up, MB | 166.9 → 167.3 | 167.4 → 169.9 |
+  | heap used at steady, MB | 58.7 → 58.8 | 58.7 → 58.8 |
+  | idle CPU read 60 to 80 s after the start, % of a core | 0.9 [0.25 – 1.55] → 1.65 [0.95 – 1.65] | 1.5 [1.4 – 1.55] → 1.5 [1.5 – 1.5] |
+
+  The first start, no file yet (final tree, steady and idle read 110 to 130 s after the start):
+
+  | | base first | new first |
+  |---|---|---|
+  | CPU until the first answer, s | 3.28 [3.27 – 3.32] → 3.42 [3.08 – 3.43] | 3.26 [3.14 – 3.34] → 3.45 [3.34 – 3.57] |
+  | CPU of the 15 s after the first answer, s | 0.84 → 0.93 | 0.84 → 0.90 |
+  | peak RSS at start-up, MB | 163.6 → 170.1 | 163.3 → 172.4 |
+  | RSS at steady, MB | 126.8 → 130.2 | 127.8 → 132.7 |
+  | idle CPU, % of a core | 0.6 → 0.55 | 0.6 → 0.5 |
+
+  With the file: 0.5 to 0.6 s of CPU less before the first answer, ranges apart in both
+  orders; nothing after it; the start-up peak 0.4 to 2.5 MB higher (the file is 2.3 MB and is
+  held while it is read). Without it yet: 0.14 to 0.19 s more before the first answer, 0.06 to
+  0.09 s after it, and 6.5 to 9 MB on the peak, once.
+- **What the bench and a smoke test caught.** (1) The first cold bench, on the first commit:
+  the peak 12 MB higher (164.6 → 176.3 and 166.3 → 178.0). The writer made three copies of the
+  numbers (32-bit, 16-bit, then two joins); it now makes each sequence once in its written
+  form and takes the checksum over the pieces: the 6.5 to 9 MB above, same file byte for byte.
+  (2) The real server in stdio mode, one request then end of input: the process stopped before
+  the background write, so the next start found no file. The three stop paths now wait for the
+  write as for a note being written, under `--shutdown-timeout`. (3) The idle pair 0.9 → 1.65:
+  the window is the one the health journal warns about (V8's heap shrink), the other order
+  reads 1.5 → 1.5, and read from 110 s on the two codes are the same (0.6 → 0.55, 0.6 → 0.5).
+  The code leaves no timer behind. (4) Heap after a full GC, bare process: 44.4 MB before,
+  44.6 with each note's hash kept; the hashes are let go once the file is written: 44.5.
+- **Self-critique.** Round 5 promised "up to 1.6 s": that was the time of a second build over
+  entries already made, which also skips the per-note term weights and their Maps. Those are
+  not saved, and are now the larger half of the build (about 700 of 1400 ms; the assembly 190).
+  The gain is real and a third of the promise. A start that changes one note rewrites the whole
+  file (2.3 MB, 0.12 s of CPU, after the first answer). Nothing was measured in the production
+  container (no deploy in this loop): how often it restarts decides what half a second is worth.
+- **Lesson.** A what-if that reuses objects in memory measures a ceiling no file can reach:
+  price the idea with the cheapest real version of it (here a 40-line reader) before writing
+  the number in a next-ideas list. And time the pieces without the profiler before choosing a
+  layout: the first one looked reasonable and kept 55% of the cost.
+
+## Round 6.2 — the archive worker does not ask about a section on its cutoff day: KEPT
+
+- **Found by reading the reasons** (round 5.2's lesson, applied to the lines round 5 had filed
+  under "the AI said no"). 45 of the 71 recorded "left" say the same thing in different words:
+  "S1 is dated exactly on the 2026-10-06 cutoff rather than older than it". The prompt says "a
+  dated entry older than <cutoff> may be obsolete" and the AI reads it to the letter. The code
+  counted the cutoff day as old (`date <= cutoff`) in the pre-filter, so it asked on the one day
+  the answer was sure to be no.
+- **Replay** (`archive-replay6.js`: the 91 recorded decisions, 71 "left" and 20 "archived", each
+  on the note as it was, every "left" confirmed by its key in the production cache). Of the 72
+  calls the 0.7.6 code would make, **35 are asked only because of a section dated on the cutoff
+  day**: all 35 ended "left" (31 for that reason in so many words, 4 for another). **None of the
+  20 archivings moved a section of the cutoff day**, and all 20 are still asked. 72 → 37 calls,
+  29 947 → 15 177 prompt tokens; since 2026-11-23, 64 → 35.
+- **What those calls cost besides tokens.** The verdict was cached under the key the note has
+  from the next day on, when the section is older, so the right question was not asked then
+  either. 31 of the 35 notes were not asked again within three days; 7 were archived 4 to 13
+  days later, when another section crossed the line; 5 notes of today's memory are still held
+  by such a verdict (about 11 600 tokens of old sections; `blocked2.js`, the production cache
+  read with the new rule).
+- **Change.** `isOld()` in lib/auto-archive.js: older than the cutoff means `date < cutoff`, in
+  the pre-filter, in `canArchiveSomething`, in the check of the AI's choice and in the verdict
+  key (and in the eval's dry-run stand-in). A cached "left" is not believed when the note, same
+  text, has a section dated on the cutoff of the day the verdict was recorded: asked again
+  once. A verdict recorded by the new code cannot look like that.
+- **Self-critique.** The calls saved are the ones asked a day early; the question itself comes
+  the day after, and is then a call with a possible "archived" at the end, so the daily count
+  falls by less than half while a backlog lasts. The verdicts of the day after cannot be
+  replayed without the AI: what is measured is that the AI never archived such a section in 20
+  archivings and refused it 45 times. The other reading, telling the AI "on or before", would
+  change its input and need real calls; making the code say what the prompt already says needs
+  none.
+- **Lesson.** Two layers each right alone ("old means at or before the cutoff", "older than
+  the cutoff") and wrong together. When the code and the prompt state the same rule, write it
+  once and quote it in the other, or the difference is paid in calls every day.
+
+## Round 6.3 — a section named with one of its own sub-sections is archived once: KEPT (small)
+
+- **Found in** the log of 2026-12-11: `archive-failed: section #10 overlaps a section already
+  chosen`. On the note as it was, S10 ("… as of 2026-09-12") is a sub-section of S5, also dated:
+  the AI named both. A failure is not a verdict, so it is never cached: the same call is made
+  again at every scan, and nothing keeps the AI from naming both again. This is the kind of
+  daily repetition candidate 1 was looking for, in another worker, on its first day.
+- **Change.** `attemptOne()` drops from the AI's list a section that lies inside another chosen
+  one; its lines are its parent's, and it is counted once against `minTokens` and `maxShare`
+  (it was counted twice).
+- **Replay.** The note of that day with S5, S10 and its other old section S12 chosen: refused
+  by 0.7.6; now S5 and S12 are moved, 1149 of 2142 tokens (54%), zero loss.
+- **Self-critique.** One event, one note. `canArchiveSomething` still counts such a pair twice:
+  it can say "ask" where the worker then says "left", never skip a note that could be archived.
+- **Lesson.** Before a failure is "retried next scan", ask what will be different next scan.
+
+## Candidate 3 — telling the archive AI about `maxShare`: ANALYSIS, not built
+
+The question was whether a check without the AI can capture it. For the 37 decisions still
+asked, the share of the body that is old was set against the verdict (`archive-share.js`):
+
+- the 9 "left: over maxShare" have 85 to 99% of their body old;
+- **8 of the 20 archivings have 80 to 100% of their body old too**: the AI picked 16 to 62% of
+  it. At the same old share the AI sometimes picks a part and sometimes everything.
+
+No rule on the outline separates them: "skip when the old sections are over `maxShare`" would
+have removed 8 archivings to spare 9 calls. Trimming the AI's choice until it fits (oldest
+first) needs no AI either, but it archives what the rule exists to leave alone, a note that is
+old as a whole. So this stays what round 5 said: one sentence in the prompt, real calls, a
+person reading the result. Not built.
+
+## Candidate 4 — the eval set extracted again: ANALYSIS, nothing new to learn yet
+
+`memglow eval extract` on the sessions of 2026-12-11 (393 transcript files, 1.3 GB, 7 minutes):
+241 episodes and 458 reads. Against the set in use: **1 new episode and 1 new read** (both of
+2026-12-10), and 7 lines of the old set that this extraction no longer gives (not looked into;
+the oldest transcripts may be gone). The union keeps them, as in round 3, so no episode changes
+side; the set in use was left as it is (one episode is not a reason to move a baseline).
+
+- **Why so few.** The transcripts written since 2026-12-08 hold 17 memory searches: 15 on
+  2026-12-08, already in the set, and 2 on 2026-12-10. The sessions of these days are the
+  improvement loops themselves, which read code and logs, not the memory.
+- **The one new episode**, scored on the memory of today (396 notes of `memory/`): the note
+  used is a part made by a split three days before; it is 7th for the main query and 2nd with
+  the phrasings, behind its sibling part ("sibling" in the scorecard's own causes). It is one
+  more post-split episode for round 2.2's question, not a new class.
+- **Lesson.** The set grows with real use of the memory, not with nights of loops: count the
+  new searches in the transcripts (one `grep`, a few seconds) before paying for an extraction.
+
+## Where round 6 stopped (3 changes kept, 3 analyses)
+
+| | 0.7.6 | now |
+|---|---|---|
+| every search score (strict, family, phrasings, usage replay, excerpts) | — | identical: 0 of the 173 episodes differs in a rank, a top 3 or an excerpt measure |
+| maintenance dry-run (same day, both trees) | zero loss | zero loss, every block identical |
+| index build at start-up, CPU, fresh processes (two orders) | 1906 / 1894 ms | 1466 / 1388 ms with the words file |
+| bench/health.js, CPU until the first answer (two orders) | 3.49 / 3.43 s | 2.89 / 2.91 s with the file; 3.42 / 3.45 s the first time |
+| bench/health.js, peak RSS at start-up | 166.9 / 167.4 MB | 167.3 / 169.9 MB; 170.1 / 172.4 MB the first time |
+| archive worker, the 91 recorded production decisions replayed | 72 AI calls | 37 (35 asked on a cutoff day not asked; the 20 archivings asked) |
+| the same, prompt tokens | 29 947 | 15 177 |
+| cached "left" given on a cutoff day that keeps a note from being asked | 5 notes today, ≈11 600 tokens of old sections | asked again once |
+| a section chosen with its own sub-section | fails, asked again at every scan | archived once (the note of 2026-12-11: 1149 of 2142 tokens) |
+| structure worker: fixes that fail every day, lines added twice | 0 since 2026-12-07, 0 ever since 0.6.4 | nothing to do |
+
+The round's private baseline is `baseline-engine6-loop.json` (the scorecard against round 5's:
+no regression, nothing improved, as expected).
+
+Stopped because the start-up has no saved thing left that a file can give back cheaply, and the
+archive worker's log has no other reason that comes back in bulk. Next, best first, each with
+how its number was obtained:
+
+1. **Check 6.2 on the production log** two weeks after it is live: the "exactly on the cutoff"
+   reasons should be gone (45 of 71 "left" today, counted by reading them), and the archive
+   worker's calls per day should fall once the backlog of first questions is through. If the
+   AI still refuses the day after, the prompt needs the sentence, not the code.
+2. **The term weights of a note** are now the larger half of the index build: about 700 of
+   1400 ms (`phase.js`: `textOf` alone, then the rest, CPU, no profiler; the assembly is 190).
+   The cost is the Maps keyed by strings (535 of the 729 profile-ms of `docOf` are its own
+   loop), so saving them only pays if the index terms become numbers: a change of the hot path
+   of every search, to be decided on a search-speed measure, not a start-up one.
+3. **Loading the notes** (listing, stat, read, parse) is the largest phase of a start with the
+   file: 0.7 to 0.9 s of CPU of 2.2 (`start-prof.js`, `loadCpu`, 30 processes). Not looked at
+   this round.
+4. **`maxShare` in the prompt** (round 5's idea 1): still real calls and a person. It concerns
+   9 "left" of the 37 calls that remain.
+5. **The archive note listed in its hub by the archive worker** (candidate 1): 13 of the 17
+   hub fixes since 2026-11-28 are that line, written a day late. A product decision: it makes
+   the archive worker edit hubs.
+6. From before, unchanged: aliases written blind (5.4); the panel's assistant in the children's
+   line (5.3); round 2.2 with a few dozen post-split episodes (one more tonight); a label rule
+   for title searches.
+
+Tests: one full `npm test` at the end, on the last code commit: 1239 passed, 0 failed (298 s).
+The gate was run again after it on the same commit: no regression, 0 improved.
