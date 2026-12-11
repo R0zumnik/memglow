@@ -18,6 +18,7 @@ With neither, `memglow` uses what `memglow init` wrote in `~/.memglow`.
 | `MEMGLOW_SHOW_BODIES` | `true` | show note text in the side panel |
 | `MEMGLOW_POLL_MS` | `2000` | how often the folder is checked |
 | `MEMGLOW_DATA_DIR` / `dataDir` | `~/.memglow` | memglow's own data (Memory cost counts, saved view); never the notes folder |
+| `MEMGLOW_SEARCH_WORDS_FILE` | on | memory server: `0` stops it keeping the notes' words in the data folder between two starts ([a faster start](memory-server.md#a-faster-start-the-words-file)) |
 | `MEMGLOW_LARGE_NOTE_TOKENS` / `largeNoteTokens` | `5000` | Memory cost: a note above this is "too large" |
 | `splitChunkTokens` | `2000` | Memory cost: target size of each part of a split suggestion |
 | `MEMGLOW_ASSISTANT` / `assistant.enabled` | off | the optional [assistant](assistant.md#assistant) (`1` on, `0` off whatever the file says) |
