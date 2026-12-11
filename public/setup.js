@@ -148,7 +148,7 @@ function setupRenderClients(s, chosen, origin, T) {
   var html = '<ul class="mg-setup__clients">' + list.map(function (c) {
     var on = ticked.indexOf(c.id) >= 0;
     var help = on ? setupClientHelp(c, s, origin, T) : null;
-    return '<li class="mg-setup__client">' +
+    return '<li class="mg-setup__client' + (help ? " mg-setup__client--aide" : "") + '">' +
       '<label class="mg-setup__check"><input type="checkbox" name="client" value="' + sEsc(c.id) + '"' + (on ? " checked" : "") + (locked ? " disabled" : "") + '> ' + sEsc(c.label) +
       (c.detected ? ' <span class="mg-setup__tag">' + sEsc(T("setup.detected")) + '</span>' : "") + '</label>' +
       (help ? '<p class="mg-setup__help">' + sEsc(help.text) + '</p>' + (help.code ? '<pre class="mg-setup__code">' + sEsc(help.code) + '</pre>' : "") : "") +

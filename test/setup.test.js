@@ -865,3 +865,22 @@ test("setup page script: runs in a simulated page — wizard opens, step 1 saved
     assert.match(els["mg-llmset-body"].innerHTML, /mg-setup__tuning/);
   } finally { await s.stop(); }
 });
+
+test("set-up step 1 on a computer: the tools sit three abreast, a ticked tool (help and command) takes the row", () => {
+  const T = (k) => "[" + k + "]";
+  const s = { docker: false, activityToken: true, clients: { list: clients.CLIENTS.map((c) => ({ ...c, detected: c.id === "codex", hook: false })), chosen: null, locked: "" } };
+  const html = page.setupRenderClients(s, null, "http://127.0.0.1:4747", T);
+  const rows = html.split("<li ").slice(1);
+  assert.strictEqual(rows.length, clients.CLIENTS.length);
+  const wide = rows.filter((r) => r.startsWith('class="mg-setup__client mg-setup__client--aide"'));
+  assert.strictEqual(wide.length, 1, "only the ticked tool is marked");
+  assert.match(wide[0], /value="codex" checked/);
+  assert.match(wide[0], /mg-setup__help/);
+  rows.filter((r) => !wide.includes(r)).forEach((r) => { assert.ok(r.startsWith('class="mg-setup__client"') && !r.includes("mg-setup__help")); });
+  const css = fs.readFileSync(path.join(__dirname, "..", "public", "app.css"), "utf8");
+  const block = css.split("@media (min-width: 900px) {\n  .mg-setup__clients")[1];
+  assert.ok(block, "a computer-only block");
+  assert.match(block.split("\n}")[0], /^ \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); grid-auto-flow: dense; \}\n  \.mg-setup__client--aide \{ grid-column: 1 \/ -1; \}$/);
+  // The phone keeps its single column: the grid rule lives in no phone block.
+  css.split("@media (max-width: 640px)").slice(1).forEach((b) => assert.ok(!/mg-setup__clients\s*\{[^}]*grid-template-columns/.test(b.split("\n}")[0])));
+});
