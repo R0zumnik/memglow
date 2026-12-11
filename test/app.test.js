@@ -451,7 +451,8 @@ test("the name of a note an assistant touches keeps a readable height on screen"
   assert.strictEqual(M.hauteurNom(M.NOM_CIBLE_H, M.NOM_CIBLE_PX, 90, tan, H), 5.8, "from close (a note open): its world size");
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
   const maj = src.split("function majCibles(t) {")[1].split("\n  }\n")[0];
-  assert.match(maj, /hauteurNom\(NOM_CIBLE_H, NOM_CIBLE_PX, Math\.hypot\(n\.x - cp\.x, n\.y - cp\.y, n\.z - cp\.z\), tanC, hVue\)/);
+  assert.match(maj, /var dC = cp \? Math\.hypot\(n\.x - cp\.x, n\.y - cp\.y, n\.z - cp\.z\) : 0;/);
+  assert.match(maj, /hauteurNom\(NOM_CIBLE_H, NOM_CIBLE_PX, dC, tanC, hVue\)/);
   assert.match(maj, /o\.nom\.scale\.set\(hC \* o\.nom\.userData\.ratio, hC, 1\);/);
 });
 
@@ -605,4 +606,24 @@ test("note panel: a hub's linked notes fold to eight chips and \"+ n more.\", so
   const lum = (h) => M.luminanceRelative(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
   const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
   assert.ok(ratio(hex("bn-ink"), hex("bn-surface-well")) >= 7);
+});
+
+test("the ring around a note an assistant touches keeps a visible size on screen", () => {
+  const tan = Math.tan(25 * Math.PI / 180), H = 576, px = (w, d) => w * (H / 2) / (d * tan);
+  // It was sized in world units: a leaf (radius 2) at the opening view (1232 away) got a 5 to 9 px sprite.
+  assert.ok(px(2 * 4.6, 1232) < 5 && px(2 * 9, 1232) < 10);
+  assert.ok(close(px(M.echelleAnneau(2, 0, 1232, tan, H), 1232), M.ANNEAU_PX, 1e-6), "appears at its floor");
+  assert.ok(close(px(M.echelleAnneau(2, 1, 1232, tan, H), 1232), M.ANNEAU_PX + M.ANNEAU_PX_PLUS, 1e-6), "and still spreads");
+  assert.ok(M.ANNEAU_PX >= 40 && M.ANNEAU_PX <= 48 && M.ANNEAU_PX_PLUS >= 20, "34 px of ring and a 2 px line at least");
+  assert.ok(M.echelleAnneau(2, 0.5, 1232, tan, H) > M.echelleAnneau(2, 0, 1232, tan, H));
+  // From close (a note open, 90 away) the world size is larger than the floor: as before.
+  assert.strictEqual(M.echelleAnneau(8, 0, 90, tan, H), 8 * 4.6);
+  assert.strictEqual(M.echelleAnneau(8, 1, 90, tan, H), 8 * 9);
+  // No camera, odd values: the world size, never NaN.
+  assert.strictEqual(M.echelleAnneau(2, 0, 0, 0, 0), 2 * 4.6);
+  assert.strictEqual(M.echelleAnneau(NaN, NaN, 100, tan, H) > 0, true);
+  assert.strictEqual(M.echelleAnneau(2, 7, 0, 0, 0), 2 * 9, "the step is capped at 1");
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  const maj = src.split("function majCibles(t) {")[1].split("\n  }\n")[0];
+  assert.match(maj, /o\.anneau\.scale\.setScalar\(echelleAnneau\(r, st\.anneau, dC, tanC, hVue\)\);/);
 });

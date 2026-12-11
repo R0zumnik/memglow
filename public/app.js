@@ -982,6 +982,16 @@ function hauteurNom(h, minPx, d, tanDemiFov, hauteurPx) {
 var REPERES_MAX = 12, REPERES_DEGRE_MIN = 10, NOM_REPERE_PX = 11, NOM_REPERE_H = 3.6, NOM_REPERE_LONGUEUR = 26;
 // The name over a note an assistant touches (read, search, write): world height, and its floor on screen.
 var NOM_CIBLE_H = 5.8, NOM_CIBLE_PX = 14;
+/* The ring around a note an assistant touches was sized in world units too: 15 px across at the
+   opening view, thinner than a pixel — the name could be read (NOM_CIBLE_PX), the "here" could not
+   be seen. Its sprite keeps ANNEAU_PX px on screen when it appears and ANNEAU_PX + ANNEAU_PX_PLUS
+   when it has spread (the ring itself is 78 % of the sprite: 34 then 56 px, a 2 px line). From
+   close its world size is larger than the floor: nothing changes there. Pure. */
+var ANNEAU_PX = 44, ANNEAU_PX_PLUS = 28;
+function echelleAnneau(rayon, etape, d, tanDemiFov, hauteurPx) {
+  var e = etape > 0 ? Math.min(1, etape) : 0;
+  return hauteurNom((rayon > 0 ? rayon : 2) * (4.6 + 4.4 * e), ANNEAU_PX + ANNEAU_PX_PLUS * e, d, tanDemiFov, hauteurPx);
+}
 function notesReperes(degres, max, min, groupeDe) {
   var out = {};
   var ids = Object.keys(degres || {}).filter(function(id) { return degres[id] >= min; }).sort(function(a, b) {
@@ -1417,7 +1427,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, basAstuce, distanceVisee, VISEE_DISTANCE, liensMontres, LIENS_PLIES, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
-  pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN, NOM_CIBLE_H, NOM_CIBLE_PX,
+  pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN, NOM_CIBLE_H, NOM_CIBLE_PX, echelleAnneau, ANNEAU_PX, ANNEAU_PX_PLUS,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
   JOURNAL_ACTION_KEYS, SOURCE_LABELS, SOURCE_TRANSLATED_KEYS, CHANNEL_LABELS, CHANNEL_TRANSLATED_KEYS, formatJournalLine, VIEW_SETTINGS, settingsToLocal, settingsFromLocal,
   offsetFor, seedPositions, layoutOf, EN_APP, resolveTextApp, defaultT, appNum, appTime, appDateTime,
@@ -1962,9 +1972,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       if (reduit) colorerCible(n, st);
       var r = n.__mesh && n.__mesh.userData.rayon || 2;
       o.anneau.position.set(n.x, n.y, n.z);
-      o.anneau.scale.setScalar(r * (4.6 + 4.4 * st.anneau));
+      var dC = cp ? Math.hypot(n.x - cp.x, n.y - cp.y, n.z - cp.z) : 0;
+      o.anneau.scale.setScalar(echelleAnneau(r, st.anneau, dC, tanC, hVue));
       o.anneau.material.opacity = (0.95 - 0.4 * st.anneau) * st.force;
-      var hC = cp ? hauteurNom(NOM_CIBLE_H, NOM_CIBLE_PX, Math.hypot(n.x - cp.x, n.y - cp.y, n.z - cp.z), tanC, hVue) : NOM_CIBLE_H;
+      var hC = cp ? hauteurNom(NOM_CIBLE_H, NOM_CIBLE_PX, dC, tanC, hVue) : NOM_CIBLE_H;
       if (o.nom.userData.h !== hC) {
         o.nom.userData.h = hC;
         o.nom.scale.set(hC * o.nom.userData.ratio, hC, 1);
