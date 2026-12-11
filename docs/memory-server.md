@@ -619,6 +619,20 @@ The memory server's own data volume (`MEMGLOW_DATA_DIR`, already needed for its 
 enough for (3); (1) and (2) are each one extra mount, no image rebuild.
 
 <a id="all-in-one"></a>
+### A faster start: the words file
+
+When the server has a data folder (`MEMGLOW_DATA_DIR`), it keeps the words of the notes there
+between two starts (`search-words.bin`, a few megabytes, mode 600). At the next start a note that
+has not changed gets its words from the file instead of being cut into words again: the search
+index is ready about a quarter sooner in CPU time (measured on 573 notes: 1.9 → 1.4 s), and it is
+the same index, word for word and id for id.
+
+The file can only save time. A note is matched by a hash of its title, description, tags and
+body, so an edited note is read again as before; the file is refused whole when it is damaged,
+half-written, or was written by another version of the tokeniser or of node, and the notes are
+then read again as before. It is rewritten after the index is ready, only when something changed.
+Deleting it is always safe. `MEMGLOW_SEARCH_WORDS_FILE=0` turns it off.
+
 ### All-in-one: one container
 
 With **`--levers`** (or `MEMGLOW_MEMORY_LEVERS=1`) the memory server applies the

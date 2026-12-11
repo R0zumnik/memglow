@@ -289,7 +289,11 @@ function resolveSearchArchivePenalty(env = process.env) {
 
 function createMemoryServer({ root, project = "main", readOnly = true, pollMs = 3000, watch = true, maxFileBytes, log = () => {},
   fsync = true, fsyncMode = null, cleanupTempsMinAgeMs = 60000, fileMode = null, serveFiles = "text", structuredRead = true, leanAnswers = false, onWrite = "", onWriteDelayMs = 10000, overwriteDefault = false, kebabFilenames = false, updatePermalinksOnMove = false, writerHooks = {}, chownToParent, allInOne, deferStart = false,
-  coreMap = {}, dataDir = null, indexNote = ["MEMORY", "index"], autoSplit = null, structure = null, archive = null, duplicates = null, searchUsage = null, archivePenalty }) {
+  coreMap = {}, dataDir = null, indexNote = ["MEMORY", "index"], autoSplit = null, structure = null, archive = null, duplicates = null, searchUsage = null, archivePenalty, searchWordsFile = true }) {
+  // Engine loop, round 6: the words of the notes, kept in the data folder between two starts
+  // (lib/store/search.js). No data folder, or MEMGLOW_SEARCH_WORDS_FILE=0: the start-up of before.
+  const wordsFile = dataDir && searchWordsFile ? path.join(dataDir, "search-words.bin") : null;
+  let wordsState = null; // { read, hits, misses, refused, written } of this start, once the index is ready
   let tools = null, warmTimer = null, isReady = !deferStart, closed = false;
   // health loop: one turn of the event loop — requests that are waiting get their answer between
   // two long synchronous steps of a deferred start, instead of after all of them.
@@ -338,7 +342,7 @@ function createMemoryServer({ root, project = "main", readOnly = true, pollMs = 
   } else {
     ready = store.startAsync()
       .then(() => { try { startupChecks(); } catch { /* best effort */ } })
-      .then(() => tools.engine.warmAsync())
+      .then(() => tools.engine.warmAsync({ wordsFile, log, onWords: (st) => { wordsState = st; } }))
       .then(turn)
       // 0.4.10.3: the levers' note index (fed from the store) built now, not by the first request.
       .then(() => { try { if (aio && aio.lv && aio.lv.index) aio.lv.index.allNotes(); } catch { /* lazily then */ } })
@@ -361,7 +365,7 @@ function createMemoryServer({ root, project = "main", readOnly = true, pollMs = 
     handleAny: (m, ctx) => (isReady ? inner.handleAny(m, ctx) : ready.then(() => inner.handleAny(m, ctx))),
   } : inner;
   return {
-    store, tools, rpc, rawRpc, aio, writer, journal, recovery: () => recovery, ready, isReady: () => isReady, autoSplit: autoSplitWorker, structure: structureWorker, archive: archiveWorker,
+    store, tools, rpc, rawRpc, aio, writer, journal, recovery: () => recovery, ready, isReady: () => isReady, searchWords: () => wordsState, autoSplit: autoSplitWorker, structure: structureWorker, archive: archiveWorker,
     close: () => { closed = true; if (warmTimer) { clearImmediate(warmTimer); warmTimer = null; } autoSplitWorker.stop(); structureWorker.stop(); archiveWorker.stop(); if (journal) journal.flush(); store.stop(); if (writer) writer.flushHook(); if (aio) aio.close(); },
   };
 }
@@ -473,6 +477,7 @@ function main(argv = process.argv.slice(2), env = process.env) {
   // (requests meanwhile wait for it, they never fail).
   const srv = createMemoryServer({ root, project: o.project, readOnly: o.readOnly, pollMs: o.pollMs, watch: o.watch, log,
     coreMap, dataDir, indexNote: o.indexNote.length ? o.indexNote : ["MEMORY", "index"], autoSplit, structure, archive, duplicates, searchUsage, archivePenalty,
+    searchWordsFile: env.MEMGLOW_SEARCH_WORDS_FILE !== "0",
     fsync: o.fsync, fsyncMode: fsyncInfo.mode, fileMode: o.fileMode, serveFiles: o.serveFiles, structuredRead: o.structuredRead, leanAnswers: resolveLeanAnswers(o, env), onWrite: o.onWrite, onWriteDelayMs: o.onWriteDelayMs, overwriteDefault: o.overwriteDefault, kebabFilenames: o.kebabFilenames, updatePermalinksOnMove: o.updatePermalinksOnMove,
     // 0.5.4: when BOTH --levers and autoSplit are on, sizeWarning's hint (lib/proxy-levers.js)
     // tells the AI memglow will split the note itself, instead of asking it to call split_plan —
@@ -484,11 +489,17 @@ function main(argv = process.argv.slice(2), env = process.env) {
   srv.ready.then(() => {
     const st = srv.store.stats();
     log(`memglow memory server ${SERVER_VERSION}: ${st.notes} notes indexed from ${root} in ${Date.now() - t0} ms (project "${o.project}", ${o.readOnly ? "read-only" : "read-write, fsync " + fsyncInfo.mode + (fsyncInfo.source !== "default" ? " (" + fsyncInfo.source + ")" : "")}${st.watching ? ", watching" : ""})`);
+    const sw = srv.searchWords();
+    if (sw) log(`memglow memory server: search index — the words of ${sw.hits} note(s) read from the words file, ${sw.misses} tokenised`);
     if (srv.aio) {
       const c = srv.aio.lv && srv.aio.lv.config;
       log(`memglow memory server: all-in-one — levers ${c ? "on (notes index: " + (c.memoryDir || "none") + ", data: " + c.dataDir + ")" : "all off"}, memory rules ${srv.aio.rules ? "on" : "off"}, activity channel "memory-server"`);
     }
   });
+  // Engine loop, round 6: a stop that comes while the words file is being written (a second or so
+  // after the index is ready) waits for it like for a note being written, under the same cap:
+  // a short session would otherwise never leave the file its next start reads.
+  const wordsWritten = () => { const sw = srv.searchWords(); return sw && sw.written ? sw.written.catch(() => 0) : null; };
   if (o.listen) {
     const m = /^(?:\[?([^\]]*)\]?:)?(\d+)$/.exec(o.listen.trim());
     if (!m) { process.stderr.write(`memglow-memory-server: bad --listen "${o.listen}" (expected HOST:PORT)\n`); return 2; }
@@ -507,7 +518,7 @@ function main(argv = process.argv.slice(2), env = process.env) {
       // (a container stop may not leave the whole --shutdown-timeout).
       if (srv.aio) srv.aio.flush();
       server.close();
-      const idle = srv.writer ? srv.writer.idle() : Promise.resolve();
+      const idle = Promise.all([srv.writer ? srv.writer.idle() : null, wordsWritten()]);
       const cap = new Promise((ok) => { const t = setTimeout(ok, o.shutdownTimeoutMs); if (t.unref) t.unref(); });
       Promise.race([idle, cap]).finally(() => { srv.close(); process.exit(0); });
     };
@@ -517,14 +528,14 @@ function main(argv = process.argv.slice(2), env = process.env) {
   // SIGTERM / SIGINT in stdio mode too: pending writes and fsyncs first (0.4.10.6b).
   const stopStdio = () => {
     if (srv.aio) srv.aio.flush(); // 0.4.10.9: savings first, see stop() above
-    const idle = srv.writer ? srv.writer.idle() : Promise.resolve();
+    const idle = Promise.all([srv.writer ? srv.writer.idle() : null, wordsWritten()]);
     const cap = new Promise((ok) => { const t = setTimeout(ok, o.shutdownTimeoutMs); if (t.unref) t.unref(); });
     Promise.race([idle, cap]).finally(() => { srv.close(); process.exit(0); });
   };
   process.on("SIGINT", stopStdio); process.on("SIGTERM", stopStdio);
   // stdin closed: pending writes AND their deferred fsyncs finish first (at most --shutdown-timeout).
   runStdio(srv.rpc, process.stdin, process.stdout, () => {
-    const idle = srv.writer ? srv.writer.idle() : Promise.resolve();
+    const idle = Promise.all([srv.writer ? srv.writer.idle() : null, wordsWritten()]);
     const cap = new Promise((ok) => { const t = setTimeout(ok, o.shutdownTimeoutMs); if (t.unref) t.unref(); });
     Promise.race([idle, cap]).finally(() => { srv.close(); process.exit(0); });
   }, srv.ready);

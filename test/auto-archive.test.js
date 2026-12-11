@@ -224,7 +224,7 @@ test("worker: an auth error stops the scan and is surfaced in status().lastError
   } finally { cleanup(); }
 });
 
-test("oldSectionsTotal: sums only TOP-LEVEL sections (disjoint, never double-counted) whose latest date is <= cutoff", () => {
+test("oldSectionsTotal: sums only TOP-LEVEL sections (disjoint, never double-counted) whose latest date is older than the cutoff", () => {
   const heads = archive.outline("## 2020-01-01 Old\nword ".padEnd(0) + "\n\n### Sub (nested, same old date)\n2020-01-01 too.\n\n## 2026-10-01 Recent\nStill fresh.\n");
   // top-level only: level-2 headings "Old" (old) and "Recent" (not old); the level-3 "Sub" is
   // skipped by the top-level filter (its own old date would otherwise double-count with "Old"'s).
@@ -445,7 +445,7 @@ test("canArchiveSomething agrees with the worker's own checks on every subset (b
   for (let round = 0; round < 400; round++) {
     const heads = Array.from({ length: 1 + rnd(6) }, () => ({ level: 2, text: "x", tokens: rnd(900), date: rnd(3) ? "2026-01-0" + (1 + rnd(9)) : null }));
     const body = 1 + rnd(2500), cut = "2026-01-05", cfg = { minTokens: rnd(2) ? 400 : rnd(600), maxShare: [0.7, 0.5, 1, 0.33][rnd(4)] };
-    const old = heads.filter((x) => x.date && x.date <= cut);
+    const old = heads.filter((x) => x.date && x.date < cut);
     let any = false;
     for (let m = 1; m < 1 << old.length; m++) {
       const sum = old.reduce((s, x, i) => s + ((m >> i) & 1 ? x.tokens : 0), 0);
@@ -472,5 +472,151 @@ test("worker (engine loop, round 5): a note whose only old section is nearly the
     assert.strictEqual(seen.length, 1, "one call, the only one allowed");
     assert.match(seen[0], /"part-old"/, "spent on the note that can be archived from, not on the one that cannot");
     assert.ok(!logs.some((l) => /all-old/.test(l)), "skipped silently, like the size pre-filter");
+  } finally { cleanup(); }
+});
+
+// Engine loop, round 6: the cutoff day is not "older than the cutoff" — the prompt's words, and
+// how the AI reads them (45 of 71 "left" in the production log said so).
+const DAY = 86400000;
+const dayOf = (ts) => { const d = new Date(ts); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+
+test("the cutoff day is not old: oldSectionsTotal and canArchiveSomething leave a section dated on it out", () => {
+  const h = (tokens, date) => ({ level: 2, text: "x", tokens, date });
+  const heads = [h(500, "2026-10-01"), h(450, "2026-09-30"), h(600, null)];
+  assert.strictEqual(archive.oldSectionsTotal(heads, "2026-10-01"), 450);
+  assert.strictEqual(archive.oldSectionsTotal(heads, "2026-10-02"), 950);
+  const cfg = { minTokens: 400, maxShare: 0.7 };
+  assert.strictEqual(archive.canArchiveSomething([h(500, "2026-10-01"), h(500, null)], "2026-10-01", 1000, cfg), false);
+  assert.strictEqual(archive.canArchiveSomething([h(500, "2026-10-01"), h(500, null)], "2026-10-02", 1000, cfg), true);
+});
+
+test("worker (engine loop, round 6): a note is not asked about on the cutoff day of its only old section, and is the day after", async () => {
+  const t0 = Date.parse("2026-12-08T12:00:00");
+  const onCutoff = dayOf(t0 - 60 * DAY);
+  const text = ["---", "title: journal", "theme: project", "---", "",
+    "## Current status", "Still going. " + "word ".repeat(400), "",
+    `## ${onCutoff} Closed incident`, "word ".repeat(500), "",
+  ].join("\n");
+  const cfg = { enabled: true, idleMinutes: 0, includeFolders: ["memory"], provider: "anthropic", apiKeyEnv: "FAKE" };
+  const { srv, cleanup } = makeSrv({ "memory/project/journal.md": text }, cfg);
+  try {
+    let clock = t0;
+    const seen = [], logs = [];
+    const w = archive.createArchiveWorker({
+      store: srv.store, writer: srv.writer, env: { FAKE: "k" }, config: cfg, now: () => clock, log: (l) => logs.push(l),
+      aiRun: async (prompt) => { seen.push(prompt); return { ok: true, text: JSON.stringify({ sections: ["S2"], reason: "closed" }) }; },
+    });
+    assert.deepStrictEqual(await w.scanOnce(), []);
+    assert.strictEqual(seen.length, 0, "the cutoff day: no call");
+    assert.deepStrictEqual(w.recentEvents(0).filter((e) => e.kind !== "inert"), [], "and nothing in the log: not a verdict, not cached");
+    clock = t0 + DAY;
+    const applied = await w.scanOnce();
+    assert.strictEqual(seen.length, 1, "the day after, the section is older than the cutoff: asked");
+    assert.match(seen[0], new RegExp("older than " + dayOf(clock - 60 * DAY)));
+    assert.deepStrictEqual(applied, ["memory/project/journal.md"]);
+    assert.ok(srv.store.resolve("journal-archive"), "and archived");
+  } finally { cleanup(); }
+});
+
+test("worker (engine loop, round 6): a section of the cutoff day that the AI picks anyway is dropped from its choice", async () => {
+  const t0 = Date.parse("2026-12-08T12:00:00");
+  const text = ["---", "title: journal", "theme: project", "---", "",
+    "## Current status", "Still going. " + "word ".repeat(700), "",
+    `## ${dayOf(t0 - 60 * DAY)} On the cutoff`, "edge ".repeat(450), "",
+    `## ${dayOf(t0 - 61 * DAY)} Older`, "past ".repeat(450), "",
+  ].join("\n");
+  const cfg = { enabled: true, idleMinutes: 0, includeFolders: ["memory"], provider: "anthropic", apiKeyEnv: "FAKE" };
+  const { srv, cleanup } = makeSrv({ "memory/project/journal.md": text }, cfg);
+  try {
+    const w = archive.createArchiveWorker({
+      store: srv.store, writer: srv.writer, env: { FAKE: "k" }, config: cfg, now: () => t0,
+      aiRun: async () => ({ ok: true, text: JSON.stringify({ sections: ["S2", "S3"], reason: "both closed" }) }),
+    });
+    assert.deepStrictEqual(await w.scanOnce(), ["memory/project/journal.md"]);
+    const kept = srv.store.resolve("journal").raw, moved = srv.store.resolve("journal-archive").raw;
+    assert.match(kept, /On the cutoff/); assert.doesNotMatch(kept, /## .* Older/);
+    assert.match(moved, /## .* Older/); assert.doesNotMatch(moved, /On the cutoff/);
+  } finally { cleanup(); }
+});
+
+test("worker (engine loop, round 6): a \"left\" recorded on a section's cutoff day by the earlier code is asked again once, then believed", async () => {
+  const t0 = Date.parse("2026-12-08T12:00:00");
+  const text = ["---", "title: journal", "theme: project", "---", "",
+    "## Current status", "Still going. " + "word ".repeat(400), "",
+    `## ${dayOf(t0 - 60 * DAY)} Closed incident`, "word ".repeat(500), "",
+  ].join("\n");
+  const other = text.replace("title: journal", "title: steady").replace(dayOf(t0 - 60 * DAY), "2026-01-15");
+  const cfg = { enabled: true, idleMinutes: 0, includeFolders: ["memory"], provider: "anthropic", apiKeyEnv: "FAKE" };
+  const { srv, cleanup } = makeSrv({ "memory/project/journal.md": text, "memory/project/steady.md": other }, cfg);
+  const dataDir = tmp("memglow-auto-archive-data-");
+  try {
+    // What the earlier code left in the data folder on the cutoff day: the key of the note with
+    // that section counted as old — the key the note has from the next day on.
+    const vc = require("../lib/verdict-cache").createVerdictCache({ dataDir, file: "auto-archive-cache.json", now: () => t0 });
+    const sig = (raw) => archive.outline(raw.split("---\n").slice(2).join("---\n")).filter((h) => h.date).map((h) => h.date + ":" + h.tokens).join(",");
+    vc.set(vc.key(vc.sha1(text), sig(text)), "left");
+    vc.set(vc.key(vc.sha1(other), sig(other)), "left"); // an ordinary "left": its section was long past the cutoff
+    let clock = t0 + DAY;
+    const seen = [];
+    const mk = () => archive.createArchiveWorker({
+      store: srv.store, writer: srv.writer, env: { FAKE: "k" }, config: cfg, dataDir, now: () => clock,
+      aiRun: async (prompt) => { seen.push(prompt); return { ok: true, text: JSON.stringify({ sections: [], reason: "still referenced" }) }; },
+    });
+    await mk().scanOnce();
+    assert.strictEqual(seen.length, 1, "the verdict of the cutoff day is not believed; the ordinary one is");
+    assert.match(seen[0], /"journal"/);
+    clock += DAY;
+    await mk().scanOnce(); // a restart: the new verdict is read from the file
+    assert.strictEqual(seen.length, 1, "asked once: the answer given since is kept");
+  } finally { cleanup(); fs.rmSync(dataDir, { recursive: true, force: true }); }
+});
+
+test("worker (engine loop, round 6): the AI naming a section and one of its own sub-sections archives the section once, instead of failing at every scan", async () => {
+  const text = ["---", "title: build", "theme: project", "---", "",
+    "## Current status", "Still going. " + "word ".repeat(900), "",
+    "## 2020-01-01 Old build", "intro ".repeat(200), "",
+    "### State as of 2020-01-02", "state ".repeat(250), "",
+    "### Undated detail", "detail ".repeat(50), "",
+    "## 2020-02-01 Another old one", "other ".repeat(300), "",
+  ].join("\n");
+  const cfg = { enabled: true, idleMinutes: 0, includeFolders: ["memory"], provider: "anthropic", apiKeyEnv: "FAKE" };
+  const { srv, cleanup } = makeSrv({ "memory/project/build.md": text }, cfg);
+  try {
+    const w = archive.createArchiveWorker({
+      store: srv.store, writer: srv.writer, env: { FAKE: "k" }, config: cfg,
+      aiRun: async () => ({ ok: true, text: JSON.stringify({ sections: ["S3", "S2", "S5"], reason: "closed builds" }) }),
+    });
+    assert.deepStrictEqual(await w.scanOnce(), ["memory/project/build.md"]);
+    const ev = w.recentEvents(0).map((e) => e.kind);
+    assert.ok(ev.includes("archived") && !ev.includes("archive-failed"), ev.join(","));
+    const kept = srv.store.resolve("build").raw, moved = srv.store.resolve("build-archive").raw;
+    for (const h of ["## 2020-01-01 Old build", "### State as of 2020-01-02", "### Undated detail", "## 2020-02-01 Another old one"]) {
+      assert.strictEqual(moved.split(h + "\n").length, 2, `${h}: in the archive, once`);
+      assert.ok(!kept.includes(h), `${h}: gone from the note`);
+    }
+    assert.strictEqual((moved.match(/state /g) || []).length, 250, "the sub-section's lines are moved once, not twice");
+    assert.match(kept, /## Current status/);
+  } finally { cleanup(); }
+});
+
+test("worker (engine loop, round 6): a sub-section named with its parent is counted once against minTokens and maxShare", async () => {
+  // Parent 620 tokens with its sub-section (300 of them): counted twice it was 920 of a body of
+  // about 1300, over maxShare; counted once it is 620, under it.
+  const text = ["---", "title: sizes", "theme: project", "---", "",
+    "## Current status", "Still going. " + "word ".repeat(520), "",
+    "## 2020-01-01 Old build", "intro ".repeat(210), "",
+    "### State as of 2020-01-02", "state ".repeat(200), "",
+  ].join("\n");
+  const cfg = { enabled: true, idleMinutes: 0, includeFolders: ["memory"], provider: "anthropic", apiKeyEnv: "FAKE" };
+  const { srv, cleanup } = makeSrv({ "memory/project/sizes.md": text }, cfg);
+  try {
+    const heads = archive.outline(text.split("---\n").slice(2).join("---\n"));
+    const body = heads[0].tokens + heads[1].tokens;
+    assert.ok((heads[1].tokens + heads[2].tokens) / body > 0.7 && heads[1].tokens / body <= 0.7, JSON.stringify(heads.map((h) => h.tokens)));
+    const w = archive.createArchiveWorker({
+      store: srv.store, writer: srv.writer, env: { FAKE: "k" }, config: cfg,
+      aiRun: async () => ({ ok: true, text: JSON.stringify({ sections: ["S2", "S3"], reason: "closed" }) }),
+    });
+    assert.deepStrictEqual(await w.scanOnce(), ["memory/project/sizes.md"]);
   } finally { cleanup(); }
 });
