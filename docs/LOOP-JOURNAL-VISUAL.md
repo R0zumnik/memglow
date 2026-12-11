@@ -1289,3 +1289,299 @@ amendment. **Mid / far**: unchanged.
 ## Test suite at the end (round 5)
 
 Not run by the loop: it was cut off by the model usage limit after round 5 was committed. The full suite runs on release/0.7.6 instead.
+
+# Round 6 (2026-12-11)
+
+Sixth run, desktop and phone on one branch (`feat/viewer6-loop`, from `release/0.7.6`), the night
+the viewer is deployed on its owner's NAS for the first time: the aim is the first impression of
+a real person who opens it on a laptop and on a phone. So this round starts with a **round 0 as a
+UX designer** — the whole journey, not the list of next ideas — and adds one score to the rubric
+(added, never edited): **first 10 seconds**, 1–5, "does it look finished, and is it clear what to
+do?", judged on the first screen of each landing state with no scroll and no gesture.
+Knowledge-base copy: `~/.memglow/eval/kb-2026-12-07` (573 files; the viewer draws the same 543
+notes and 874 links as before). Screenshots and data:
+`<scratch>/tmp/design/viewer6-loop/` (`base`, `final`). The phone side is in
+`LOOP-JOURNAL-MOBILE.md`, Round 6.
+
+## Round 0 — the journey, looked at fresh
+
+Walked on the baseline (0.7.6, commit cd9ee41), 1280 × 800 and 390 × 844, a new instance and a
+set-up one, then the panel with a week of canned maintenance. Ranked by what a first visitor meets:
+
+1. **A new instance opens on a form, not on a memory.** Step 1 of the set-up is nine full-width
+   rows holding one tick box each: 528 px of list. "Next" sits at y = 796 of an 800 px screen, the
+   graph — the thing the page is for — is wholly under the fold, and a "Back" button shows on the
+   first step, where there is nothing to go back to.
+2. **Once set up, the first visit puts a second form over the graph.** "What are your big
+   themes?" comes up by itself: 480 px between the title and the graph on a laptop (204 px of
+   graph left), 893 px on a phone — the whole first screen, no graph at all.
+3. **What maintenance did overnight has no door, and no sentence.** The panel is reached by the
+   gear, then "Control", sixth button under the sliders. Its first card speaks of the week and
+   draws the last 24 hours as dots on three lanes: which note was touched is three cards down.
+4. **Reading a note starts with scrolling.** A hub's 24 linked-note chips stand between its
+   description and its text: the text begins 840 px into a 552 px panel (phone: 1085 px into a
+   726 px sheet) — not one line of it on the first screen — and it is one grey block, a
+   "## Heading" weighing what a sentence weighs.
+5. **"Live" cannot be seen.** The ring around a note an assistant touches is an 8 px sprite at the
+   opening view (round 5 made its name readable, not the ring).
+6. **The tab is anonymous**: no icon on the viewer page (a grey globe, and a 404 for
+   `/favicon.ico`), though the panel has one.
+
+What already works and was left alone: the landing of a set-up instance (the graph framed whole,
+counters, legend, search, one line of words), the open note's picture, the panel's first card.
+
+## Instruments this round
+
+- `probe.js` — one fresh server, the journey's states in order (set-up pending, themes tile,
+  rest, a hub found), desktop and phone: boxes of what matters (list, "Next", tile, stage, door,
+  chips, where the note's text starts) read from the DOM once the thing is on screen, and the
+  ring's on-screen size read from the scene after a posted "read" event. The first version waited
+  3.5 s instead of waiting for the tile: on this machine (load 6–9, one frame every 4 s) two of
+  its baseline boxes were empty. It now waits for the element; the two boxes were measured again.
+- `panel.js` (round 4's, canned week) for the panel's first screen; `dpass.sh` (dark, Light: rest,
+  mid, far, note open) and the phone rubric (`measure.js`, all phases; `taps3.js`) at the baseline
+  and on the final commit.
+- **Stacked commits, one pass**: the nine changes touch nine different things on screen (a list,
+  a tile, a link, a block of the panel, the chips, the ring, the head of the page, the note's
+  text, a button), so each targeted number can only be moved by its own commit. The targeted
+  numbers were read at the baseline and on the last commit; the fixed rubric likewise. Stated as
+  a limit: a regression seen in the final pass would have needed a bisection — there was none.
+- The baseline pass cost 70 minutes for the desktop states alone (other sessions on the two
+  cores): `serve.sh` got a `pin` file so commits could be stacked while it ran without being
+  served to it.
+
+## Baseline (0.7.6, commit cd9ee41)
+
+| | Value |
+|---|---|
+| Draw calls per frame | idle 654 · mid 645 · far 622 · note open 278 |
+| Own bytes, raw (gzip) | app.js 187.0 kB (59.2) · app.css 54.5 kB (12.5) · control.js 107.3 kB (30.8) · panel.css 37.1 kB (9.0) |
+| Console errors | 0 — rest, note open, Light, new instance, probe |
+| Contrast (DOM text) | 0 / 612 at rest · 0 / 641 note open · same on Light; min 5.34 |
+| Overflow at 1280 · focus · stars | 0 · visible · none |
+| New instance, 1280 × 800: tools list · "Next" · graph on screen | 528 px · y = 796–828 (4 px above the fold) · 0 px (the stage starts at 865); "Back" shown on step 1 |
+| First visit, themes tile: height · graph on screen | 480 px · 204 of 578 px |
+| Door to the panel on the page | none (gear → sixth button) |
+| Panel, first card: the last 24 hours in words | none (dots on three lanes) |
+| A hub found: chips · their height · the text starts at · text on the first screen | 24 · 560 px · 840 px into a 552 px panel · 0 px |
+| Ring around a touched note (sprite, opening view) | 8.4 px, 18–21 px once spread |
+| Tab icon · theme colour | none · none |
+
+Subjective, dark at rest: hierarchy 4.5 · readability 4.5 · coherence 4.5 · next step 5 (round
+5's final scores, confirmed on this run's pictures). Note open 5 / 4.5 / 4.5 / 4.5.
+**First 10 seconds** (new): new instance 2.5 · first visit after set-up 3 · set-up done 4.5 ·
+panel 4.
+
+## Rounds
+
+| # | Change | Target, before → after | Verdict |
+|---|---|---|---|
+| 6.1 | Set-up step 1: the tools three abreast on a computer | list 528 → **171 px**; "Next" y = 796–828 (cut) → **401–433**; graph on the first screen 0 → **330 px** | kept |
+| 6.2 | The themes screen that comes up by itself is one line | tile 480 → **58 px**; graph on screen 204 → **578 px** (all of it); "Choose what to protect" opens the whole form, focus in it | kept |
+| 6.3 | A door to the control panel in the page header | gear + sixth button → **one named link**, 151 × 32, top right; stage top unchanged (101) | kept |
+| 6.4 | Panel: the last 24 hours in words on the first card | 0 → **3 lines, by note, newest first**, above their chart; nothing when nothing changed | kept |
+| 6.5 | A note's linked notes fold to eight chips | chips 24 → **8 + "+ 27 more."**; 560 → 184 px; text starts at 840 → **464 px**; text on the first screen 0 → **88 px** | kept |
+| 6.6 | The ring around a touched note keeps a size on screen | sprite 8.4 → **44 px** appearing, 18–21 → **72–78 px** spread | kept |
+| 6.7 | Tab icon and theme colour on the viewer page | none → the panel's dot; `theme-color` = the page background | kept |
+| 6.8 | A note's titles, quotes and code blocks get their weight | one grey block → bold titles, dim quotes, monospace code; the text unchanged, character for character | kept |
+| 6.9 | A button hidden with `hidden` is hidden | "Back" on step 1: shown → **gone** (and "Remove the key" after the key is removed) | kept |
+| — | A flight cut by a gesture eases out | not done: see below | — |
+| — | Shade and rim light on the sub-theme hubs | not a round: see below | — |
+
+### Round 6.1 — the tools three abreast — KEPT
+
+- **Why**: critique 1. The first thing a new instance shows.
+- **Change** (`app.css`, from 900 px up; one class in `setup.js`): the list is a three-column
+  grid; a ticked tool, which carries its help and its command, takes the whole row
+  (`mg-setup__client--aide`, dense flow so no hole is left beside it). The phone keeps its column.
+- **Measured** (`probe.js`, 1280 × 800): list 528 → 171 px, nine tools on three rows; "Next"
+  796–828 (cut by the fold) → 401–433; the stage starts at 470 instead of 865: 330 px of the
+  graph, its counters, legend and search on the first screen. One tool ticked: its row is
+  1214 px of 1214, list 296 px, graph 305 px. Overflow 0, errors 0. Phone: list 622 → 622 px.
+- **Said as it is**: the "after" server had an activity token and the baseline had none; without
+  a token the step carries one more line (the orange warning) and the same picture reads "Next"
+  at about 440–470 and 292 px of graph (`final/fresh-top0.png`). The list is the same 171 px.
+- **Subjective**: first 10 seconds, new instance 2.5 → 4 (with 6.9).
+- **Lesson**: a list of nine one-word choices is not nine rows. Count the words in a row before
+  giving it the page's width.
+
+### Round 6.2 — the themes screen is one line until asked — KEPT
+
+- **Why**: critique 2, and round 5's idea 2. The candidate said "fold it once the graph is
+  ready": a tile that folds after the reader has started it is a jump. What differs: it is one
+  line from the start when it comes up **by itself**, and whole when it is **asked for**
+  (Settings, step 3 of the set-up, its own button).
+- **Change**: `zonesFolded` / `zonesFoldLine` (pure, tested): the folded tile is its title, one
+  sentence — "5 groups found in your notes: Family, Work, Home, Tech, Archive." — and two
+  buttons, "Choose what to protect" and "Not now". Two new texts, eight languages.
+- **Measured**: tile 480 → 58 px; stage top 596 → 175; graph on screen 204 → 578 px. "Choose…":
+  the whole form (480 px), the focus on its first box. "Not now": tile gone, as before. Errors 0.
+- **Subjective**: first 10 seconds, first visit 3 → 4.5; hierarchy on a new instance 4 → 4.5
+  (round 1's "the first-run tile still pushes the graph down" is closed).
+- **Lesson**: "shown by itself" and "asked for" are two states of one screen; the size that suits
+  a person who clicked is wrong for a person who did not.
+
+### Round 6.3 — a door to the panel — KEPT
+
+- **Why**: critique 3, first half. The morning's question — what did it do overnight? — had its
+  answer two taps and a scroll away, behind a word ("Control") that does not say so.
+- **Change**: a link at the right of the page title, moon + "Control panel" (`control.title`, a
+  text that exists in the eight languages). The button in Settings stays.
+- **Measured**: link 151 × 32 at x = 1113, y = 25; header height 61 → 61; stage top 101 → 101;
+  contrast 0 / 613 failing at rest, dark and Light (the link is the new node); focus ring visible (the `.bn-btn` rule); overflow 0.
+- **Subjective**: next step stays 5; first 10 seconds, set-up done 4.5 → 4.5 (one more thing to
+  do is in view, nothing moved).
+- **Not done**: a live figure on the door ("3 changes last night") — it needs the panel's data
+  on the viewer page; next ideas.
+
+### Round 6.4 — the panel says the last 24 hours — KEPT
+
+- **Why**: critique 3, second half, and the brief's "morning summary".
+- **Change**: `controlNight` (pure, tested): what the workers that are on changed or stumbled on
+  in the last 24 hours — never a pass that changed nothing — newest first, three lines and "and n
+  more" (a link to the workers). Each line: the worker's dot, the time, the existing event
+  sentence with the note's name. Above the 24-hour chart, whose title it becomes. Nothing in 24
+  hours: no block, the chart's own "No maintenance in the last 24 hours." says it. Two new
+  texts, eight languages.
+- **Measured** (`panel.js`, canned week, dark and light, 1280 and 390): the block reads "Last 24
+  hours: 3 changes" and three named lines; first card about 400 → 547 px on a computer (read on
+  the two pictures), still whole on the first screen with the three summary cards under it;
+  overflow 0; tiny text and small targets as before; phone: see the mobile journal.
+- **Subjective** (panel): first 10 seconds 4 → 4.5 — the card answers "this week" in its title
+  and "last night" in words.
+- **Lesson**: a chart of events is a picture of *when*; the morning's question is *what*. Put the
+  words above the picture they explain.
+
+### Round 6.5 — eight chips, then the text — KEPT
+
+- **Why**: critique 4, first half. Measured first: with a hub open not one pixel of the note's
+  text was on the first screen, on either device.
+- **Change**: `liensMontres` (pure, tested): the first eight linked notes and one "+ n more."
+  chip (an existing text); a tap unfolds every linked note in place and moves the focus to the
+  first new chip. The cap of 24 is gone: the count on the chip is what it reveals (35 for this
+  hub). Ten or fewer are simply shown.
+- **Measured** ("The family", 47 links): chips 24 → 9 (8 + the fold); 560 → 184 px; the text
+  starts 840 → 464 px into the 552 px panel; text on the first screen 0 → 88 px. Unfolded: 35
+  chips, focus on a chip. Contrast 0 failing with the note open (0 / 635, dark and Light).
+- **Honest limit**: 88 px is four lines. This hub's description is six lines long; the chips were
+  the part that could give way.
+- **Subjective** (note open): readability 4.5 → 5 with 6.8.
+
+### Round 6.6 — the ring can be seen — KEPT
+
+- **Why**: critique 5, round 5's idea 1 ("give it the floor its name now has").
+- **Change**: `echelleAnneau` (pure, tested), built on the names' `hauteurNom`: the sprite keeps
+  44 px on screen when it appears and 72 px once spread (the ring is 78 % of the sprite: 34 then
+  56 px, a 2 px line). From close its world size is the larger one: nothing changes there.
+- **Measured** (a "read" event posted to the server, the scene read every 0.7 s): sprite 8.4 →
+  44 px appearing; 18–21 → 77–78 px spread (the camera is flying towards the note meanwhile).
+  Draw calls: same objects.
+- **Not shown**: a picture. The ring lives eight seconds and a screenshot here takes sixty
+  (round 5's lesson 4); the number is from the scene. To be looked at on a real screen.
+- **Not done**: the name yielding to a landmark name it covers (second half of the idea).
+
+### Rounds 6.7, 6.8, 6.9 — three small ones, each its own commit
+
+- **6.7** The viewer page declared no icon: it takes the panel's dot (a data URL its policy
+  already allows) and a `theme-color` equal to the page background. Probe: icon no → yes.
+- **6.8** `lignesNote` (pure, tested) cuts a note's text into runs of one kind — title, quote,
+  fenced code, text — and the panel gives each its weight. The marks are kept, the runs joined
+  are the text character for character, every run is a text node or a span holding one: nothing
+  is parsed as HTML. A "#" inside a fenced block is a comment, not a title.
+- **6.9** Found on the baseline's own picture: `.bn-btn { display: inline-flex }` beat the
+  browser's rule for `[hidden]`. One rule. Probe: "Back" box on step 1 → none.
+- **Lesson** (6.9): the defect had been in every wizard picture of five rounds. A fixed pass
+  that measures boxes does not read buttons; read the screen like a person at least once a round.
+
+### Not done
+
+- **A flight cut by a gesture eases out.** Read first: the gesture that cuts the flight is the
+  motion that follows it — the camera continues under the finger from the frame of the cut, so
+  there is no dead stop to soften, except for one wheel notch. And an ease-out is a few frames: at
+  one frame every four seconds here it can be neither seen nor measured. Left for a GPU machine.
+- **Shade and rim light on the sub-theme hubs.** Read first: the hubs are wireframe globes drawn
+  with the basic material (a rim light needs another object or another material), and with a
+  note open they are 7–8 px in radius on screen, where round 5's shade is at 3 % of its strength
+  (it starts at 6 px and is whole at 20). Nothing on screen would change. Not scheduled.
+
+## Final state after round 6 (nine rounds, nine kept)
+
+Final pass on the last code commit (ce8d0f1): `probe.js`, the dark and Light states, the phone rubric
+with every phase, `taps3.js`, the panel with its canned week.
+
+| | Baseline (0.7.6) | Final |
+|---|---|---|
+| Draw calls per frame (idle · mid · far · note open) | 654 · 645 · 622 · 278 | 636 · 651 · 619 · 279 (no object added; the ring's sprite existed) |
+| Own bytes, raw (gzip) | app.js 187.0 (59.2) · app.css 54.5 (12.5) · control.js 107.3 (30.8) · panel.css 37.1 (9.0) kB | 191.1 (60.7) · 57.4 (13.2) · 108.9 (31.3) · 38.1 (9.2) kB — app.js +2.2 %, app.css +5.4 %; the viewer page on the wire ≈ +3.2 kB (+0.5 %) |
+| Console errors | 0 | 0 — every run of the round |
+| Contrast (DOM text) | 0 / 612 at rest · 0 / 641 note open | 0 / 613 · 0 / 635 (fewer chips), dark and Light; min 5.34 |
+| Overflow at 1280 · stars | 0 · none | 0 · none |
+| Focus | visible | not re-run; the new controls take the existing rules (`.bn-btn`, `.mem-lien`, the panel's `:focus-visible`) |
+| New instance, 1280 × 800: tools list · "Next" · graph on the first screen | 528 px · 796–828 (cut) · 0 px | **171 px · 401–433 · 330 px** |
+| "Back" on the first step | shown | **gone** |
+| First visit, themes tile: height · graph on screen | 480 px · 204 px | **58 px · 578 px** (the whole stage) |
+| Door to the panel on the page | none | **a named link in the header** (151 × 32) |
+| Panel, first card: the last 24 hours in words | none | **3 named lines** (and "and n more") |
+| A hub found: chips · the text starts at · text on the first screen | 24 · 840 px · 0 px | **8 and "+ 27 more." · 464 px · 88 px** |
+| Ring around a touched note (sprite, opening view) | 8.4 px, 18–21 px spread | **44 px, 72–78 px spread** |
+| Tab icon · theme colour | none · none | the panel's dot · the page background |
+| Desktop controls (phone rubric's sanity) · HUD tools · panel length | 305 · 468 × 114 · 3 502 px | 306 (the door) · 468 × 114 · 3 502 px |
+
+| Subjective (dark at rest) | Start | End | Why |
+|---|---|---|---|
+| Hierarchy | 4.5 | 4.5 | Unchanged at rest; one quiet link more in the header. |
+| Readability | 4.5 | 4.5 | At rest as before. |
+| Coherence / beauty | 4.5 | 4.5 | Unchanged at rest. |
+| Next step | 5 | 5 | The panel is one click from the first screen. |
+| **First 10 seconds** — new instance | 2.5 | 4 | A compact first step, "Next" in view, no stray "Back", and the memory itself on the first screen. Still a form first. |
+| **First 10 seconds** — first visit after set-up | 3 | 4.5 | The whole graph, and one line that says what was found and what to do about it. |
+| **First 10 seconds** — set-up done | 4.5 | 4.5 | As it was, with its tab icon and the door. |
+| **First 10 seconds** — panel | 4 | 4.5 | The week in the title, last night in words. |
+
+Judged apart — **note open**: 5 / 4.5 / 4.5 / 4.5 → 5 / **5** / 4.5 / 4.5 (the text begins on the
+first screen and has titles). **Light**, **mid**, **far**: unchanged
+(Light re-shot at rest, mid and with the hub open: contrast 0 / 613 and 0 / 635, the fold and the titles on the same dark card). **Reduced motion**: not visited by this round's pass — every change is DOM
+or CSS except the ring, whose size is computed in the same still pass as its name (round 5.9).
+
+## Lessons carried forward (round 6)
+
+1. **Walk the journey before reading the list of ideas.** The five candidates handed to this
+   round were the last round's leftovers — the ring, the tile, a shade, an ease-out. The walk
+   found what a first visitor meets first: a form over the graph, a button that should not be
+   there, no way to the panel. Two of the five candidates turned out to have nothing to show.
+2. **A fixed pass measures boxes; a person reads buttons.** "Back" on step 1 was in every wizard
+   picture since the wizard exists.
+3. **Folded when it comes by itself, whole when asked for**: one screen, two entrances, two sizes.
+4. **Count before folding**: the chips fold only from eleven (a chip that hides one or two chips
+   saves nothing), and the count on the fold is what it reveals — the old silent cap of 24 would
+   have made "+ 16 more" a lie for a note with 47 links.
+5. **An instrument that waits a fixed time measures the machine.** `probe.js` read two empty
+   boxes at 3.5 s. Wait for the thing, then read it (round 1's lesson 3, again).
+6. **When changes do not overlap on screen, stack them and read each one's own number** — nine
+   rounds in the time of two full passes. The price is stated: no per-round regression pass.
+
+## Next ideas (not tried)
+
+1. **A live figure on the door**: "3 changes last night" beside "Control panel" — the viewer page
+   would read the panel's events once.
+2. **The set-up beside the graph on a wide screen**: at 1280 px and more, the wizard in a left
+   column and the graph on the right, so a new instance opens on its memory *and* its first step.
+   On a phone the wizard still hides the graph entirely (list 622 px).
+3. **The open note's description**: six lines for a hub; clamp it to three with "more", so the
+   text starts higher still.
+4. **The ring on a real screen** (44 → 72 px), and the touched note's name yielding to a
+   landmark name it covers.
+5. **The themes form's status line** says "Nothing protected yet: choose and save." over five
+   ticked boxes (first night's remark, still there).
+6. Frame time, start-up and the flight's ease-out on a machine with a GPU.
+
+## Test suite at the end (round 6)
+
+`npm test`, once, on the final tree (the last code commit, ce8d0f1; only the two journals were
+written afterwards): 1234 tests, 1234 pass, 0 fail. Nine tests were added by this round —
+`setup.test.js` (the three-column list, the hidden button), `organisation.test.js` (the folded
+themes screen and its eight languages), `mobile.test.js` (the door, the tab icon), `i18n.test.js`
+(the last 24 hours), `app.test.js` (the chips fold, the ring, the note's text) — and one existing
+assertion was updated (the touched note's name now shares its distance with the ring). The page
+smoke test was run with every change to `public/`. Test servers (ports 4861 and 4852) were
+stopped by PID after every run and checked silent at the end. `CHANGELOG.md` was not touched.

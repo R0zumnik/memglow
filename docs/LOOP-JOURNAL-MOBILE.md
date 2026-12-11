@@ -927,3 +927,196 @@ start-up.
 ## Test suite at the end of round 5
 
 Not run by the loop: it was cut off by the model usage limit after round 5 was committed. The full suite runs on release/0.7.6 instead.
+
+---
+
+# Round 6 (2026-12-11)
+
+Sixth run of the viewer loop, phone and desktop on one branch (`feat/viewer6-loop`, from
+`release/0.7.6`), the night of the first deployment on the owner's NAS: the aim is the first
+impression of a person who opens it on a phone. It starts with a walk through the journey as a
+designer (round 0, told in `LOOP-JOURNAL-VISUAL.md`, Round 6) and adds one score, **first 10
+seconds** (1–5: does it look finished, is it clear what to do?), judged on the first screen with
+no scroll. Same rubric, same instrument (Chromium build 1248, software WebGL, load 6–9 during the
+round), knowledge-base copy `~/.memglow/eval/kb-2026-12-07` (543 notes drawn, 874 links).
+Screenshots and data: `<scratch>/tmp/design/viewer6-loop/` (`base`, `final`).
+
+## What the walk found on a phone
+
+1. **A first visit after the set-up shows a form and no memory.** "What are your big themes?"
+   comes up by itself: 893 px of a 844 px screen. The graph starts under the fold.
+2. **Reading a hub starts with a screen of chips.** 24 linked-note chips of 44 px: 810 px. The
+   note's text begins 1085 px into a 726 px sheet — none of it on the first screen — and reads as
+   one grey block.
+3. **The panel answers "this week", not "last night"**, and from the viewer it is behind the gear.
+4. A new instance: the set-up's first step, nine rows in one column (622 px) — right for a phone;
+   but a "Back" button shows on that first step.
+
+## Baseline (release/0.7.6, commit cd9ee41)
+
+Tap targets 0 / 67 viewer, 0 / 80 wizard, 0 / 24 panel; overflow 0 everywhere (390, 360,
+landscape); viewer text 46 % under 16 px, none under 14; panel 34 % and 1 %, smallest 13 px;
+contrast 0 / 0; errors 0; 8.9 screens (7 525 px), panel 6 975 px; drag, search with the keyboard
+up (6 rows of 44 px, a row opens its note), note scroll, back, sheet actions 7 / 7: pass.
+**The rubric's pinch: passed in a first run (1826 → 685), failed in the full pass (1784 → 1784)**
+— see "The pinch" below. Added to the rubric this round (`probe.js`), with their baseline:
+
+| | Baseline |
+|---|---|
+| First visit, themes tile: height · graph on the first screen | 893 px · 0 px |
+| A hub found: chips · their height · the text starts at · text on the first screen | 24 · 810 px · 1085 px into a 726 px sheet · 0 px |
+| Page header · stage top | 154 px · 194 |
+| Door to the panel on the page | none (gear, then the sheet's sixth button) |
+| Panel, first card: the last 24 hours in words | none |
+| "Back" on the first step of the set-up | shown |
+| First 10 seconds | first visit after set-up 2 · set-up done 4 · panel 4 |
+
+## Rounds
+
+One stack of commits; the desktop side of each is in the visual journal.
+
+| # | Change | Phone: target, before → after | Verdict |
+|---|---|---|---|
+| 6.1 | Set-up step 1: tools three abreast from 900 px | not for the phone: list 622 → 622 px, same picture | kept |
+| 6.2 | The themes screen that comes up by itself is one line | tile 893 → **179 px**; graph on the first screen 0 → **444 px**; both buttons 44 px | kept |
+| 6.3 | A door to the control panel in the page header | none → a **44 × 44 moon** beside the title, its name kept for a screen reader; header 154 → 165 px | kept, cost stated |
+| 6.4 | Panel: the last 24 hours in words | 0 → 3 named lines on the first card, 16 px, starting on the first screen; "and n more" a 44 px target | kept, cost stated |
+| 6.5 | A note's linked notes fold to eight chips | chips 810 → **304 px**; the text starts 1085 → **579 px**; text on the first screen 0 → **146 px**; "+ 27 more." 44 px high | kept |
+| 6.6 | The ring around a touched note keeps 44 px | desktop measure (scene); same code on a phone | kept |
+| 6.7 | Tab icon and theme colour | no icon, no `theme-color` → the panel's dot; the browser bar takes the page background (#06140F) | kept |
+| 6.8 | A note's titles, quotes and code get their weight | one block → bold titles (18.4 px), dim quotes, monospace code; text unchanged | kept |
+| 6.9 | A hidden button is hidden | "Back" on step 1: shown (73 × 44) → gone | kept |
+
+### Round 6.2 — the first visit shows the memory — KEPT
+
+- **Change**: come up by itself, the themes screen is its title, one sentence ("5 groups found
+  in your notes: Family, Work, Home, Tech, Archive.") and two buttons; asked for (Settings,
+  step 3 of the set-up, "Choose what to protect") it is the whole form (`zonesFolded`,
+  `zonesFoldLine`, pure, tested; two texts, eight languages; the sentence is 16 px on a phone).
+- **Measured** (`probe.js`, 390 × 844): tile 893 → 179 px; stage top 1103 → 400; graph on the
+  first screen 0 → 444 px. "Choose what to protect" (224 × 44): the whole form, focus on its
+  first box. "Not now" (89 × 44): tile gone, stage top 205. Overflow 0.
+- **Subjective**: first 10 seconds, first visit 2 → 4.
+
+### Round 6.3 — the panel is one tap away — KEPT
+
+- **Change** (DOOR block, last in `app.css`, phone query): the header's link to the panel is a
+  round 44 px button with a moon, at the right of the title; its text ("Control panel") is
+  clipped, not removed. The sheet's "Control" button stays.
+- **Measured**: 44 × 44 at x = 330, y = 24; tap targets 0 / 68 under 44 px at 390, 360 and in landscape (the door is the new control); overflow 0.
+- **Cost, stated**: the title's row is 44 px instead of 33: header 154 → 165 px, stage top
+  194 → 205. The graph tile (525 px) is still whole on the first screen.
+- **Honest limit**: a moon says "night", not "panel", to someone who has never seen the panel.
+  A word would not fit beside the title at 390 px.
+
+### Round 6.4 — last night, in words — KEPT
+
+- **Change**: the panel's first card lists what was changed in the last 24 hours, newest first,
+  by note (visual journal, 6.4). On a phone: 16 px lines, 14 px times, the "and n more" link a
+  44 px target (same rule as the verdict's link).
+- **Measured** (`panel.js`, canned week, 390 × 844): the block starts at y ≈ 670 of the first
+  screen; overflow 0; small targets 0; panel type and tap numbers of the rubric
+  unchanged — 0 / 24, 34 % under 16 px, smallest 13 px, contrast 0 / 115 (the rubric's panel is not connected to a memory server and shows no such block: its own numbers cannot move).
+- **Cost, stated**: the canned panel is 11 205 → 11 504 px long (+299 px, +2.7 %) when three
+  things changed in 24 hours; +0 when nothing did.
+
+### Round 6.5 — the note's text on the first screen — KEPT
+
+- **Change**: `liensMontres` (pure, tested): eight chips and "+ n more."; a tap unfolds every
+  linked note in place, focus on the first new one.
+- **Measured** ("The family", 47 links, sheet of 726 px): chips 24 → 9; 810 → 304 px; text
+  starts 1085 → 579 px; text on the first screen 0 → 146 px (five lines at 16 px). Unfolded: 35
+  chips, the focus on a chip. The rubric's long note (no links): 16 px, 86 % of the screen,
+  28 lines visible, as before.
+- **Subjective**: readability 4.5 → 5 with 6.8 (a note reads from its first screen, with titles).
+
+## The pinch
+
+The rubric's pinch passed in a first baseline run (1826 → 685), failed in the baseline's full pass
+(1784 → 1784) and passed in the final pass (1945 → 729). Round 5 met the same symptom and named
+a camera flight; that fix is in, so the trigger had to be named again. `pinch.js` on the final
+commit, the pinch as the first touch of the visit: the camera stays at 1784 through all twelve
+samples; the same pinch a moment later, elsewhere: 1784 → 669. The event trace of the first:
+
+- the script had found **no free start point** and used its fallback (195, 300): with the whole
+  memory framed in a 358 px tile, no two points 60 px apart are 26 px clear of every bubble;
+- the first finger therefore came down **on a bubble**; the second finger raised no `start` on
+  the orbit controls, no `change` followed, and the gesture ended with the library's made-up
+  `pointerup` without an id — its end-of-drag signature (visual journal, round 3.4).
+
+So: a pinch whose first finger lands on a bubble drags that bubble and does not zoom. Round 1
+wrote this down as existing behaviour for a scripted gesture; what the trace adds is how likely
+it is on a first visit — the automatic framing packs every note into the tile, and by arithmetic
+(543 bubbles about 5 px wide in a disc some 300 px wide) bubbles cover roughly a sixth of it. Same code on the baseline and on the final commit: not
+caused by this round, not fixed by it (the fix reaches into the vendored drag controls, and this
+round could not have measured it on a real finger). It is next idea 1.
+
+## Desktop 1280 (sanity)
+
+Rubric's desktop phase, baseline and final: 305 → 306 controls (the door), HUD tools 468 × 114, panel
+3 502 px, overflow 0 in both. The desktop states proper are in the visual journal.
+
+## Rubric, start to end of round 6
+
+**Timing was not measured** (no change touches start-up; the machine ran at load 6–9).
+
+| | Baseline (0.7.6) | Final |
+|---|---|---|
+| Tap targets under 44 px | viewer 0 / 67 · wizard 0 / 80 · panel 0 / 24 | 0 / 68 · 0 / 80 · 0 / 24 |
+| Horizontal scroll | 0 everywhere | 0 everywhere |
+| Text under 16 px | viewer 46 %, panel 34 %, smallest 14 and 13 px | unchanged |
+| Inputs under 16 px | 0 | 0 |
+| Contrast | 0 / 0 | 0 / 0 (wizard 0 / 183: "Back" is gone) |
+| Console errors | 0 | 0 |
+| Page length at 390 px | viewer 7 525 px (8.9 screens) · panel 6 975 px | 7 536 px (8.9) · 6 975 px |
+| Page header · stage top | 154 px · 194 | 165 px · 205 (the door's row; the 525 px tile still whole on the first screen) |
+| First visit, themes tile · graph on the first screen | 893 px · 0 px | **179 px · 444 px** |
+| A hub found: chips' height · the text starts at · text on the first screen | 810 px · 1085 px · 0 px | **304 px · 579 px · 146 px** |
+| Door to the panel on the page | none | **44 × 44, beside the title** |
+| Panel, first card: the last 24 hours in words | none | **3 named lines, on the first screen** |
+| "Back" on the first step of the set-up | shown | **gone** |
+| Tab icon · theme colour | none | the dot · #06140F |
+| Pinch (rubric) | fails in the full pass, passes in another run | passes — see "The pinch": the trigger is a bubble under the first finger, on both commits |
+| Drag / search with the keyboard up / note scroll / back / sheet actions 7 of 7 | pass | pass |
+| Taps (`taps3.js`, layout pinned) | — | exact 8 / 8 · 14 px beside 6 / 6 · empty background 3 / 3 · after a real pinch 4 / 4 (as round 5: 8 / 8, 6 / 6, 3 / 3, 4 / 4) |
+| Desktop 1280 | — | 306 controls, same HUD box, same panel |
+
+| Subjective | Baseline | Final | Why |
+|---|---|---|---|
+| Readability | 4.5 | 5 | A hub's text starts on the first screen and has titles; the panel says last night in sentences. |
+| Thumb reach | 4.5 | 4.5 | The new door is at the top right — reach was not its aim; the sheet's button is still under the thumb. |
+| Clarity | 5 | 5 | Unchanged gestures; the first visit says what was found and offers two buttons. |
+| Beauty | 4.5 | 4.5 | The folded tile and the moon are of a piece with the chips; nothing else moved. |
+| **First 10 seconds** — first visit after set-up | 2 | 4 | The memory is on the first screen, under one sentence and two buttons. |
+| **First 10 seconds** — set-up done | 4 | 4 | As it was; the tab and the browser bar are dressed. |
+| **First 10 seconds** — panel | 4 | 4.5 | Week in the title, last night in words on the first screen. |
+
+## Lessons of round 6
+
+1. **Measure "what is on the first screen" as a number of pixels of the thing the page is for**
+   (graph on screen, note text on screen). Both were 0 on a phone and no rubric line said so:
+   tap targets, type and contrast were all perfect on a screen that showed the wrong thing.
+2. **A screen that comes up by itself owes the reader less than one he asked for**: one line and
+   two buttons, the form one tap away.
+3. **State the cost of a door**: 11 px of header. A cost written down is the next round's
+   candidate (round 5's lesson 3).
+4. **A probe that waits a fixed time measures the machine** — two baseline boxes were empty at
+   3.5 s. Wait for the element.
+
+## Next ideas (after round 6)
+
+1. **The set-up on a phone**: step 1 still hides the graph (nine rows, 622 px). Two columns of
+   44 px rows would halve it; or the wizard as a sheet over the graph.
+2. **The door's meaning**: a word under the moon, or the moon with a count ("3") when something
+   changed overnight.
+3. **The open note's description** clamped to three lines with "more".
+4. **Confirm on a real phone**: the folded tile, the door, the ring's 44 px, and — still open
+   from round 5 — a pinch right after opening a note.
+5. Still open: keyboard for the search list, the glow floor on a real OLED screen, panel folding
+   on a connected panel, the foot of the sheet in landscape.
+
+## Test suite at the end of round 6
+
+`npm test`, once, on the final tree (commit ce8d0f1): 1234 tests, 1234 pass, 0 fail. Nine tests were
+added by this round (listed in the visual journal); two are in `mobile.test.js`: the door in the
+header, and the tab icon with its theme colour. `CHANGELOG.md` was not touched.
