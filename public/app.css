@@ -16,7 +16,10 @@ a { color: var(--bn-accent-teal); }
 .mg-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--bn-space-2) var(--bn-space-4); margin: var(--bn-space-2) 0 var(--bn-space-4); }
 .mg-head h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
 .mg-head h1 span { color: var(--bn-accent-teal); }
-.mg-head p { margin: 0; color: var(--bn-ink-dim); font-size: 13px; }
+.mg-head p { margin: 0; flex-basis: 100%; color: var(--bn-ink-dim); font-size: 13px; }
+/* The door to the control panel, at the right of the title. */
+.mg-head__panneau { gap: 6px; align-self: center; margin-left: auto; white-space: nowrap; }
+.mg-head__panneau svg { width: 15px; height: 15px; flex: none; color: var(--bn-accent-teal); }
 .bn-grid { display: grid; gap: var(--bn-space-4); }
 .bn-tile { background: var(--bn-surface-elevated); border: 1px solid var(--bn-line); border-radius: 20px; padding: var(--bn-space-4); }
 .bn-tile--deep { background: #04120F; }
@@ -1045,4 +1048,16 @@ a.bn-btn { text-decoration: none; }
 @media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
   .mem-chip, .mem-icon-btn, .mem-options > summary { background: rgba(4, 18, 15, 0.92); border-color: rgba(234, 244, 240, 0.4); }
   .mem-stage--clair .mem-chip, .mem-stage--clair .mem-icon-btn, .mem-stage--clair .mem-options > summary { background: rgba(255, 255, 255, 0.94); border-color: rgba(16, 36, 31, 0.45); }
+}
+
+/* ==========================================================================
+   DOOR — phone only: the link to the control panel is a 44 px moon beside the title (its name
+   stays for a screen reader), so the title keeps one line and the graph its place.
+   ========================================================================== */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .mg-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .mg-head p { grid-column: 1 / -1; }
+  .mg-head__panneau { position: relative; width: 44px; min-width: 44px; min-height: 44px; padding: 0; }
+  .mg-head__panneau svg { width: 18px; height: 18px; }
+  .mg-head__panneau span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }

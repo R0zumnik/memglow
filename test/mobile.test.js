@@ -366,3 +366,15 @@ test("a gesture takes the camera from a flight in progress (the first pinch of a
   const vendor = read("public/vendor/memglow-graph.js");
   assert.ok(/povPosTween\)===null\|\|[\w$]+===void 0\|\|[\w$]+\.end\(\),\([\w$]+=[\w$]+\.povTgtTween\)===null\|\|[\w$]+===void 0\|\|[\w$]+\.end\(\),![\w$]+\)[\w$]+\([\w$]+\),[\w$]+\([\w$]+\);else/.test(vendor), "library: cameraPosition ends the flights in progress, then sets the position when the duration is 0");
 });
+
+test("the control panel has a door in the page header (a named link; on a phone a 44 px icon that keeps its name)", () => {
+  const html = read("public/index.html");
+  const head = html.split('<header class="mg-head">')[1].split("</header>")[0];
+  assert.match(head, /<a class="bn-btn mg-head__panneau" href="\/panel"><svg [^>]*aria-hidden="true"[^>]*>.*<\/svg><span data-i18n="control\.title">Control panel<\/span><\/a>/);
+  for (const l of ["en", "fr", "de", "es", "pt-BR", "ja", "ko", "zh-CN"]) assert.ok(JSON.parse(read("public/i18n/" + l + ".json"))["control.title"], l);
+  const css = read("public/app.css");
+  const phone = css.split("DOOR — phone only")[1];
+  assert.match(phone, /\.mg-head__panneau \{ position: relative; width: 44px; min-width: 44px; min-height: 44px; padding: 0; \}/);
+  assert.match(phone, /\.mg-head__panneau span \{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect\(0 0 0 0\);/, "the name is clipped, not removed");
+  assert.ok(!/\.mg-head__panneau span \{[^}]*display: none/.test(css));
+});
