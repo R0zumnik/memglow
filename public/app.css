@@ -436,6 +436,11 @@ a { color: var(--bn-accent-teal); }
   border-radius: 10px;
   color: var(--bn-ink);
 }
+/* The note's own titles, quotes and code blocks (app.js, lignesNote). */
+.mem-corps__h { font-weight: 700; color: #FFFFFF; }
+.mem-corps__h1, .mem-corps__h2 { font-size: 1.15em; }
+.mem-corps__quote { color: var(--bn-ink-dim); }
+.mem-corps__code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; color: #BFE9DA; }
 
 .mem-journal__liste {
   list-style: none;

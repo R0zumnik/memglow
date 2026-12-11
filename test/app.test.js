@@ -627,3 +627,29 @@ test("the ring around a note an assistant touches keeps a visible size on screen
   const maj = src.split("function majCibles(t) {")[1].split("\n  }\n")[0];
   assert.match(maj, /o\.anneau\.scale\.setScalar\(echelleAnneau\(r, st\.anneau, dC, tanC, hVue\)\);/);
 });
+
+test("note panel: the note's titles, quotes and code blocks get their weight; the text stays what the file says", () => {
+  const body = "> Imported\n> src\n\n# Title\n\nText a\ntext b\n## S001 - x\n```sh\n# not a title\nls\n```\n#notitle\n#### deep\n";
+  const runs = M.lignesNote(body);
+  assert.strictEqual(runs.map((r) => r.s).join(""), body, "joined, the runs are the text, character for character");
+  assert.deepStrictEqual(runs.map((r) => r.t), ["quote", "text", "h1", "text", "h2", "code", "text", "h3"]);
+  assert.strictEqual(runs[2].s, "# Title\n", "the marks are kept");
+  assert.strictEqual(runs[5].s, "```sh\n# not a title\nls\n```\n", "a # inside a fenced block is a comment");
+  assert.strictEqual(runs[6].s, "#notitle\n", "no space after the #: not a title");
+  assert.strictEqual(runs[7].t, "h3", "deeper titles share the third level");
+  assert.deepStrictEqual(M.lignesNote("# A\n# B"), [{ t: "h1", s: "# A\n" }, { t: "h1", s: "# B" }], "two titles in a row stay two runs");
+  assert.deepStrictEqual(M.lignesNote(""), []);
+  assert.deepStrictEqual(M.lignesNote(null), []);
+  assert.deepStrictEqual(M.lignesNote("plain"), [{ t: "text", s: "plain" }]);
+  assert.deepStrictEqual(M.lignesNote("~~~\n# x").map((r) => r.t), ["code"], "an unclosed block runs to the end");
+  const evil = "# <img src=x onerror=alert(1)>\n<script>x</script>";
+  assert.strictEqual(M.lignesNote(evil).map((r) => r.s).join(""), evil);
+  const fs = require("node:fs"), path = require("node:path");
+  const fn = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8").split("function remplir(f) {")[1].split("\n  }\n")[0];
+  assert.match(fn, /lignesNote\(f\.body\)\.forEach\(function\(run\) \{\s*if \(run\.t === "text"\) \{ corps\.appendChild\(document\.createTextNode\(run\.s\)\); return; \}/);
+  assert.match(fn, /sp\.textContent = run\.s;/);
+  assert.ok(!/innerHTML/.test(fn), "the note is never parsed as HTML");
+  const css = fs.readFileSync(path.join(__dirname, "..", "public", "app.css"), "utf8");
+  assert.match(css, /\.mem-corps__h \{ font-weight: 700; color: #FFFFFF; \}/);
+  assert.match(css, /\.mem-corps__quote \{ color: var\(--bn-ink-dim\); \}/);
+});

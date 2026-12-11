@@ -659,6 +659,30 @@ function liensMontres(total, deplie) {
   return { montres: LIENS_PLIES, reste: total - LIENS_PLIES };
 }
 
+/* Reading a note. Its text is shown as written (Markdown, never interpreted as HTML), and it read
+   as one grey block: a "## Heading" line weighed what a sentence weighs. lignesNote cuts the text
+   into runs of lines of one kind — "h1", "h2", "h3" (a "#" title, its marks kept: the text stays
+   what the file says), "quote" (a "> " line), "code" (inside a fenced block, where a "#" is a
+   comment, not a title) and "text" — so the panel can give each kind its weight. Joining the runs
+   gives the text back, character for character. Pure. */
+function lignesNote(corps) {
+  var lignes = String(corps == null ? "" : corps).split("\n"), runs = [], code = false;
+  for (var i = 0; i < lignes.length; i++) {
+    var l = lignes[i], cloture = /^\s{0,3}(```|~~~)/.test(l), t;
+    if (cloture) { t = "code"; code = !code; }
+    else if (code) t = "code";
+    else {
+      var h = /^(#{1,6})\s+\S/.exec(l);
+      t = h ? "h" + Math.min(3, h[1].length) : /^\s{0,3}>/.test(l) ? "quote" : "text";
+    }
+    var s = l + (i < lignes.length - 1 ? "\n" : "");
+    var d = runs[runs.length - 1];
+    if (d && d.t === t && t !== "h1" && t !== "h2" && t !== "h3") d.s += s;
+    else runs.push({ t: t, s: s });
+  }
+  return runs.filter(function(r) { return r.s !== ""; });
+}
+
 /* A bubble seen from close keeps its theme's colour. The glow adds a blurred copy of every bright
    pixel: around a small bubble that is a halo; inside a bubble wider than the blur it is the
    bubble's own light added once more — green and blue hit the ceiling, and a Family-green hub came
@@ -1425,7 +1449,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, basAstuce, distanceVisee, VISEE_DISTANCE, liensMontres, LIENS_PLIES, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, basAstuce, distanceVisee, VISEE_DISTANCE, liensMontres, LIENS_PLIES, lignesNote, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN, NOM_CIBLE_H, NOM_CIBLE_PX, echelleAnneau, ANNEAU_PX, ANNEAU_PX_PLUS,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
@@ -4098,7 +4122,16 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     }
     var corps = document.getElementById("mem-p-corps");
     if (avecCorps && typeof f.body === "string") {
-      corps.textContent = f.body;
+      // Titles, quotes and code blocks get their weight (lignesNote); every run is a text node or a
+      // span holding one — the note is never parsed as HTML.
+      corps.textContent = "";
+      lignesNote(f.body).forEach(function(run) {
+        if (run.t === "text") { corps.appendChild(document.createTextNode(run.s)); return; }
+        var sp = document.createElement("span");
+        sp.className = "mem-corps__" + (run.t === "quote" || run.t === "code" ? run.t : "h mem-corps__" + run.t);
+        sp.textContent = run.s;
+        corps.appendChild(sp);
+      });
       corps.hidden = false;
     } else {
       corps.textContent = "";
