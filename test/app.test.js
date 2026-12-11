@@ -582,3 +582,27 @@ test("seen from close, the legend and Settings sit on glass and the counters kee
   const before = ratio([169, 201, 191], [255, 255, 255]), after = ratio([169, 201, 191], sur([255, 255, 255], 0.72, [4, 18, 15]));
   assert.ok(before < 2 && after > 4.3, "over a burning bubble: " + before.toFixed(2) + " -> " + after.toFixed(2));
 });
+
+test("note panel: a hub's linked notes fold to eight chips and \"+ n more.\", so its text starts on the first screen", () => {
+  assert.strictEqual(M.LIENS_PLIES, 8);
+  assert.deepStrictEqual(M.liensMontres(47, false), { montres: 8, reste: 39 }, "the count on the chip is what it reveals: no cap of 24");
+  assert.deepStrictEqual(M.liensMontres(47, true), { montres: 47, reste: 0 });
+  assert.deepStrictEqual(M.liensMontres(8, false), { montres: 8, reste: 0 });
+  assert.deepStrictEqual(M.liensMontres(10, false), { montres: 10, reste: 0 }, "a chip that would hide one or two chips is not worth it");
+  assert.deepStrictEqual(M.liensMontres(11, false), { montres: 8, reste: 3 });
+  [0, -1, NaN, undefined].forEach((n) => assert.deepStrictEqual(M.liensMontres(n, false), { montres: 0, reste: 0 }));
+  const fs = require("node:fs"), path = require("node:path");
+  const js = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
+  const fn = js.split("function remplir(f) {")[1].split("\n  }\n")[0];
+  assert.match(fn, /var pli = liensMontres\(voisins\.length, false\);\s*voisins\.slice\(0, pli\.montres\)\.forEach\(puce\);/);
+  assert.match(fn, /plus\.textContent = T\("cost\.moreCount", \{ n: pli\.reste \}\);/, "an existing text, eight languages");
+  assert.match(fn, /plus\.remove\(\);\s*var premiers = voisins\.slice\(pli\.montres\)\.map\(puce\);\s*if \(premiers\[0\] && premiers\[0\]\.focus\) premiers\[0\]\.focus\(\);/, "unfolded in place, the focus on the first new chip");
+  assert.ok(!/voisins\.slice\(0, 24\)/.test(js));
+  // The chip that is not a note: plain ink on the well, readable.
+  const css = fs.readFileSync(path.join(__dirname, "..", "public", "app.css"), "utf8");
+  assert.match(css, /\.mem-lien--plus \{ color: var\(--bn-ink\); border-style: dashed; \}/);
+  const hex = (name) => new RegExp("--" + name + ": (#[0-9A-Fa-f]{6})").exec(css)[1];
+  const lum = (h) => M.luminanceRelative(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+  const ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+  assert.ok(ratio(hex("bn-ink"), hex("bn-surface-well")) >= 7);
+});

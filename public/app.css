@@ -419,6 +419,8 @@ a { color: var(--bn-accent-teal); }
   cursor: pointer;
 }
 .mem-lien::after { content: ""; position: absolute; inset: -6px -2px; }
+/* "+ n more.": not a note — plain ink, dashed. */
+.mem-lien--plus { color: var(--bn-ink); border-style: dashed; }
 .mem-lien:hover { background: var(--bn-chip-bg); border-color: var(--bn-accent-teal); }
 .mem-lien:focus-visible { outline: 2px solid var(--bn-focus, #00696B); outline-offset: 2px; }
 .mem-panneau__corps {

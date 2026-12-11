@@ -647,6 +647,18 @@ function distanceVisee(rayon, tanDemiFov) {
   return Math.max(VISEE_DISTANCE, rayon / (2 * VISEE_PART * tanDemiFov));
 }
 
+/* The note panel's linked notes. A hub's 24 chips stood between its description and its text —
+   nine rows on a computer, a whole screen on a phone — so reading a note began with scrolling.
+   Folded, the panel shows the first LIENS_PLIES and one "+ n more." chip; unfolded, every linked
+   note (the cap of 24 is gone: the count on the chip is what it reveals). One or two more than
+   the fold are simply shown: a chip that hides a single chip saves nothing. Pure. */
+var LIENS_PLIES = 8;
+function liensMontres(total, deplie) {
+  total = total > 0 ? Math.floor(total) : 0;
+  if (deplie || total <= LIENS_PLIES + 2) return { montres: total, reste: 0 };
+  return { montres: LIENS_PLIES, reste: total - LIENS_PLIES };
+}
+
 /* A bubble seen from close keeps its theme's colour. The glow adds a blurred copy of every bright
    pixel: around a small bubble that is a halo; inside a bubble wider than the blur it is the
    bubble's own light added once more — green and blue hit the ceiling, and a Family-green hub came
@@ -1094,6 +1106,7 @@ var EN_APP = {
   "diff.notFound": "Change not found.", "diff.lineWord": { one: "line", other: "lines" },
   "panel.written": "Written {when}",
   "panel.tokens": { one: "≈ {show} token", other: "≈ {show} tokens" },
+  "cost.moreCount": "+ {n} more.",
   "panel.outgoingLinks": { one: "{n} outgoing link", other: "{n} outgoing links" },
   "panel.incoming": "{n} incoming",
   "common.today": "today", "common.yesterday": "yesterday",
@@ -1402,7 +1415,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, basAstuce, distanceVisee, VISEE_DISTANCE, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, basAstuce, distanceVisee, VISEE_DISTANCE, liensMontres, LIENS_PLIES, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN, NOM_CIBLE_H, NOM_CIBLE_PX,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
@@ -4046,7 +4059,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     var voisins = f.outgoing.concat(f.incoming.filter(function(x) {
       return f.outgoing.indexOf(x) < 0;
     }));
-    voisins.slice(0, 24).forEach(function(id) {
+    var puce = function(id) {
       var b = document.createElement("button");
       b.type = "button";
       b.className = "mem-lien";
@@ -4055,7 +4068,23 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         ouvrir(id, true);
       });
       zone.appendChild(b);
-    });
+      return b;
+    };
+    var pli = liensMontres(voisins.length, false);
+    voisins.slice(0, pli.montres).forEach(puce);
+    if (pli.reste) {
+      // "+ n more.": the rest of the linked notes, in place; the focus goes to the first of them.
+      var plus = document.createElement("button");
+      plus.type = "button";
+      plus.className = "mem-lien mem-lien--plus";
+      plus.textContent = T("cost.moreCount", { n: pli.reste });
+      plus.addEventListener("click", function() {
+        plus.remove();
+        var premiers = voisins.slice(pli.montres).map(puce);
+        if (premiers[0] && premiers[0].focus) premiers[0].focus();
+      });
+      zone.appendChild(plus);
+    }
     var corps = document.getElementById("mem-p-corps");
     if (avecCorps && typeof f.body === "string") {
       corps.textContent = f.body;
