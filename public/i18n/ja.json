@@ -586,6 +586,8 @@
   "panel.legendNight": "夜間、22:00〜07:00",
   "panel.legendError": "エラーで停止",
   "panel.stripEmpty": "過去 24 時間にメンテナンスはありません。",
+  "panel.nightTitle": "過去 24 時間: {n} 件の変更",
+  "panel.nightMore": "ほか {n} 件",
   "panel.vitalSaved": "節約したトークン、過去 7 日間",
   "panel.vitalSaved30": "30 日間で ≈ {n}",
   "panel.vitalSavedNone": "節約はまだ測定されていません",

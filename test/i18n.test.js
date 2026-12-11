@@ -659,3 +659,35 @@ test("panel: a worker's last events follow its facts, the spare room sits at the
   assert.ok(m);
   assert.doesNotMatch(m[1], /margin:\s*auto/, "pinned to the bottom, the list left a hole of 126 to 206 px in the middle of the shorter cards");
 });
+
+test("panel: the first screen says the last 24 hours in words — what was changed, newest first, three lines and a count", () => {
+  const T = (k, p) => "[" + k + (p && p.n != null ? ":" + p.n : "") + "]";
+  const ok = controlPage.controlModel(nsData(), NS_NOW);
+  const n = controlPage.controlNight(ok);
+  assert.strictEqual(n.total, 3, "split 00:42, fix 01:18, archived 02:36 — the pass that changed nothing (ai-call) is not a change");
+  assert.deepStrictEqual(n.shown.map((x) => x.w + "/" + x.e.kind), ["archive/archived", "structure/fix", "split/split"], "newest first");
+  assert.strictEqual(n.more, 0);
+  const html = controlPage.controlRenderNight(ok, T, "en");
+  assert.match(html, /^<div class="night"><p class="night__t">\[panel\.nightTitle:3\]<\/p><ul class="night__l"><li>/);
+  assert.ok(html.includes("trip&lt;script&gt;") && !html.includes("<script>"), "a note's name is escaped");
+  assert.ok(!html.includes("night__more"));
+  assert.ok(controlPage.controlRenderHero(ok, T, "en").includes('<div class="strip"><div class="night">'), "above the 24-hour chart, inside the first card");
+  // More than three: the count of the rest, as a link to the workers.
+  const many = nsData();
+  many.events.structure = [0.2, 0.4, 0.6, 0.8, 1.0].map((h) => ({ t: nsIso(h), kind: "fix", note: "n" + h, detail: "R2" }));
+  const m5 = controlPage.controlModel(many, NS_NOW);
+  assert.strictEqual(controlPage.controlNight(m5).total, 7);
+  assert.match(controlPage.controlRenderNight(m5, T, "en"), /<a class="night__more" href="#maintenance">\[panel\.nightMore:4\]<\/a><\/div>$/);
+  // An error is said too, marked; older than 24 hours, or from a worker that is off: not said.
+  const auth = controlPage.controlModel(nsData({ state: "auth" }), NS_NOW);
+  assert.match(controlPage.controlRenderNight(auth, T, "en"), /<li class="night__err">/);
+  const old = nsData(); old.events.autoSplit = [{ t: nsIso(-20), kind: "split", note: "x", detail: "" }]; old.events.structure = []; old.events.archive = [];
+  assert.strictEqual(controlPage.controlNight(controlPage.controlModel(old, NS_NOW)).total, 0);
+  assert.strictEqual(controlPage.controlRenderNight(controlPage.controlModel(old, NS_NOW), T, "en"), "", "nothing in 24 hours: no block (the chart says so)");
+  assert.strictEqual(controlPage.controlRenderNight(controlPage.controlModel(nsData({ state: "off" }), NS_NOW), T, "en"), "");
+  assert.strictEqual(controlPage.controlNight({}).total, 0);
+  // English, real texts.
+  assert.match(controlPage.controlRenderNight(ok, undefined, "en"), /Last 24 hours: 3 changes/);
+  const css = fs.readFileSync(path.join(__dirname, "..", "public", "panel.css"), "utf8");
+  assert.match(css, /\.verdict a, \.night__more \{ display: inline-flex; align-items: center; min-height: 44px;/, "phone: the link is a 44 px target");
+});

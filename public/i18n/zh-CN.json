@@ -586,6 +586,8 @@
   "panel.legendNight": "夜间，22:00 至 07:00",
   "panel.legendError": "因错误停止",
   "panel.stripEmpty": "最近 24 小时没有维护。",
+  "panel.nightTitle": "过去 24 小时：{n} 项更改",
+  "panel.nightMore": "另有 {n} 项",
   "panel.vitalSaved": "节省的令牌，最近 7 天",
   "panel.vitalSaved30": "30 天内 ≈ {n}",
   "panel.vitalSavedNone": "尚未测量到节省",

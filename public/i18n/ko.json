@@ -586,6 +586,8 @@
   "panel.legendNight": "야간, 22:00~07:00",
   "panel.legendError": "오류로 중지됨",
   "panel.stripEmpty": "최근 24시간 동안 유지 관리가 없었습니다.",
+  "panel.nightTitle": "지난 24시간: 변경 {n}건",
+  "panel.nightMore": "외 {n}건",
   "panel.vitalSaved": "절약한 토큰, 최근 7일",
   "panel.vitalSaved30": "30일간 ≈ {n}",
   "panel.vitalSavedNone": "아직 측정된 절약 없음",

@@ -587,6 +587,8 @@
   "panel.legendNight": "Night, 22:00 to 07:00",
   "panel.legendError": "Stopped on an error",
   "panel.stripEmpty": "No maintenance in the last 24 hours.",
+  "panel.nightTitle": { "one": "Last 24 hours: {n} change", "other": "Last 24 hours: {n} changes" },
+  "panel.nightMore": "and {n} more",
   "panel.vitalSaved": "Tokens saved, last 7 days",
   "panel.vitalSaved30": "≈ {n} over 30 days",
   "panel.vitalSavedNone": "No saving measured yet",

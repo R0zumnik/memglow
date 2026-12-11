@@ -159,6 +159,15 @@ button, select, input { font: inherit; color: inherit; }
 .verdict p { color: var(--hero-ink-2); font-size: .9rem; margin-top: 6px; overflow-wrap: anywhere; }
 .verdict a { display: inline-block; margin-top: 10px; color: var(--hero-ink); font-size: .9rem; font-weight: 500; text-underline-offset: 3px; }
 .strip { margin-top: 28px; }
+/* The last 24 hours in words, above their chart: what was done overnight, by name. */
+.night { margin-bottom: 16px; padding-top: 16px; border-top: 1px solid var(--hero-line); }
+.night__t { color: var(--hero-ink-2); font-size: .92rem; }
+.night__l { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font-size: .95rem; color: var(--hero-ink); }
+.night__l li { display: grid; grid-template-columns: 9px minmax(3.4em, max-content) minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.night__l time { color: var(--hero-ink-2); font-size: .86rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.night__l span { overflow-wrap: anywhere; }
+.night__err span { color: var(--hero-crit); }
+.night__more { display: inline-block; margin-top: 8px; color: var(--hero-ink); font-size: .9rem; font-weight: 500; text-underline-offset: 3px; }
 .hero .chartbox { --c-night: var(--hero-night); --c-line: var(--hero-line); --c-ink: var(--hero-ink-2); --c-ink-strong: var(--hero-ink); --c-bg: var(--hero-bg); --crit: var(--hero-crit); }
 .strip__empty { position: absolute; left: 0; right: 0; top: 18px; text-align: center; color: var(--hero-ink-2); font-size: .86rem; pointer-events: none; }
 .strip__legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .82rem; color: var(--hero-ink-2); margin-top: 8px; }
@@ -455,8 +464,9 @@ button, select, input { font: inherit; color: inherit; }
   body, .issue p, .step p, .lever p, .drow p, .worker__desc, .line, .statusline__t span, .werr, .restart, .verdict p,
   .issue h4, .step h4, .confirm { font-size: 16px; }
   .kv, .kv--wide, .field, .caps, .stack__legend, .rank li, .equiv div, .events, .how, .vital__k, .nav a, .toolink, .server,
-  .hero__when, .hero__tally, .hint, .status, .verdict a, .btn, .btn--small, .small { font-size: 15px; }
-  .vital__s, .chip, .ledger__sub, .ledger__rules, .events time, .rank__sub, .lever__save, .strip__legend, .strip__empty, .foot,
+  .hero__when, .hero__tally, .hint, .status, .verdict a, .btn, .btn--small, .small, .night__t, .night__more { font-size: 15px; }
+  .night__l { font-size: 16px; }
+  .vital__s, .chip, .ledger__sub, .ledger__rules, .events time, .night__l time, .rank__sub, .lever__save, .strip__legend, .strip__empty, .foot,
   .btn--tiny, .tip { font-size: 14px; }
   .tag, .ledger__rules .tag, .src, .badge { font-size: 13px; }
   code { font-size: .875em; }
@@ -472,5 +482,5 @@ button, select, input { font: inherit; color: inherit; }
 /* Phone: the one link of the verdict card ("See what is missing") was a 22 px line of text; it is
    now a 44 px target, the text where it was. */
 @media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
-  .verdict a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 2px; }
+  .verdict a, .night__more { display: inline-flex; align-items: center; min-height: 44px; margin-top: 2px; }
 }

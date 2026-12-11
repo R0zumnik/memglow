@@ -586,6 +586,8 @@
   "panel.legendNight": "Noche, de 22:00 a 07:00",
   "panel.legendError": "Detenido por un error",
   "panel.stripEmpty": "Sin mantenimiento en las últimas 24 horas.",
+  "panel.nightTitle": { "one": "Últimas 24 horas: {n} cambio", "other": "Últimas 24 horas: {n} cambios" },
+  "panel.nightMore": "y {n} más",
   "panel.vitalSaved": "Tokens ahorrados, últimos 7 días",
   "panel.vitalSaved30": "≈ {n} en 30 días",
   "panel.vitalSavedNone": "Todavía no se ha medido ningún ahorro",

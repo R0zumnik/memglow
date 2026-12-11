@@ -148,6 +148,8 @@ var EN_CONTROL = {
   "panel.legendNight": "Night, 22:00 to 07:00",
   "panel.legendError": "Stopped on an error",
   "panel.stripEmpty": "No maintenance in the last 24 hours.",
+  "panel.nightTitle": { one: "Last 24 hours: {n} change", other: "Last 24 hours: {n} changes" },
+  "panel.nightMore": "and {n} more",
 
   "panel.vitalSaved": "Tokens saved, last 7 days",
   "panel.vitalSaved30": "≈ {n} over 30 days",
@@ -746,6 +748,30 @@ function cSentence(msg) {
   return /[.!?…]$/.test(s) ? s : s + ".";
 }
 
+var NIGHT_SHOWN = 3;
+/**
+ * The last 24 hours in words — the morning's question, "what did it do overnight?". What the
+ * workers that are on changed or stumbled on (never a pass that changed nothing), newest first:
+ * the first three, and how many more. Pure.
+ */
+function controlNight(m) {
+  var now = (m && m.now) || 0, from = now - 24 * 3600000, all = [];
+  ((m && m.workers) || []).forEach(function (w) {
+    if (!w.on) return;
+    (w.events || []).forEach(function (e) { if (e.cls !== "minor" && e.t >= from && e.t <= now) all.push({ w: w.id, e: e }); });
+  });
+  all.sort(function (a, b) { return b.e.t - a.e.t; });
+  return { total: all.length, shown: all.slice(0, NIGHT_SHOWN), more: Math.max(0, all.length - NIGHT_SHOWN) };
+}
+function controlRenderNight(m, T, lang) {
+  T = T || defaultControlT;
+  var n = controlNight(m);
+  if (!n.total) return "";
+  return '<div class="night"><p class="night__t">' + cEsc(T("panel.nightTitle", { n: n.total })) + '</p><ul class="night__l">' + n.shown.map(function (x) {
+    return '<li' + (x.e.cls === "err" ? ' class="night__err"' : "") + '>' + cDot(x.w) + '<time>' + cEsc(cWhen(x.e.t, m.now, lang)) + '</time><span>' + cEsc(cEventText(x.e, T)) + '</span></li>';
+  }).join("") + '</ul>' + (n.more ? '<a class="night__more" href="#maintenance">' + cEsc(T("panel.nightMore", { n: n.more })) + '</a>' : "") + '</div>';
+}
+
 /** First screen: the one deep card. One sentence, the tally, the verdict, the last 24 hours. */
 function controlRenderHero(m, T, lang) {
   T = T || defaultControlT;
@@ -779,7 +805,7 @@ function controlRenderHero(m, T, lang) {
     : "";
   var strip = "";
   if (m.up && m.anyOn) {
-    strip = '<div class="strip"><div class="chartbox" data-chart="strip"></div><div class="strip__legend">' +
+    strip = '<div class="strip">' + controlRenderNight(m, T, lang) + '<div class="chartbox" data-chart="strip"></div><div class="strip__legend">' +
       m.workers.filter(function (w) { return w.on; }).map(function (w) { return '<span>' + cDot(w.id) + cEsc(T(w.name)) + '</span>'; }).join("") +
       '<span><i class="sw" aria-hidden="true"></i>' + cEsc(T("panel.legendNight")) + '</span>' +
       (m.paused.length ? '<span><i class="ring" aria-hidden="true"></i>' + cEsc(T("panel.legendError")) + '</span>' : "") + '</div></div>';
@@ -1247,7 +1273,7 @@ if (typeof module !== "undefined" && module.exports) {
     cEsc: cEsc, EN_CONTROL: EN_CONTROL, resolveTextControl: resolveTextControl, defaultControlT: defaultControlT,
     controlAgo: controlAgo, controlSourceText: controlSourceText, controlEventClass: controlEventClass, controlModel: controlModel,
     controlLanesSvg: controlLanesSvg, controlLaneGutter: controlLaneGutter, controlSparkSvg: controlSparkSvg, controlMiniBars: controlMiniBars, controlBarsSvg: controlBarsSvg,
-    controlRenderBanner: controlRenderBanner, controlRenderHero: controlRenderHero, controlRenderVitals: controlRenderVitals,
+    controlNight: controlNight, controlRenderNight: controlRenderNight, controlRenderBanner: controlRenderBanner, controlRenderHero: controlRenderHero, controlRenderVitals: controlRenderVitals,
     controlRenderLedger: controlRenderLedger, controlRenderIssues: controlRenderIssues, cIssueDetail: cIssueDetail, cIssueKey: cIssueKey, cIssueOpenId: cIssueOpenId, controlIssuePrompt: controlIssuePrompt, controlRenderSteps: controlRenderSteps, controlRenderWorkers: controlRenderWorkers,
     controlRenderMaintenance: controlRenderMaintenance, controlRenderSavings: controlRenderSavings, controlRenderProvider: controlRenderProvider,
     controlLeverRow: controlLeverRow, controlRenderLevers: controlRenderLevers, controlCollectProxy: controlCollectProxy,
