@@ -30,6 +30,8 @@ var EN_ZONES = {
   "zones.unreachable": "Could not reach memglow: reload the page.", "zones.saving": "Saving…",
   "zones.refused": "memglow refused these values.", "zones.savedReload": "Saved. Reloading to show the new names…",
   "zones.notSaved": "Not saved: {error}",
+  "zones.foldLine": { one: "{n} group found in your notes: {list}.", other: "{n} groups found in your notes: {list}." },
+  "zones.choose": "Choose what to protect",
   "common.reload": "Reload", "common.retry": "Retry",
   "error.connectionLost": "Connection lost. Check your network and retry.",
   "error.unauthorized": "Unauthorized. Reload the page to sign in again.",
@@ -103,6 +105,23 @@ function zonesRender(z, T, current) {
   }).join("") + '</ul>';
 }
 
+/**
+ * The folded screen's one line: how many groups hold notes, and their names ("5 groups found in
+ * your notes: Family, Work, Home, Tech, Archive."). Plain text — the caller sets it as textContent.
+ */
+function zonesFoldLine(z, T) {
+  T = T || defaultZonesT;
+  var themes = ((z && z.themes) || []).filter(function (t) { return t.notes > 0; });
+  if (!themes.length) themes = (z && z.themes) || [];
+  return T("zones.foldLine", { n: themes.length, list: themes.map(function (t) { return t.label; }).join(", ") });
+}
+/**
+ * Folded or whole? Folded only when the screen came up by itself (a first visit, nothing defined
+ * yet): there it sat between the title and the graph and left a third of the graph on a laptop.
+ * Asked for — Settings, step 3 of the set-up, "Choose what to protect" — it is whole.
+ */
+function zonesFolded(asked, defined) { return !asked && !defined; }
+
 /** What the form sends: { protected: [ids], labels: { id: label } } (labels that differ from the default). */
 function zonesCollect(boxes, inputs) {
   var out = { protected: [], labels: {} };
@@ -116,7 +135,7 @@ function zonesCollect(boxes, inputs) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { zEsc: zEsc, zonesRender: zonesRender, zonesCollect: zonesCollect, EN_ZONES: EN_ZONES, resolveTextZones: resolveTextZones, defaultZonesT: defaultZonesT, mgBannerKind: mgBannerKind, mgErrorBanner: mgErrorBanner, mgClearBanner: mgClearBanner };
+  module.exports = { zEsc: zEsc, zonesRender: zonesRender, zonesCollect: zonesCollect, zonesFoldLine: zonesFoldLine, zonesFolded: zonesFolded, EN_ZONES: EN_ZONES, resolveTextZones: resolveTextZones, defaultZonesT: defaultZonesT, mgBannerKind: mgBannerKind, mgErrorBanner: mgErrorBanner, mgClearBanner: mgClearBanner };
 }
 
 (function () {
@@ -129,6 +148,8 @@ if (typeof module !== "undefined" && module.exports) {
   var body = document.getElementById("mg-zones-body");
   var status = document.getElementById("mg-zones-status");
   var later = document.getElementById("mg-zones-later");
+  var pli = document.getElementById("mg-zones-pli"), pliTexte = document.getElementById("mg-zones-pli-texte");
+  var choisir = document.getElementById("mg-zones-choisir"), pliLater = document.getElementById("mg-zones-pli-later");
   var open = document.getElementById("mem-zones");
   var LATER_KEY = "memglow.zonesLater";
   var T = defaultZonesT;
@@ -140,6 +161,12 @@ if (typeof module !== "undefined" && module.exports) {
     lastStatus = [key, params, bad];
     status.textContent = T(key, params);
     status.className = "mg-zones__status" + (bad ? " mg-zones__status--bad" : "");
+  }
+  /** One line (the screen came up by itself) or the whole form. */
+  function plier(oui) {
+    root.classList.toggle("mg-zones--plie", !!oui);
+    if (pli) pli.hidden = !oui;
+    if (oui && pliTexte && last) pliTexte.textContent = zonesFoldLine(last, T);
   }
   function load(show) {
     return fetch(api, { credentials: "same-origin" }).then(function (r) {
@@ -155,11 +182,12 @@ if (typeof module !== "undefined" && module.exports) {
       var setupPending = false;
       try { setupPending = JSON.parse(document.getElementById("memglow-config").textContent).setupPending === true; } catch (e) { setupPending = false; }
       if (show || (!z.defined && !postponed && !setupPending)) {
+        plier(zonesFolded(show, z.defined));
         root.hidden = false;
         say(z.defined ? (z.source === "config" ? "zones.statusConfig" : "zones.statusSaved") : "zones.statusNone", null, false);
       }
     }).catch(function (e) {
-      if (show) { root.hidden = false; say("zones.unreachable", null, true); }
+      if (show) { plier(false); root.hidden = false; say("zones.unreachable", null, true); }
       // A confirmed auth failure also blocks every other request on the page, so it gets the
       // global banner even on the silent background check (show=false, the very first load before
       // the user ever opens "Protected groups") — a plain network hiccup there stays quiet: nothing
@@ -194,10 +222,17 @@ if (typeof module !== "undefined" && module.exports) {
       if (mgBannerKind(err) === "auth") mgErrorBanner(banner, "auth", T);
     });
   });
-  later.addEventListener("click", function () {
+  function plusTard() {
     try { window.sessionStorage.setItem(LATER_KEY, "1"); } catch (e) { /* private mode */ }
     root.hidden = true;
     document.dispatchEvent(new CustomEvent("memglow:zones-done"));
+  }
+  later.addEventListener("click", plusTard);
+  if (pliLater) pliLater.addEventListener("click", plusTard);
+  if (choisir) choisir.addEventListener("click", function () {
+    plier(false);
+    var premier = form.querySelector("input");
+    if (premier && premier.focus) premier.focus();
   });
   // Step 3 of the first-run set-up (public/setup.js).
   document.addEventListener("memglow:zones-open", function () {
@@ -210,6 +245,7 @@ if (typeof module !== "undefined" && module.exports) {
   document.addEventListener("memglow:language", function () {
     if (last) body.innerHTML = zonesRender(last, T, formState());
     if (lastStatus) say(lastStatus[0], lastStatus[1], lastStatus[2]);
+    if (pli && !pli.hidden && pliTexte && last) pliTexte.textContent = zonesFoldLine(last, T);
   });
   load(false);
 })();

@@ -554,3 +554,28 @@ test("proxy: index warning (config) on a read of a too-large index note, once pe
   assert.deepStrictEqual(off.map((c) => c.text), ["index text"]);
   assert.strictEqual(L.proxyConfig({ MEMGLOW_HOME: path.join(root, "none") }).indexWarning, false);
 });
+
+test("zones screen come up by itself is one line (groups by name, two buttons); asked for, it is whole", () => {
+  const z = require("../public/zones.js");
+  assert.strictEqual(z.zonesFolded(false, false), true, "first visit, nothing defined: one line");
+  assert.strictEqual(z.zonesFolded(true, false), false, "Settings, step 3 of the set-up: the whole form");
+  assert.strictEqual(z.zonesFolded(false, true), false);
+  const themes = [{ id: "family", label: "Family", notes: 36 }, { id: "work", label: "<b>Work</b>", notes: 56 }, { id: "empty", label: "Empty", notes: 0 }];
+  assert.strictEqual(z.zonesFoldLine({ themes }), "2 groups found in your notes: Family, <b>Work</b>.", "plain text (set as textContent), empty groups left out");
+  assert.strictEqual(z.zonesFoldLine({ themes: themes.slice(0, 1) }), "1 group found in your notes: Family.");
+  assert.strictEqual(z.zonesFoldLine({ themes: themes.slice(2) }), "1 group found in your notes: Empty.", "nothing holds notes: every group is named");
+  const js = fs.readFileSync(path.join(__dirname, "..", "public", "zones.js"), "utf8");
+  assert.match(js, /pliTexte\.textContent = zonesFoldLine\(last, T\)/, "never innerHTML");
+  assert.match(js, /plier\(zonesFolded\(show, z\.defined\)\);\s*root\.hidden = false;/);
+  const html = fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8");
+  assert.match(html, /id="mg-zones-pli" hidden>[\s\S]*id="mg-zones-choisir" data-i18n="zones\.choose"[\s\S]*id="mg-zones-pli-later" data-i18n="zones\.later"/);
+  const css = fs.readFileSync(path.join(__dirname, "..", "public", "app.css"), "utf8");
+  assert.match(css, /\.mg-zones--plie:not\(\[hidden\]\) \{ display: flex;/, "\"Not now\" still hides the folded tile");
+  assert.match(css, /\.mg-zones--plie \.mg-cost__sub, \.mg-zones--plie form \{ display: none; \}/);
+  // Eight languages carry the two new texts.
+  for (const l of ["en", "fr", "de", "es", "pt-BR", "ja", "ko", "zh-CN"]) {
+    const d = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "public", "i18n", l + ".json"), "utf8"));
+    const line = typeof d["zones.foldLine"] === "string" ? d["zones.foldLine"] : d["zones.foldLine"].other;
+    assert.ok(line.includes("{n}") && line.includes("{list}") && d["zones.choose"], l);
+  }
+});

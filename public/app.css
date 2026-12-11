@@ -831,6 +831,14 @@ a { color: var(--bn-accent-teal); }
 .mg-zones__row:first-child { border-top: 0; }
 .mg-zones__check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; min-height: 32px; }
 .mg-zones__label { min-width: 0; flex: 1 1 160px; max-width: 260px; min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--bn-line); background: var(--bn-surface); color: var(--bn-ink); font: inherit; font-size: 13px; }
+/* Come up by itself at a first visit (public/zones.js), the screen is one line — the groups by name
+   and two buttons — instead of a form that left a third of the graph on a laptop. */
+.mg-zones--plie:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px var(--bn-space-4); padding-block: var(--bn-space-3); }
+.mg-zones--plie .mg-cost__head { margin: 0; }
+.mg-zones--plie .mg-cost__sub, .mg-zones--plie form { display: none; }
+.mg-zones__pli:not([hidden]) { display: contents; }
+.mg-zones__pli-texte { margin: 0; flex: 1 1 320px; min-width: 0; font-size: 13px; color: var(--bn-ink); overflow-wrap: anywhere; }
+.mg-zones--plie .mg-zones__btns { margin: 0; }
 @media (max-width: 900px) { .mg-cost__grid--two { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---- First-run set-up and Settings → AI settings (public/setup.js) ---- */
@@ -919,7 +927,7 @@ a.bn-btn { text-decoration: none; }
   body { font-size: 16px; }
   .mem-journal__liste li, .mg-cost__share-text, .mg-ai__title,
   .mg-cost__row, .mg-cost__empty, .mg-cost__alert, .mg-cost__org-msg, .mg-banner__msg, .mem-options__corps,
-  .mg-ai__msg, .mg-ai__notes, .mg-ai__status, .mg-zones__status, .mg-zones__check, .mg-setup__check, .mg-setup__field,
+  .mg-ai__msg, .mg-ai__notes, .mg-ai__status, .mg-zones__status, .mg-zones__pli-texte, .mg-zones__check, .mg-setup__check, .mg-setup__field,
   .mg-arch__row, .mg-arch__gain, .mg-ai__gain, .mg-ai__moved, .mg-ai__recent, .mg-ai__dest { font-size: 16px; }
   .mg-head p, .bn-btn, .mem-hud__stat, .mem-options > summary, .mem-bulle, .mg-cost__block figcaption, .mg-cost__num,
   .mg-cost__table, .mg-ai__file summary { font-size: 15px; }

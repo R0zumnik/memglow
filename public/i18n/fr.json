@@ -229,6 +229,8 @@
   "zones.intro": "Voici les grands groupes de ta mémoire, trouvés dans tes dossiers et dans la clé « theme: » de tes notes. Coche ceux à protéger : l’assistant de memglow ne déplacera jamais une note vers un groupe protégé ou hors de celui-ci, ne créera jamais de note dans un autre groupe et ne modifiera jamais leur ligne « theme ». Tu peux aussi renommer l’affichage d’un groupe — tes notes ne sont pas modifiées. Modifiable plus tard dans Réglages → Groupes protégés.",
   "zones.save": "Enregistrer",
   "zones.later": "Pas maintenant",
+  "zones.foldLine": { "one": "{n} groupe trouvé dans tes notes : {list}.", "other": "{n} groupes trouvés dans tes notes : {list}." },
+  "zones.choose": "Choisir quoi protéger",
   "zones.none": "Aucun groupe n’est configuré.",
   "zones.protect": "Protéger",
   "zones.notesCount": { "one": "{n} note", "other": "{n} notes" },

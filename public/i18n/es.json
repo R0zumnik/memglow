@@ -229,6 +229,8 @@
   "zones.intro": "Estos son los grandes grupos de su memoria, encontrados en sus carpetas y en la clave «theme:» de sus notas. Marque los que quiera proteger: el asistente de memglow nunca moverá una nota hacia un grupo protegido ni fuera de él, nunca creará una nota en otro grupo y nunca cambiará su línea «theme». También puede cambiar el nombre con el que se muestra un grupo — sus notas no se modifican. Puede cambiarlo más tarde en Ajustes → Grupos protegidos.",
   "zones.save": "Guardar",
   "zones.later": "Ahora no",
+  "zones.foldLine": { "one": "{n} grupo encontrado en sus notas: {list}.", "other": "{n} grupos encontrados en sus notas: {list}." },
+  "zones.choose": "Elegir qué proteger",
   "zones.none": "No hay ningún grupo configurado.",
   "zones.protect": "Proteger",
   "zones.notesCount": { "one": "{n} nota", "other": "{n} notas" },

@@ -229,6 +229,8 @@
   "zones.intro": "Das sind die großen Gruppen Ihres Gedächtnisses, gefunden in Ihren Ordnern und im Schlüssel „theme:“ Ihrer Notizen. Haken Sie die zu schützenden an: Der Assistent von memglow verschiebt nie eine Notiz in eine geschützte Gruppe hinein oder aus ihr heraus, legt nie eine Notiz in einer anderen Gruppe an und ändert nie ihre Zeile „theme“. Sie können auch umbenennen, wie eine Gruppe angezeigt wird — Ihre Notizen bleiben unverändert. Später änderbar unter Einstellungen → Geschützte Gruppen.",
   "zones.save": "Speichern",
   "zones.later": "Nicht jetzt",
+  "zones.foldLine": { "one": "{n} Gruppe in Ihren Notizen gefunden: {list}.", "other": "{n} Gruppen in Ihren Notizen gefunden: {list}." },
+  "zones.choose": "Schutz auswählen",
   "zones.none": "Keine Gruppe ist konfiguriert.",
   "zones.protect": "Schützen",
   "zones.notesCount": { "one": "{n} Notiz", "other": "{n} Notizen" },
