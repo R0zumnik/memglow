@@ -27,6 +27,9 @@ a { color: var(--bn-accent-teal); }
 .bn-title { margin: 0 0 var(--bn-space-2); font-size: 18px; }
 .bn-title--sm { font-size: 16px; }
 .bn-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--bn-line); background: var(--bn-chip-bg); color: var(--bn-ink); font: inherit; font-size: 13px; cursor: pointer; }
+/* A button taken away with the `hidden` attribute is taken away: `display: inline-flex` above beat
+   the browser's own rule, so "Back" showed on the first step of the set-up, where there is no back. */
+.bn-btn[hidden] { display: none; }
 .bn-btn:hover { border-color: var(--bn-accent-teal); }
 .bn-btn:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--bn-focus); outline-offset: 2px; }
 .mg-foot { margin: var(--bn-space-4) 0; color: var(--bn-ink-dim); font-size: 12px; text-align: center; }

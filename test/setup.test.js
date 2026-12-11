@@ -884,3 +884,12 @@ test("set-up step 1 on a computer: the tools sit three abreast, a ticked tool (h
   // The phone keeps its single column: the grid rule lives in no phone block.
   css.split("@media (max-width: 640px)").slice(1).forEach((b) => assert.ok(!/mg-setup__clients\s*\{[^}]*grid-template-columns/.test(b.split("\n}")[0])));
 });
+
+test("a button hidden with the hidden attribute is hidden (no \"Back\" on the first step of the set-up)", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "public", "app.css"), "utf8");
+  const base = css.indexOf(".bn-btn { display: inline-flex;"), gone = css.indexOf(".bn-btn[hidden] { display: none; }");
+  assert.ok(base >= 0 && gone > base, "the rule exists, after the one that sets display");
+  // .bn-btn[hidden] (class + attribute) outweighs every plain .bn-btn rule, wherever it is written.
+  const js = fs.readFileSync(path.join(__dirname, "..", "public", "setup.js"), "utf8");
+  assert.match(js, /el\("mg-setup-back"\)\.hidden = step === 1;/, "the first step hides Back through that attribute");
+});
