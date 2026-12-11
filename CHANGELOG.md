@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.7 (unreleased)
+## 0.7.7 — 2026-12-11
 
 Two improvement loops on 0.7.6 (search engine and workers; viewer on desktop and phone), then an
 independent review of the merged branch. Journals: `docs/LOOP-JOURNAL-{ENGINE,VISUAL,MOBILE}.md`,
