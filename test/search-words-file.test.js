@@ -205,3 +205,29 @@ test("words file: the memory server keeps it in its data folder, and only there"
     assert.deepStrictEqual(listing(), notesBefore, "nothing is written in the notes folder");
   } finally { k.close(); }
 });
+
+test("words file: a server stopped right after its first answer still leaves the file (the stop waits for the write)", async () => {
+  const { spawn } = require("child_process");
+  const k = kb(30);
+  const data = path.join(k.dir, "data");
+  fs.mkdirSync(data);
+  const once = () => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [path.join(__dirname, "..", "memory-server", "memglow-memory-server.js"), "--root", k.root],
+      { env: { ...process.env, MEMGLOW_DATA_DIR: data, MEMGLOW_CONFIG: path.join(k.dir, "none.json") }, stdio: ["pipe", "pipe", "pipe"] });
+    let out = "", err = "";
+    child.stdout.on("data", (d) => { out += d; });
+    child.stderr.on("data", (d) => { err += d; });
+    child.on("error", reject);
+    child.on("exit", (code) => resolve({ code, out, err }));
+    child.stdin.end(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "search_notes", arguments: { query: "twins", output_format: "json" } } }) + "\n");
+  });
+  try {
+    const first = await once();
+    assert.strictEqual(first.code, 0, first.err);
+    assert.match(first.err, /the words of 0 note\(s\) read from the words file, \d+ tokenised/);
+    assert.deepStrictEqual(fs.readdirSync(data).filter((f) => f.startsWith("search-words")), ["search-words.bin"], "written, and no temporary file left");
+    const second = await once();
+    assert.match(second.err, /the words of \d+ note\(s\) read from the words file, 0 tokenised/);
+    assert.strictEqual(second.out, first.out, "the same answer, byte for byte");
+  } finally { k.close(); }
+});

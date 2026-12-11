@@ -496,6 +496,10 @@ function main(argv = process.argv.slice(2), env = process.env) {
       log(`memglow memory server: all-in-one — levers ${c ? "on (notes index: " + (c.memoryDir || "none") + ", data: " + c.dataDir + ")" : "all off"}, memory rules ${srv.aio.rules ? "on" : "off"}, activity channel "memory-server"`);
     }
   });
+  // Engine loop, round 6: a stop that comes while the words file is being written (a second or so
+  // after the index is ready) waits for it like for a note being written, under the same cap:
+  // a short session would otherwise never leave the file its next start reads.
+  const wordsWritten = () => { const sw = srv.searchWords(); return sw && sw.written ? sw.written.catch(() => 0) : null; };
   if (o.listen) {
     const m = /^(?:\[?([^\]]*)\]?:)?(\d+)$/.exec(o.listen.trim());
     if (!m) { process.stderr.write(`memglow-memory-server: bad --listen "${o.listen}" (expected HOST:PORT)\n`); return 2; }
@@ -514,7 +518,7 @@ function main(argv = process.argv.slice(2), env = process.env) {
       // (a container stop may not leave the whole --shutdown-timeout).
       if (srv.aio) srv.aio.flush();
       server.close();
-      const idle = srv.writer ? srv.writer.idle() : Promise.resolve();
+      const idle = Promise.all([srv.writer ? srv.writer.idle() : null, wordsWritten()]);
       const cap = new Promise((ok) => { const t = setTimeout(ok, o.shutdownTimeoutMs); if (t.unref) t.unref(); });
       Promise.race([idle, cap]).finally(() => { srv.close(); process.exit(0); });
     };
@@ -524,14 +528,14 @@ function main(argv = process.argv.slice(2), env = process.env) {
   // SIGTERM / SIGINT in stdio mode too: pending writes and fsyncs first (0.4.10.6b).
   const stopStdio = () => {
     if (srv.aio) srv.aio.flush(); // 0.4.10.9: savings first, see stop() above
-    const idle = srv.writer ? srv.writer.idle() : Promise.resolve();
+    const idle = Promise.all([srv.writer ? srv.writer.idle() : null, wordsWritten()]);
     const cap = new Promise((ok) => { const t = setTimeout(ok, o.shutdownTimeoutMs); if (t.unref) t.unref(); });
     Promise.race([idle, cap]).finally(() => { srv.close(); process.exit(0); });
   };
   process.on("SIGINT", stopStdio); process.on("SIGTERM", stopStdio);
   // stdin closed: pending writes AND their deferred fsyncs finish first (at most --shutdown-timeout).
   runStdio(srv.rpc, process.stdin, process.stdout, () => {
-    const idle = srv.writer ? srv.writer.idle() : Promise.resolve();
+    const idle = Promise.all([srv.writer ? srv.writer.idle() : null, wordsWritten()]);
     const cap = new Promise((ok) => { const t = setTimeout(ok, o.shutdownTimeoutMs); if (t.unref) t.unref(); });
     Promise.race([idle, cap]).finally(() => { srv.close(); process.exit(0); });
   }, srv.ready);
