@@ -571,6 +571,36 @@ test("worker (engine loop, round 6): a \"left\" recorded on a section's cutoff d
   } finally { cleanup(); fs.rmSync(dataDir, { recursive: true, force: true }); }
 });
 
+test("worker (0.7.7 review): a \"left\" given by the present code is believed on a second scan of the same day, and with a sub-section dated on that cutoff", async () => {
+  const t0 = Date.parse("2026-12-08T12:00:00");
+  const text = ["---", "title: journal", "theme: project", "---", "",
+    "## Current status", "Still going. " + "word ".repeat(400), "",
+    `### ${dayOf(t0 - 60 * DAY)} A dated sub-entry`, "word ".repeat(50), "",
+    "## 2026-01-15 Closed incident", "word ".repeat(500), "",
+  ].join("\n");
+  // A top-level section on the cutoff day itself, beside one long past it.
+  const edge = text.replace("title: journal", "title: edge").replace("### " + dayOf(t0 - 60 * DAY), "## " + dayOf(t0 - 60 * DAY));
+  const cfg = { enabled: true, idleMinutes: 0, includeFolders: ["memory"], provider: "anthropic", apiKeyEnv: "FAKE" };
+  const { srv, cleanup } = makeSrv({ "memory/project/journal.md": text, "memory/project/edge.md": edge }, cfg);
+  const dataDir = tmp("memglow-auto-archive-data-");
+  try {
+    let clock = t0;
+    const seen = [];
+    const mk = () => archive.createArchiveWorker({
+      store: srv.store, writer: srv.writer, env: { FAKE: "k" }, config: cfg, dataDir, now: () => clock,
+      aiRun: async (prompt) => { seen.push(prompt); return { ok: true, text: JSON.stringify({ sections: [], reason: "still referenced" }) }; },
+    });
+    const w = mk(); await w.scanOnce(); w.stop();
+    assert.strictEqual(seen.length, 2, "both asked once");
+    const w2 = mk(); await w2.scanOnce(); w2.stop();
+    assert.strictEqual(seen.length, 2, "the same day again (a restart): both verdicts are kept");
+    clock = t0 + DAY;
+    const w3 = mk(); await w3.scanOnce(); w3.stop();
+    assert.strictEqual(seen.length, 3, "the day after: only the note whose top-level section became old is asked again");
+    assert.match(seen[2], /"edge"/);
+  } finally { cleanup(); fs.rmSync(dataDir, { recursive: true, force: true }); }
+});
+
 test("worker (engine loop, round 6): the AI naming a section and one of its own sub-sections archives the section once, instead of failing at every scan", async () => {
   const text = ["---", "title: build", "theme: project", "---", "",
     "## Current status", "Still going. " + "word ".repeat(900), "",
