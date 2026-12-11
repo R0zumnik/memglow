@@ -1,10 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.7.7 (unreleased)
+
+Two improvement loops on 0.7.6 (search engine and workers; viewer on desktop and phone), then an
+independent review of the merged branch. Journals: `docs/LOOP-JOURNAL-{ENGINE,VISUAL,MOBILE}.md`,
+"Round 6". Search ranking is unchanged: every rank, score and excerpt is identical to 0.7.6
+(`memglow eval` on the private set; the gate passes, no regression).
 
 ### Engine loop (docs/LOOP-JOURNAL-ENGINE.md, "Round 6")
-
-Search ranking is unchanged: every rank, score and excerpt is identical to 0.7.6.
 
 - **A faster start: the words of the notes are kept in the data folder** (`search-words.bin`).
   A note that has not changed gets its words from the file instead of being cut into words
@@ -21,6 +24,36 @@ Search ranking is unchanged: every rank, score and excerpt is identical to 0.7.6
 - **A section the AI names together with one of its own sub-sections is archived once**; it
   used to fail ("overlaps a section already chosen") and, a failure not being cached, to be
   asked again at every scan.
+
+### Viewer loop (docs/LOOP-JOURNAL-VISUAL.md and LOOP-JOURNAL-MOBILE.md, "Round 6")
+
+- **Set-up, step 1, on a computer: the tools sit three abreast** (from 900 px); a ticked tool
+  takes the row with its help and its command. "Next" and the graph are back above the fold.
+- **The themes screen that comes up by itself at a first visit is one line**: the groups by name,
+  "Choose what to protect" and "Not now". Asked for (Settings, step 3 of the set-up), it is whole.
+- **A "Control panel" link in the page header**; on a phone it is a 44 px icon beside the title.
+- **The panel's first screen says the last 24 hours in words**: what the workers changed or
+  stumbled on, newest first, the first three and "and n more" (8 languages).
+- **A note's linked notes fold to eight chips** and one "+ n more." chip that shows the rest in
+  place (the cap of 24 is gone), so the note's text starts on the first screen.
+- **The ring around a note an assistant touches keeps a visible size**: 44 px on screen at the
+  least when it appears, 72 px when it has spread.
+- **The page has a tab icon** and paints the browser bar (`theme-color`).
+- **A note's titles, quotes and code blocks get their weight** in the side panel; the text is
+  still shown as written, never interpreted as HTML.
+- **A button hidden with the `hidden` attribute is hidden** ("Back" showed on step 1 of the set-up).
+
+### Review of the merged branch
+
+- **Archive worker: a cached "left" is asked again only when it must be.** The recognition of a
+  verdict left by an earlier version (above) also fired on a second scan of the same day and on
+  a sub-section dated on that cutoff, an AI call for nothing each time; it now needs a top-level
+  section whose cutoff day is past (test added).
+- Checked, nothing to change: the words file on a 573-note copy (unchanged, edited, added and
+  deleted notes while the server was down; a damaged, cut, empty or foreign file; another
+  tokeniser id under a valid checksum; a read-only or missing data folder; six servers starting
+  at once on one data folder): the index is the same as without the file in every case. The
+  viewer and the panel at 1280 and 390 px, the panel in the 8 languages.
 
 ## 0.7.6 — 2026-12-10
 
