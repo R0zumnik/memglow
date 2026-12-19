@@ -92,11 +92,12 @@
 .mg-toast__theme { flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: var(--mg-s-3); border-left: 1px solid var(--mg-line); color: var(--th-ink, var(--mg-ink-2)); font-size: var(--mg-t-2xs); font-weight: 600; }
 .mg-toast__theme::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--th, var(--mg-ink-3)); }
 .mg-toast__theme[hidden] { display: none; }
-/* While a note is read, the toast keeps to the free part of the scene: against the page that came from
-   the right, clear of the counters on the left. --live-note-w repeats the width note.css gives that page. */
+/* While a note is read, the free part of the scene is 500 px and its top is the counters, the legend and
+   the search: the toast goes to the foot of that part, against the page that came from the right, above
+   the hint. --live-note-w repeats the width note.css gives that page. */
 @media (min-width: 641px) {
   .mg-live-layer { --live-note-w: clamp(min(380px, calc(100% - 24px)), calc(100% - 500px), var(--mg-read-w)); }
-  .mg-note-open .mg-toast { right: calc(var(--live-note-w) + var(--mg-s-4)); max-width: max(200px, min(320px, calc(100% - var(--live-note-w) - 232px))); }
+  .mg-note-open .mg-toast { top: auto; bottom: var(--mg-s-8); right: calc(var(--live-note-w) + var(--mg-s-4)); max-width: min(440px, calc(100% - var(--live-note-w) - 2 * var(--mg-s-4))); }
 }
 
 @keyframes mg-toast-in { from { opacity: 0; transform: translateY(-10px) scale(.97); } to { opacity: 1; transform: none; } }
