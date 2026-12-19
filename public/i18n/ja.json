@@ -29,6 +29,10 @@
   "search.placeholder": "ノートを検索…",
   "search.noMatch": "一致するノートがありません。",
   "stage.hint": "ドラッグで回転 · スクロールでズーム · ノートをクリック",
+  "stage.paletteRecent": "最近書かれたノート",
+  "stage.paletteMove": "選択",
+  "stage.paletteOpen": "開く",
+  "stage.paletteClose": "閉じる",
 
   "settings.summary": "設定",
   "settings.close": "設定を閉じる",

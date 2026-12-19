@@ -29,6 +29,10 @@
   "search.placeholder": "Find a note…",
   "search.noMatch": "No matching note.",
   "stage.hint": "Drag to turn · scroll to zoom · click a note",
+  "stage.paletteRecent": "Last written",
+  "stage.paletteMove": "choose",
+  "stage.paletteOpen": "open",
+  "stage.paletteClose": "close",
 
   "settings.summary": "Settings",
   "settings.close": "Close settings",

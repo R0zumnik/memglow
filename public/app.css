@@ -1071,3 +1071,195 @@ a.bn-btn { text-decoration: none; }
   .mg-head__panneau svg { width: 18px; height: 18px; }
   .mg-head__panneau span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
+
+/* ==================================================================================================
+   0.8 "Souffle" — the stage (docs/DESIGN-DIRECTION.md, area "stage"). Everything below reads the
+   tokens of tokens.css, so it is drawn once for paper and for ink. Three parts:
+     1. what is the same on every width (the folded groups of Settings, the palette's hidden parts);
+     2. the computer layout (the COMPACT query's opposite): the quiet HUD, the command palette, the
+        Settings card behind one icon;
+     3. the tiles under the first screen.
+   The phone keeps the rules of the COMPACT blocks above, and public/phone.css after this file.
+   ================================================================================================== */
+
+/* ---- 1. Every width ---- */
+/* Settings: one group per fieldset, folded behind its own title ("Display" opens first — app.js). */
+.mem-options__section > legend { display: block; width: 100%; box-sizing: border-box; padding: 0; }
+.mem-options__pli {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--mg-s-3); width: 100%; min-height: 40px;
+  margin: 0; padding: 0; border: 0; border-radius: var(--mg-r-sm); background: none; color: inherit; cursor: pointer;
+  font: inherit; letter-spacing: inherit; text-transform: inherit; text-align: left; -webkit-tap-highlight-color: transparent;
+}
+.mem-options__pli::after {
+  content: ""; flex: none; width: 7px; height: 7px; margin-right: 4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg) translate(-2px, -2px); transition: transform var(--mg-d-1) var(--mg-e-out);
+}
+.mem-options__pli[aria-expanded="true"]::after { transform: rotate(-135deg) translate(-2px, -2px); }
+.mem-options__pli:hover { color: var(--mg-ink); }
+.mem-options__pli:focus-visible { outline: 2px solid var(--mg-focus); outline-offset: 2px; }
+.mem-options__section--pliee > :not(legend) { display: none; }
+.mem-options__section--pliee { padding-bottom: 0; }
+/* The palette's own parts (built by app.js): nothing of them shows outside the palette. */
+.mem-cherche__vide, .mem-cherche__aide, .mem-cherche__tete, .mem-cherche__theme { display: none; }
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .mem-options__pli { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .mem-options__pli::after { transition: none; } }
+
+/* ---- 2. Computer layout: quiet chrome on the scene ---- */
+@media (min-width: 641px) and (min-height: 501px), (min-width: 641px) and (orientation: portrait) {
+  /* The HUD spans the stage (it lets every click through): the palette centres itself against it. */
+  .mg-shell .mem-hud { top: var(--mg-s-5); left: var(--mg-s-5); right: var(--mg-s-5); gap: var(--mg-s-3); align-items: flex-start; color: var(--mg-ink); --bn-ink-on-accent: var(--mg-ink); --bn-ink-on-accent-dim: var(--mg-ink-2); }
+  /* Counters: two figures in the display face (they count up — app.js), their words small beside them. */
+  .mg-shell .mem-hud__stat {
+    color: var(--mg-ink-2); font: 500 var(--mg-t-xs)/1 var(--mg-f-body);
+    text-shadow: 0 0 2px var(--mg-bg), 0 0 6px var(--mg-bg), 0 1px 10px var(--mg-bg);
+  }
+  .mg-shell .mem-hud__n { margin-right: 1px; color: var(--mg-ink); font: 650 var(--mg-t-2xl)/1 var(--mg-f-display); letter-spacing: var(--mg-track-display); font-variant-numeric: tabular-nums; }
+  .mg-shell .mem-hud__outils {
+    position: relative; align-self: stretch; display: grid; grid-template-columns: auto auto; justify-content: start; align-items: start; gap: var(--mg-s-3) var(--mg-s-2);
+    grid-template-areas: "legend legend" "search gear";
+  }
+  .mg-shell .mem-legende-dd { grid-area: legend; }
+  .mg-shell .mem-cherche-dd { grid-area: search; width: 264px; min-height: 40px; }
+  .mg-shell .mem-options { grid-area: gear; max-width: none; }
+
+  /* The legend: one chip per theme, in the theme's own colour (--th, tokens.css). Never wider than
+     the room the note's page leaves (500 px — public/note.css). */
+  .mg-shell .mem-legende, .mg-shell .mem-stage--clair .mem-legende { width: auto; max-width: 468px; margin: 0; padding: 0; gap: 6px; border-radius: 0; background: none; }
+  .mg-shell .mem-legende li { gap: 0; }
+  .mg-shell .mem-filtre {
+    gap: 6px; min-height: 30px; padding: 0 10px 0 8px; border: 1px solid var(--mg-line); background: var(--mg-glass); color: var(--mg-ink-2);
+    font: 550 var(--mg-t-2xs)/1 var(--mg-f-body); white-space: nowrap;
+    transition: border-color var(--mg-d-1) var(--mg-e-out), background-color var(--mg-d-1) var(--mg-e-out), color var(--mg-d-1) var(--mg-e-out), transform var(--mg-d-1) var(--mg-e-out);
+  }
+  .mg-shell .mem-filtre.th--index { --th: #D9A441; }
+  .mg-shell .mem-filtre .mem-dot { width: 8px; height: 8px; margin: 0; background: var(--th-ink, var(--mg-accent)); box-shadow: none; transition: background-color var(--mg-d-1) var(--mg-e-out); }
+  .mg-shell .mem-filtre:hover, .mg-shell .mem-stage--clair .mem-filtre:hover { border-color: var(--th-line, var(--mg-line-2)); background: var(--th-soft, var(--mg-surface-2)); color: var(--mg-ink); }
+  .mg-shell .mem-filtre:active { transform: scale(.97); }
+  .mg-shell .mem-filtre[aria-pressed="false"] { opacity: 1; border-style: dashed; border-color: var(--mg-line-2); background: transparent; color: var(--mg-ink-3); text-decoration: none; text-shadow: 0 0 4px var(--mg-bg); }
+  .mg-shell .mem-filtre[aria-pressed="false"] .mem-dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--mg-ink-3); }
+  .mg-shell .mem-filtre:focus-visible, .mg-shell .mem-stage--clair .mem-filtre:focus-visible { outline: 2px solid var(--mg-focus); outline-offset: 2px; }
+
+  /* Search at rest: one pill that says how to call it ("/"). */
+  .mg-shell .mem-cherche { position: relative; display: block; width: 264px; }
+  .mg-shell .mem-cherche::before {
+    content: ""; position: absolute; z-index: 1; left: 14px; top: 12px; width: 16px; height: 16px; pointer-events: none; background: var(--mg-ink-3);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M21 21l-4.3-4.3'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M21 21l-4.3-4.3'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  .mg-shell .mem-cherche::after {
+    content: "/"; position: absolute; right: 10px; top: 9px; display: grid; place-items: center; width: 22px; height: 22px; box-sizing: border-box; pointer-events: none;
+    border: 1px solid var(--mg-line-2); border-radius: 6px; color: var(--mg-ink-3); font: 600 var(--mg-t-2xs)/1 var(--mg-f-mono);
+  }
+  .mg-shell .mem-cherche input, .mg-shell .mem-stage--clair .mem-cherche input {
+    width: 100%; min-height: 40px; box-sizing: border-box; padding: 0 40px 0 40px; border: 1px solid var(--mg-line-2); border-radius: var(--mg-r-pill);
+    background: var(--mg-glass); color: var(--mg-ink); font: var(--mg-t-sm)/1.2 var(--mg-f-body); box-shadow: var(--mg-e-2);
+    -webkit-appearance: none; appearance: none; transition: border-color var(--mg-d-1) var(--mg-e-out);
+  }
+  .mg-shell .mem-cherche input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+  .mg-shell .mem-cherche input::placeholder, .mg-shell .mem-stage--clair .mem-cherche input::placeholder { color: var(--mg-ink-3); opacity: 1; }
+  .mg-shell .mem-cherche input:hover { border-color: var(--mg-accent); }
+  .mg-shell .mem-cherche input:focus-visible, .mg-shell .mem-stage--clair .mem-cherche input:focus-visible { outline: 2px solid var(--mg-focus); outline-offset: 2px; }
+
+  /* The command palette ("/" or ⌘K, or a click in the pill): the same form, risen to the middle of
+     the part of the stage that is free (--stage-page-w: the width a note's page takes — app.js). */
+  .mg-shell .mem-cherche.mem-cherche--palette {
+    position: absolute; z-index: 6; top: var(--mg-s-3); left: calc((100% - var(--stage-page-w, 0px)) / 2); transform: translateX(-50%);
+    width: min(560px, calc(100% - var(--stage-page-w, 0px)));
+    box-sizing: border-box; padding: var(--mg-s-2); border: 1px solid var(--mg-line-2); border-radius: var(--mg-r-lg);
+    background: var(--mg-surface); box-shadow: var(--mg-e-3);
+  }
+  .mg-shell .mem-cherche--palette:focus-within { border-color: var(--mg-focus); }
+  .mg-shell .mem-cherche--palette::before { left: 22px; top: 24px; background: var(--mg-ink-2); }
+  .mg-shell .mem-cherche--palette::after { content: "esc"; right: 18px; top: 21px; width: auto; padding: 0 6px; }
+  .mg-shell .mem-cherche--palette input, .mg-shell .mem-stage--clair .mem-cherche--palette input {
+    min-height: 48px; padding: 0 56px 0 44px; border: 0; border-radius: var(--mg-r-md); background: transparent; box-shadow: none; font-size: var(--mg-t-md);
+  }
+  .mg-shell .mem-cherche--palette input:focus-visible, .mg-shell .mem-stage--clair .mem-cherche--palette input:focus-visible { outline: none; }
+  .mg-shell .mem-cherche--palette .mem-cherche__resultats:not([hidden]) {
+    display: block; list-style: none; margin: var(--mg-s-2) 0 0; padding: var(--mg-s-2) 0 0; border-top: 1px solid var(--mg-line);
+    max-height: min(52vh, 420px); overflow-y: auto; overscroll-behavior: contain;
+  }
+  .mg-shell .mem-cherche--palette .mem-cherche__resultats li[data-id] {
+    display: flex; align-items: center; gap: var(--mg-s-3); min-height: 44px; box-sizing: border-box; padding: 0 var(--mg-s-3); border-radius: var(--mg-r-sm);
+    color: var(--mg-ink); font-size: var(--mg-t-sm); line-height: 1.3; cursor: pointer;
+  }
+  .mg-shell .mem-cherche--palette .mem-cherche__resultats li[data-id]:hover { background: var(--mg-surface-2); }
+  .mg-shell .mem-cherche--palette .mem-cherche__resultats li[aria-selected="true"] { background: var(--th-soft, var(--mg-surface-3)); box-shadow: inset 2px 0 0 var(--th, var(--mg-accent)); }
+  .mg-shell .mem-cherche--palette .mem-cherche__pt { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+  .mg-shell .mem-cherche--palette .mem-cherche__nom { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+  .mg-shell .mem-cherche--palette .mem-cherche__theme { display: block; flex: none; color: var(--mg-ink-3); font: 600 var(--mg-t-2xs)/1 var(--mg-f-body); letter-spacing: var(--mg-track-caps); text-transform: uppercase; }
+  .mg-shell .mem-cherche--palette .mem-cherche__tete { display: block; padding: var(--mg-s-1) var(--mg-s-3) var(--mg-s-2); color: var(--mg-ink-3); font: 600 var(--mg-t-2xs)/1.4 var(--mg-f-body); letter-spacing: var(--mg-track-caps); text-transform: uppercase; }
+  .mg-shell .mem-cherche--palette .mem-cherche__vide:not([hidden]) { display: block; margin: var(--mg-s-2) 0 0; padding: var(--mg-s-4) var(--mg-s-3); border-top: 1px solid var(--mg-line); color: var(--mg-ink-2); font-size: var(--mg-t-sm); }
+  .mg-shell .mem-cherche--palette .mem-cherche__aide {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--mg-s-1) var(--mg-s-2); margin: var(--mg-s-2) 0 0; padding: var(--mg-s-2) var(--mg-s-3) var(--mg-s-1);
+    border-top: 1px solid var(--mg-line); color: var(--mg-ink-3); font-size: var(--mg-t-2xs);
+  }
+  .mg-shell .mem-cherche__aide kbd { min-width: 20px; box-sizing: border-box; padding: 2px 5px; border: 1px solid var(--mg-line-2); border-radius: 5px; background: var(--mg-surface-2); color: var(--mg-ink-2); font: 600 var(--mg-t-2xs)/1.2 var(--mg-f-mono); text-align: center; }
+  .mg-shell .mem-cherche__aide span { margin-right: var(--mg-s-3); }
+  /* The scene steps back a little behind the palette (one flat layer; nothing is blurred). */
+  .mg-shell .mem-stage--palette .mem-canvas::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: var(--mg-bg); opacity: .45; }
+  @keyframes mem-palette-in { from { opacity: 0; transform: translateX(-50%) translateY(-10px) scale(.985); } to { opacity: 1; transform: translateX(-50%); } }
+  .mem-palette-in { animation: mem-palette-in var(--mg-d-2) var(--mg-e-out) both; }
+
+  /* Settings: one icon; its card opens under the tools, anchored to the HUD's left edge. */
+  .mg-shell .mem-options > summary, .mg-shell .mem-stage--clair .mem-options > summary {
+    justify-content: center; width: 40px; height: 40px; min-height: 40px; box-sizing: border-box; padding: 0; gap: 0;
+    border: 1px solid var(--mg-line-2); background: var(--mg-glass); color: var(--mg-ink-2); box-shadow: var(--mg-e-2);
+    transition: border-color var(--mg-d-1) var(--mg-e-out), color var(--mg-d-1) var(--mg-e-out), transform var(--mg-d-3) var(--mg-e-out);
+  }
+  .mg-shell .mem-options > summary::after { content: none; }
+  .mg-shell .mem-options > summary:hover { border-color: var(--mg-accent); color: var(--mg-ink); }
+  .mg-shell .mem-options[open] > summary { border-color: var(--mg-accent); color: var(--mg-accent-ink); }
+  .mg-shell .mem-options > summary:focus-visible, .mg-shell .mem-stage--clair .mem-options > summary:focus-visible { outline: 2px solid var(--mg-focus); outline-offset: 2px; }
+  .mg-shell .mem-options__ic { display: block; width: 18px; height: 18px; transition: transform var(--mg-d-3) var(--mg-e-out); }
+  .mg-shell .mem-options[open] .mem-options__ic { transform: rotate(60deg); }
+  .mg-shell .mem-options > summary .mem-options__texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .mg-shell .mem-options__corps, .mg-shell .mem-stage--clair .mem-options__corps {
+    position: absolute; z-index: 5; top: calc(100% + var(--mg-s-2)); left: 0; width: 340px; box-sizing: border-box; margin: 0; padding: var(--mg-s-2) var(--mg-s-4) var(--mg-s-3);
+    border: 1px solid var(--mg-line); border-radius: var(--mg-r-md); background: var(--mg-surface); color: var(--mg-ink); font-size: var(--mg-t-xs);
+    --bn-ink-on-accent: var(--mg-ink); --bn-ink-on-accent-dim: var(--mg-ink-2);
+  }
+  .mg-shell .mem-options[open] > .mem-options__corps { animation: mg-sheet-in var(--mg-d-2) var(--mg-e-out) both; }
+  .mg-shell .mem-options__section { padding-bottom: var(--mg-s-2); border-bottom-color: var(--mg-line); }
+  .mg-shell .mem-options__section--pliee { padding-bottom: 0; }
+  .mg-shell .mem-options__section > legend { color: var(--mg-ink-3); font: 600 var(--mg-t-2xs)/1.4 var(--mg-f-body); letter-spacing: var(--mg-track-caps); }
+  .mg-shell .mem-reglage select { border-color: var(--mg-line-2); background: var(--mg-surface-2); color: var(--mg-ink); font-size: var(--mg-t-xs); }
+  .mg-shell .mem-reglage input[type="range"], .mg-shell .mem-reglage--case input { accent-color: var(--mg-accent); }
+  .mg-shell .mem-options__aide { color: var(--mg-ink-3); font-size: var(--mg-t-2xs); line-height: 1.5; }
+
+  /* The first-visit line, the loading line and a bubble's label: the same glass as the rest. */
+  .mg-shell .mem-astuce, .mg-shell .mem-stage--clair .mem-astuce { bottom: var(--mg-s-5); padding: 7px 16px; background: var(--mg-glass); border-color: var(--mg-line); color: var(--mg-ink-2); font-size: var(--mg-t-2xs); box-shadow: var(--mg-e-2); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mem-palette-in, .mg-shell .mem-options[open] > .mem-options__corps { animation: none; }
+  .mg-shell .mem-filtre, .mg-shell .mem-options > summary, .mg-shell .mem-options__ic, .mg-shell .mem-cherche input { transition: none; }
+}
+
+/* ---- 3. Under the first screen: Memory cost and the assistant, in the new type and spacing ---- */
+.mg-shell .mg-below > .bn-tile { padding: var(--mg-s-6); }
+.mg-shell .mg-below .mg-cost__head { margin-bottom: var(--mg-s-5); }
+/* The tile's name is its title: the display face, sentence case — no longer a 12 px caps label. */
+.mg-shell .mg-below .mg-cost__head > .bn-label { margin: 0 0 var(--mg-s-2); color: var(--mg-ink); font: 700 var(--mg-t-xl)/var(--mg-lh-tight) var(--mg-f-display); letter-spacing: var(--mg-track-display); text-transform: none; }
+.mg-shell .mg-below .mg-cost__sub { max-width: 66ch; margin: 0; color: var(--mg-ink-2); font-size: var(--mg-t-xs); line-height: 1.55; }
+.mg-shell .mg-below .mg-cost__figs { gap: var(--mg-s-3); margin-bottom: var(--mg-s-5); }
+.mg-shell .mg-below .mg-cost__fig { padding: var(--mg-s-4); border: 1px solid var(--mg-line); border-radius: var(--mg-r-md); background: var(--mg-surface-2); }
+.mg-shell .mg-below .mg-cost__fig-name { color: var(--mg-ink-3); font: 600 var(--mg-t-2xs)/1.4 var(--mg-f-body); letter-spacing: var(--mg-track-caps); text-transform: uppercase; }
+.mg-shell .mg-below .mg-cost__fig-val { margin-top: var(--mg-s-2); font-size: var(--mg-t-xl); font-weight: 650; line-height: 1.1; }
+.mg-shell .mg-below .mg-cost__figs--three .mg-cost__fig-val { font-size: var(--mg-t-lg); }
+.mg-shell .mg-below .mg-cost__grid { gap: var(--mg-s-5) var(--mg-s-6); }
+.mg-shell .mg-below .mg-cost__block figcaption { margin-bottom: var(--mg-s-3); padding-bottom: var(--mg-s-2); border-bottom: 1px solid var(--mg-line); color: var(--mg-ink); font: 650 var(--mg-t-sm)/var(--mg-lh-snug) var(--mg-f-display); letter-spacing: var(--mg-track-display); }
+.mg-shell .mg-below .mg-cost__row { padding: var(--mg-s-2); font-size: var(--mg-t-xs); }
+.mg-shell .mg-below .mg-cost__dot { width: 8px; height: 8px; box-shadow: none; }
+.mg-shell .mg-below .mg-cost__num { font-size: var(--mg-t-xs); font-weight: 600; }
+.mg-shell .mg-below .mg-cost__det, .mg-shell .mg-below .mg-cost__hint { font-size: var(--mg-t-2xs); color: var(--mg-ink-3); }
+.mg-shell .mg-below .mg-cost__empty { color: var(--mg-ink-3); font-size: var(--mg-t-xs); }
+.mg-shell .mg-below .mg-cost__sections { margin: 2px var(--mg-s-2) var(--mg-s-2); border-radius: var(--mg-r-sm); font-size: var(--mg-t-2xs); }
+.mg-shell .mg-below .mg-cost__copy { min-height: 32px; margin: 2px var(--mg-s-2) var(--mg-s-2); font-size: var(--mg-t-2xs); }
+.mg-shell .mg-below .mg-cost__minor { margin-top: var(--mg-s-4); color: var(--mg-ink-3); font: 600 var(--mg-t-2xs)/1.4 var(--mg-f-body); letter-spacing: var(--mg-track-caps); text-transform: uppercase; }
+.mg-shell .mg-below .mg-cost__table thead th { color: var(--mg-ink-3); font-size: var(--mg-t-2xs); letter-spacing: .02em; }
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .mg-shell .mg-below > .bn-tile { padding: var(--mg-s-4); }
+  .mg-shell .mg-below .mg-cost__copy { min-height: 44px; }
+}
