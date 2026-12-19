@@ -152,6 +152,14 @@ test("the timeline: every line names its note and opens it in the viewer; titles
   const fr = C.controlRenderStory(m, tOf("fr"), "fr").replace(/<details class="ev__why">.*?<\/details>|<p class="ev__msg">.*?<\/p>/g, "").replace(/<[^>]+>/g, " ");
   assert.doesNotMatch(fr, /panel\.|Split|parts\b|moved|Its |Could not|Today|Yesterday|Why/);
   assert.match(fr, /Aujourd’hui|Aujourd'hui/);
+  // The same thing done to the same note several times in a row: one line, counted; the sky still leads to it.
+  const rep = data(); rep.events.structure = Array.from({ length: 14 }, (_, i) => ({ t: at(6.4 - i / 1000), kind: "fix", note: "hub", detail: "R3 — append-hub-parts-line on memory/hub.md" }));
+  const mr = C.controlModel(rep, NOW), sr = C.controlStory(mr), hr = C.controlRenderStory(mr, T, "en", sr);
+  assert.strictEqual(sr.week.length, 18);
+  assert.strictEqual(sr.rows.length, 5);
+  assert.strictEqual((hr.match(/<li class="ev /g) || []).length, 5);
+  assert.match(hr, /Its list of parts was completed <span class="ev__times num">× 14<\/span> <span class="tag"/);
+  for (const j of C.controlRenderSky(mr, T, "en", sr).match(/data-jump="ev-\d+"/g)) assert.ok(hr.includes(' id="' + j.slice(11, -1) + '"'), j + " exists in the timeline");
   // Nothing in seven days: one calm line.
   assert.match(C.controlRenderStory(C.controlModel(data({ events: { autoSplit: [], structure: [], archive: [] } }), NOW), T, "en"), /^<p class="empty empty--soft">No worker has logged anything in the last 7 days\.<\/p>$/);
 });

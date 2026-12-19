@@ -616,12 +616,10 @@ var H_MS = 3600000, D_MS = 86400000;
 function cTipAttrs(title, body) {
   return ' tabindex="0" data-tip-t="' + cEsc(title) + '" data-tip-b="' + cEsc(body) + '"';
 }
-function cEventText(e, T) {
-  var k = e.cls === "err" ? "panel.ev.error" : e.kind === "split" ? "panel.ev.split" : e.kind === "fix" ? "panel.ev.fix" : e.kind === "archived" ? "panel.ev.archived" : "panel.ev.other";
-  var detail = e.detail, rm = /^(R[1-9]|D1)\b\s*(?:[\u2014\u2013:-]\s*.*)?$/.exec(String(detail || ""));
-  if (rm) detail = cRuleName(rm[1], T) + " (" + rm[1] + ")";
-  var rest = [e.note, detail].filter(Boolean).join(", ");
-  return T(k) + (rest ? ": " + rest : "");
+/** A worker's event on one line, in the reader's words: the note, what was done to it, a failure's own message. */
+function cEventText(e, T, w, m) {
+  var d = cDid(w, e, T), name = e.note ? (cNote(m, e.note) || {}).label || e.note : "";
+  return (name ? name + ": " : "") + d.what + (d.msg ? " " + d.msg : "");
 }
 
 /**
@@ -670,7 +668,7 @@ function controlLanesSvg(o) {
     (r.events || []).forEach(function (e) {
       if (e.t < o.from || e.t > o.to) return;
       var cx = x(e.t).toFixed(1);
-      var title = T(r.name) + ", " + cWhen(e.t, o.to, lang), body = cEventText(e, T);
+      var title = T(r.name) + ", " + cWhen(e.t, o.to, lang), body = cEventText(e, T, r.id, o.model);
       if (e.cls === "minor") {
         s += '<circle cx="' + cx + '" cy="' + cy + '" r="2" fill="var(--w-' + r.id + ')" fill-opacity=".45"><title>' + cEsc(title + ". " + body) + '</title></circle>';
       } else if (e.cls === "err") {
@@ -850,7 +848,16 @@ function controlStory(m) {
     });
   });
   week.sort(function (a, b) { return b.e.t - a.e.t; });
-  return { now: now, from: from, week: week, recent: week.filter(function (x) { return x.e.t >= from; }), counts: c, night: night };
+  // The lines of the timeline: the same thing done to the same note several times in a row (a
+  // hub that gets fourteen parts gets fourteen identical log lines) is one line, counted.
+  var rows = [], rowOf = [];
+  week.forEach(function (x, i) {
+    var p = rows[rows.length - 1], q = p && p.e;
+    if (q && p.w === x.w && q.kind === x.e.kind && q.note === x.e.note && q.detail === x.e.detail && cSameDay(q.t, x.e.t)) p.n++;
+    else rows.push({ w: x.w, e: x.e, n: 1, i: i });
+    rowOf.push(rows[rows.length - 1].i);
+  });
+  return { now: now, from: from, week: week, rows: rows, rowOf: rowOf, recent: week.filter(function (x) { return x.e.t >= from; }), counts: c, night: night };
 }
 function cSectionsOf(e) {
   var x = /^(\d+)\s+section/.exec(String((e && e.detail) || ""));
@@ -939,11 +946,12 @@ function cEvKey(x) { return x.w + "|" + x.e.t + "|" + x.e.kind + "|" + x.e.note;
 
 /** One line of the story: the time, the worker's mark on the thread, the note (a link that opens
  *  it in the viewer), what was done to it, its theme; then its parts, its archive, the AI's reason. */
-function cStoryRow(x, i, m, T, lang, sameMinute) {
+function cStoryRow(x, i, m, T, lang, sameMinute, nth) {
   var e = x.e, w = cWorkerOf(x.w), err = e.cls === "err", d = cDid(x.w, e, T);
   var n = cNote(m, e.note), th = n && n.theme;
   var label = n ? n.label : e.note ? String(e.note) : T(w.name);
   var what = '<span class="ev__what">' + cEsc(d.what) +
+    (x.n > 1 ? ' <span class="ev__times num">× ' + cEsc(cNum(x.n, lang)) + '</span>' : "") +
     (d.tag ? ' <span class="tag" title="' + cEsc(cRuleName(d.tag, T)) + '">' + cEsc(d.tag) + '</span>' : "") +
     (d.ai ? ' <span class="tag tag--ai" title="' + cEsc(T("panel.evAi")) + '">' + cEsc(T("panel.kvAi")) + '</span>' : "") +
     (th ? ' <span class="ev__theme"' + (th.color ? ' style="--th:' + cEsc(th.color) + '"' : "") + '><i aria-hidden="true"></i>' + cEsc(th.label) + '</span>' : "") + '</span>';
@@ -961,15 +969,15 @@ function cStoryRow(x, i, m, T, lang, sameMinute) {
   }
   var why = d.why ? '<details class="ev__why"><summary>' + cEsc(T("panel.evWhy")) + '</summary><p>' + cEsc(d.why) + '</p></details>' : "";
   var msg = d.msg ? '<p class="ev__msg">' + cEsc(d.msg) + '</p>' : "";
-  return '<li class="ev ev--' + x.w + (err ? " ev--err" : "") + '" id="ev-' + i + '" data-ev="' + cEsc(cEvKey(x)) + '" style="--i:' + Math.min(i, 12) + '">' +
+  return '<li class="ev ev--' + x.w + (err ? " ev--err" : "") + '" id="ev-' + i + '" data-ev="' + cEsc(cEvKey(x)) + '" style="--i:' + Math.min(nth, 12) + '">' +
     '<time class="ev__time' + (sameMinute ? " ev__time--same" : "") + '" datetime="' + cEsc(new Date(e.t).toISOString()) + '">' + cEsc(cHM(e.t, lang)) + '</time>' +
     '<span class="ev__node" title="' + cEsc(T(w.name)) + '">' + cIcon(err ? "alert" : w.icon, 15, 2.2) + '</span>' +
     '<div class="ev__body">' + open + chips + msg + why + '</div></li>';
 }
 
 /**
- * The timeline: the week's changes, newest first, a heading per day; the first seven in view, the
- * rest one tap away. Nothing to tell: one calm line (and why, when the memory server is too old
+ * The timeline: the week's changes, newest first, a heading per day, a repeated line said once
+ * with its count; the first seven in view, the rest one tap away. Nothing to tell: one calm line (and why, when the memory server is too old
  * to send its events).
  */
 function controlRenderStory(m, T, lang, story) {
@@ -977,10 +985,10 @@ function controlRenderStory(m, T, lang, story) {
   story = story || controlStory(m);
   if (!story.week.length) return '<p class="empty empty--soft">' + cEsc(T(m.hasEvents ? "panel.lanesEmpty" : "panel.lanesUnavailable")) + '</p>';
   var rows = [], lastDay = "", lastMin = -1;
-  story.week.slice(0, STORY_MAX).forEach(function (x, i) {
+  story.rows.slice(0, STORY_MAX).forEach(function (x, nth) {
     var dt = new Date(x.e.t), day = dt.getFullYear() + "-" + dt.getMonth() + "-" + dt.getDate(), min = Math.floor(x.e.t / 60000), html = "";
     if (day !== lastDay) { html = '<li class="story__day"><span>' + cEsc(cDayWord(x.e.t, m.now, lang)) + '</span></li>'; lastDay = day; lastMin = -1; }
-    rows.push(html + cStoryRow(x, i, m, T, lang, min === lastMin));
+    rows.push(html + cStoryRow(x, x.i, m, T, lang, min === lastMin, nth));
     lastMin = min;
   });
   var rest = rows.slice(STORY_SHOWN);
@@ -1038,7 +1046,7 @@ function controlRenderSky(m, T, lang, story) {
     var title = cHM(from + s * slot, lang) + " \u2013 " + cHM(from + (s + 1) * slot, lang), body = say.join(", ");
     var segs = ["split", "structure", "archive"].map(function (w) { return b[w] ? '<i style="flex:' + b[w] + ';background:var(--w-' + w + ')"></i>' : ""; }).join("") +
       (b.err ? '<i class="sky__err" style="flex:' + b.err + '"></i>' : "");
-    return '<span class="sky__bar" role="img" tabindex="0" style="grid-column:' + (s + 1) + ';height:' + Math.round((0.3 + 0.7 * b.n / top) * 100) + '%" data-jump="ev-' + b.first + '" aria-label="' + cEsc(title + ": " + body) + '" data-tip-t="' + cEsc(title) + '" data-tip-b="' + cEsc(body) + '">' + segs + '</span>';
+    return '<span class="sky__bar" role="img" tabindex="0" style="grid-column:' + (s + 1) + ';height:' + Math.round((0.3 + 0.7 * b.n / top) * 100) + '%" data-jump="ev-' + story.rowOf[b.first] + '" aria-label="' + cEsc(title + ": " + body) + '" data-tip-t="' + cEsc(title) + '" data-tip-b="' + cEsc(body) + '">' + segs + '</span>';
   }).join("");
   var hours = "", h0 = new Date(from);
   h0.setMinutes(0, 0, 0);
@@ -1247,7 +1255,7 @@ function controlRenderWorkers(m, T, lang) {
     }
     var shown = w.events.filter(function (e) { return e.cls !== "minor"; }).slice(-3).reverse();
     var evs = w.on ? '<ul class="events">' + (shown.length ? shown.map(function (e) {
-      return '<li' + (e.cls === "err" ? ' class="events__err"' : "") + '><time>' + cEsc(cWhen(e.t, m.now, lang)) + '</time><span>' + cEsc(cEventText(e, T)) + '</span></li>';
+      return '<li' + (e.cls === "err" ? ' class="events__err"' : "") + '><time>' + cEsc(cWhen(e.t, m.now, lang)) + '</time><span>' + cEsc(cEventText(e, T, w.id, m)) + '</span></li>';
     }).join("") : '<li class="events__none">' + cEsc(T("panel.noEvents")) + '</li>') + '</ul>' : "";
     return '<article class="card worker' + (w.on ? "" : " worker--off") + '" data-worker="' + w.id + '"><div class="worker__head"><span class="worker__icon" style="--wc:var(--w-' + w.id + ')">' + cIcon(w.icon, 18, 2) + '</span><h4>' + cEsc(T(w.name)) + '</h4>' + state + '</div>' +
       '<p class="worker__desc">' + cEsc(T(w.desc)) + '</p>' + err + kv + evs + '</article>';
@@ -1663,7 +1671,7 @@ if (typeof module !== "undefined" && module.exports) {
       } catch (e) { return 0; }
     };
     var rows = model.workers.filter(function (w) { return w.on; });
-    each("lanes", function (w, el) { return controlLanesSvg({ from: model.now - 7 * 86400000, to: model.now, w: w, workers: rows, labelPx: labelWidth(el, rows), T: T, lang: lang, aria: T("panel.lanesAria") }); });
+    each("lanes", function (w, el) { return controlLanesSvg({ from: model.now - 7 * 86400000, to: model.now, w: w, workers: rows, labelPx: labelWidth(el, rows), T: T, lang: lang, aria: T("panel.lanesAria"), model: model }); });
     each("bars", function (w) { return controlBarsSvg(model.byDay, w, T, lang); });
   }
   function render() {

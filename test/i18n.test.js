@@ -346,9 +346,9 @@ test("control.js: weekly ledger, worker cards and lanes — figures, per-day bar
   assert.match(workers, /Anthropic API, claude-haiku-4-5/);
   assert.match(workers, /2 notes waiting to go quiet/);
   assert.match(workers, /After the key is fixed/);
-  assert.match(workers, /Note split: trip&lt;script&gt;, 3 parts/);
+  assert.match(workers, /trip&lt;script&gt;: Split into 3 parts/);
   assert.match(workers, /Sections unread for 90 days/);
-  assert.match(workers, /Structure fix: bike, A part has lost the link up to its hub \(R2\)/, "a rule code in a worker's event is spelled out");
+  assert.match(workers, /bike: Got its link back up to its hub/, "a worker's event says what was done, never the log line");
   assert.ok(!/<input|<select|<button/.test(workers), "status only: the workers are configured on the memory server");
   const svg = controlPage.controlLanesSvg({ from: NS_NOW - 7 * 86400000, to: NS_NOW, w: 900, workers: m.workers, T, lang: "en", aria: "x" });
   assert.match(svg, /^<svg /);
