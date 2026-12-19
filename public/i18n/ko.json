@@ -32,6 +32,12 @@
 
   "settings.summary": "설정",
   "settings.close": "설정 닫기",
+  "phone.nav": "메인",
+  "phone.memory": "메모리",
+  "phone.today": "오늘",
+  "phone.search": "검색",
+  "phone.night": "Night Shift",
+  "phone.below": "아래쪽",
   "settings.display": "표시",
   "settings.glow": "발광",
   "settings.names": "이름",

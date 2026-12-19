@@ -1,21 +1,277 @@
 /*! memglow — the phone (area: phone — docs/DESIGN-DIRECTION.md). MIT License.
  * Loaded last: what is written here wins on a phone. Same query as COMPACT_QUERY (public/app.js)
- * and PHONE_QUERY (public/phone.js): change one, change the three. */
+ * and PHONE_QUERY (public/phone.js): change one, change the three.
+ *
+ * One hand, one thumb. Three layers, bottom to top:
+ *   1. the memory, from the bar down to the sheet's strip;
+ *   2. the dock as a bottom sheet with two stops (an 88 px strip that says the day, and open),
+ *      then the thumb bar (#mg-phone, built by phone.js): Memory · Today · Search · Night Shift · Settings;
+ *   3. what covers everything while it is open: a note's reading sheet, Settings, the search.
+ *
+ * Rules under `.mg-phone` need phone.js (the class is its own): without the script the page keeps
+ * the foundation's layout — the dock in the flow, the three floating tools — and stays usable.
+ * Local tokens are prefixed --ph-. */
 @media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
-  .mg-shell .mg-head { padding: 0 var(--mg-s-3) 0 var(--mg-s-4); gap: var(--mg-s-2); }
+  .mg-shell {
+    --ph-tab: 60px;                                   /* the thumb bar, without the home indicator */
+    --ph-peek: 88px;                                  /* the sheet's strip at rest */
+    --ph-safe-b: env(safe-area-inset-bottom, 0px);
+    --ph-safe-l: env(safe-area-inset-left, 0px);
+    --ph-safe-r: env(safe-area-inset-right, 0px);
+    --ph-d: 280ms;                                    /* every phone transition: under 300 ms */
+    --ph-ease: cubic-bezier(.22, 1, .32, 1);
+    --ph-z-sheet: 20; --ph-z-bar: 22; --ph-z-note: 30; --ph-z-settings: 32; --ph-z-search: 34;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ---- Foundation, script or not: the bar, the type, the fields ---- */
+  .mg-shell .mg-head { padding: 0 max(var(--mg-s-3), var(--ph-safe-r)) 0 max(var(--mg-s-4), var(--ph-safe-l)); gap: var(--mg-s-2); }
   .mg-shell .mg-head h1 { font-size: var(--mg-t-md); }
   .mg-shell .bn-btn { min-height: var(--mg-tap); font-size: var(--mg-t-sm); }
   .mg-iconbtn { width: var(--mg-tap); min-width: var(--mg-tap); }
-  .mg-pulse { font-size: var(--mg-t-2xs); }
-  /* The first screen is the memory: the stage down to a strip of the dock ("Last 24 hours" peeks). */
+  .mg-pulse { font-size: var(--mg-t-xs); }
   .mg-shell .mem-canvas { height: calc(100vh - var(--mg-bar-h) - 88px); height: calc(100dvh - var(--mg-bar-h) - 88px); min-height: 320px; }
   .mg-shell .mem-stage { min-height: 320px; }
-  /* Under the stage, never over it: the three tools at the scene's foot stay whole. */
   .mg-dock { padding: var(--mg-s-5) var(--mg-s-4); }
-  .mg-today__row, .mg-today__more { min-height: var(--mg-tap); font-size: var(--mg-t-sm); }
-  .mg-below { padding: var(--mg-s-4); }
+  /* What is read is 16 px on a phone (the mobile rounds' scale); 12 px is for a tab's name only. */
+  .mg-today__row, .mg-today__more { min-height: var(--mg-tap); font-size: 16px; }
+  .mg-today__when { font-size: var(--mg-t-xs); }
+  .mg-below { padding: var(--mg-s-4) max(var(--mg-s-4), var(--ph-safe-r)) var(--mg-s-4) max(var(--mg-s-4), var(--ph-safe-l)); }
+  /* A field under 16 px makes an iPhone zoom the page when it takes the focus. */
+  .mg-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) { font-size: 16px; }
+
+  /* ================= With phone.js: the app ================= */
+
+  /* The page under the bar and the sheet: its last line is never behind them. */
+  .mg-phone.mg-shell { padding-bottom: calc(var(--ph-tab) + var(--ph-safe-b)); }
+  .mg-phone .mg-foot { padding-bottom: var(--mg-s-5); }
+  /* The door to Night Shift is in the thumb bar: the top bar keeps the brand, the sentence and the theme. */
+  .mg-phone .mg-head__panneau { display: none; }
+
+  /* ---- 1. The memory: from the bar to the strip (14 px tucked under the sheet's round corners) ---- */
+  .mg-phone .mem-canvas {
+    height: calc(100vh - var(--mg-bar-h) - var(--ph-tab) - var(--ph-peek) + 14px);
+    height: calc(100dvh - var(--mg-bar-h) - var(--ph-tab) - var(--ph-safe-b) - var(--ph-peek) + 14px);
+    min-height: 280px;
+  }
+  .mg-phone .mem-stage { min-height: 280px; }
+  .mg-phone .mem-hud__stat { top: var(--mg-s-3); left: max(var(--mg-s-4), var(--ph-safe-l)); font-size: var(--mg-t-xs); }
+  /* The tools row no longer holds anything in place: Search and Settings are in the thumb bar,
+     "Themes" stays on the scene, at its foot, under the thumb. */
+  .mg-phone .mem-hud__outils { position: static; z-index: auto; display: block; }
+  .mg-phone .mem-legende-dd { position: absolute; left: max(var(--mg-s-3), var(--ph-safe-l)); bottom: calc(14px + var(--mg-s-3)); z-index: 2; }
+  .mg-phone .mem-legende-dd[open] > .mem-legende {
+    left: 0; right: auto; width: max-content; max-width: calc(100vw - 2 * var(--mg-s-3));
+    padding: var(--mg-s-2); border: 1px solid var(--mg-line-2); border-radius: var(--mg-r-md);
+    background: var(--mg-surface); color: var(--mg-ink); box-shadow: var(--mg-e-2);
+    animation: ph-rise var(--mg-d-2) var(--mg-e-out) both;
+  }
+  .mg-phone .mem-chip, .mg-phone .mem-stage--clair .mem-chip { background: var(--mg-surface); border-color: var(--mg-line-2); color: var(--mg-ink); box-shadow: var(--mg-e-2); }
+  .mg-phone .mem-options > summary { position: absolute; width: 0; height: 0; min-width: 0; min-height: 0; padding: 0; border: 0; overflow: hidden; visibility: hidden; }
+  .mg-phone .mem-icon-btn { display: none; }
+
+  /* ---- 2a. The dock: a bottom sheet ---- */
+  .mg-phone .mg-dock {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--ph-z-sheet);
+    display: block; height: calc(100vh - var(--mg-bar-h) - 44px); height: calc(100dvh - var(--mg-bar-h) - 44px);
+    padding: 0 max(var(--mg-s-5), var(--ph-safe-r)) calc(var(--ph-tab) + var(--ph-safe-b) + 76px) max(var(--mg-s-5), var(--ph-safe-l));
+    border: 0; border-top: 1px solid var(--mg-line); border-radius: var(--mg-r-lg) var(--mg-r-lg) 0 0;
+    background: var(--mg-surface); box-shadow: 0 -14px 36px -18px rgba(0, 0, 0, .45);
+    overflow: hidden; overscroll-behavior: contain; touch-action: none;
+    transform: translate3d(0, var(--ph-y, calc(100% - var(--ph-peek) - var(--ph-tab) - var(--ph-safe-b))), 0);
+    transition: transform var(--ph-d) var(--ph-ease);
+    will-change: transform;
+  }
+  .mg-phone.ph-sheet-open .mg-dock { --ph-rest: 0px; transform: translate3d(0, var(--ph-y, 0px), 0); overflow-y: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+  .mg-phone.ph-dragging .mg-dock { transition: none; }
+  /* Under the first screen, and while searching, the strip steps aside: only the bar stays. */
+  .mg-phone.ph-below:not(.ph-sheet-open) .mg-dock, .mg-phone.ph-search .mg-dock { transform: translate3d(0, calc(100% - var(--ph-tab) - var(--ph-safe-b) + 2px), 0); }
+  /* The handle: a band of the sheet's own surface that stays at its top while the list scrolls. */
+  .mg-phone .mg-dock::before {
+    content: ""; display: block; position: sticky; top: 0; z-index: 1; height: 22px; margin: 0 calc(-1 * var(--mg-s-5));
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='5'%3E%3Crect width='40' height='5' rx='2.5' fill='%23868686' fill-opacity='.6'/%3E%3C/svg%3E") center 8px no-repeat, var(--mg-surface);
+    border-radius: var(--mg-r-lg) var(--mg-r-lg) 0 0;
+  }
+  .mg-phone .mg-dock > * + * { margin-top: var(--mg-s-5); }
+  .mg-phone .mg-today__title { font-size: var(--mg-t-lg); line-height: 1.2; }
+  .mg-phone .mg-today__sum { margin: 2px 0 var(--mg-s-4); font-size: 16px; line-height: 1.4; }
+  .mg-phone:not(.ph-sheet-open):not(.ph-dragging) .mg-today__sum { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mg-phone .mg-dock__about { margin-top: var(--mg-s-5); font-size: 14px; }
+  .mg-phone .mg-dock .mem-journal__liste li { min-height: var(--mg-tap); font-size: 16px; }
+  .mg-phone .mg-dock .mem-journal__h { font-size: var(--mg-t-xs); }
+  /* At rest, what is under the strip is not there for a keyboard or a screen reader either. */
+  .mg-phone .mg-dock > :not(.mg-today), .mg-phone .mg-today__list { visibility: hidden; transition: visibility 0s linear var(--ph-d); }
+  .mg-phone.ph-sheet-open .mg-dock > *, .mg-phone.ph-sheet-open .mg-today__list,
+  .mg-phone.ph-dragging .mg-dock > *, .mg-phone.ph-dragging .mg-today__list { visibility: visible; transition-delay: 0s; }
+
+  /* ---- 2b. The mount: the scrim, what lies further down, the thumb bar ---- */
+  .ph-scrim {
+    position: fixed; inset: 0; z-index: calc(var(--ph-z-sheet) - 1); background: var(--mg-scrim);
+    opacity: var(--ph-open, 0); pointer-events: none; transition: opacity var(--ph-d) var(--mg-e-out);
+  }
+  .ph-dragging .ph-scrim { transition: none; }
+  .ph-sheet-open .ph-scrim { opacity: var(--ph-open, 1); pointer-events: auto; }
+  /* Searching is a place of its own: the page steps back further than behind a sheet. */
+  .ph-search .ph-scrim { z-index: calc(var(--ph-z-search) - 1); background: color-mix(in srgb, var(--mg-bg) 88%, transparent); opacity: 1; pointer-events: auto; }
+
+  .ph-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--ph-z-bar);
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: calc(var(--ph-tab) + var(--ph-safe-b)); padding: 0 var(--ph-safe-r) var(--ph-safe-b) var(--ph-safe-l);
+    background: var(--mg-surface); border-top: 1px solid var(--mg-line);
+    transition: transform var(--ph-d) var(--ph-ease);
+  }
+  .ph-tab {
+    position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    min-width: 0; height: var(--ph-tab); margin: 0; padding: 4px 2px 0; border: 0; border-radius: var(--mg-r-md); background: none;
+    color: var(--mg-ink-3); font: 600 var(--mg-t-2xs)/1.2 var(--mg-f-body); letter-spacing: .01em; text-decoration: none; cursor: pointer;
+    touch-action: manipulation; -webkit-user-select: none; user-select: none;
+    transition: color var(--mg-d-1) var(--mg-e-out);
+  }
+  .mg-shell a.ph-tab { color: var(--mg-ink-3); }
+  .ph-tab svg { width: 24px; height: 24px; flex: none; transition: transform var(--mg-d-2) var(--mg-e-spring); }
+  .ph-tab__txt { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph-tab:active svg { transform: scale(.86); }
+  .ph-tab[aria-current], .mg-shell a.ph-tab[aria-current] { color: var(--mg-accent-ink); }
+  .ph-tab[aria-current] svg { transform: translateY(-1px); }
+  .ph-tab:focus-visible { outline: 2px solid var(--mg-focus); outline-offset: -4px; }
+  .mg-shell a.ph-tab--night svg { color: var(--mg-ink-3); }
+  /* The light under the lit tab glides from one to the next: a small thing under a finger, so it springs. */
+  .ph-bar__ink {
+    position: absolute; top: 0; left: var(--ph-safe-l); width: calc((100% - var(--ph-safe-l) - var(--ph-safe-r)) / 5); height: var(--ph-tab);
+    transform: translate3d(calc(var(--ph-i, 0) * 100%), 0, 0); pointer-events: none;
+    transition: transform var(--ph-d) var(--mg-e-spring), opacity var(--mg-d-2) var(--mg-e-out);
+  }
+  .ph-bar__ink::before { content: ""; position: absolute; left: 50%; top: 7px; width: 56px; height: 30px; margin-left: -28px; border-radius: var(--mg-r-pill); background: var(--mg-accent-soft); }
+  .ph-bar__ink--off { opacity: 0; }
+  /* An assistant acted while the sheet was down. */
+  .ph-tab--news::after { content: ""; position: absolute; top: 9px; left: calc(50% + 8px); width: 9px; height: 9px; border-radius: 50%; background: var(--mg-accent); box-shadow: 0 0 0 2px var(--mg-surface); }
+
+  /* What lies under the first screen, offered at the foot of the open sheet. */
+  .ph-more {
+    position: fixed; left: 0; right: 0; bottom: calc(var(--ph-tab) + var(--ph-safe-b)); z-index: calc(var(--ph-z-sheet) + 1);
+    display: flex; gap: var(--mg-s-2); padding: var(--mg-s-5) max(var(--mg-s-4), var(--ph-safe-r)) var(--mg-s-3) max(var(--mg-s-4), var(--ph-safe-l));
+    background: linear-gradient(to top, var(--mg-surface) 62%, transparent);
+    opacity: 0; visibility: hidden; transform: translate3d(0, 10px, 0); pointer-events: none;
+    transition: opacity var(--mg-d-2) var(--mg-e-out), transform var(--mg-d-2) var(--mg-e-out), visibility 0s linear var(--mg-d-2);
+  }
+  .ph-sheet-open:not(.ph-dragging) .ph-more { opacity: 1; visibility: visible; transform: none; transition-delay: 120ms, 120ms, 0s; }
+  .ph-more__btn {
+    pointer-events: auto; flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: var(--mg-s-2);
+    min-height: var(--mg-tap); padding: 0 var(--mg-s-3); border: 1px solid var(--mg-line-2); border-radius: var(--mg-r-pill);
+    background: var(--mg-surface-2); color: var(--mg-ink); font: 550 var(--mg-t-sm)/1.2 var(--mg-f-body); cursor: pointer;
+    transition: transform var(--mg-d-1) var(--mg-e-out), border-color var(--mg-d-1) var(--mg-e-out);
+  }
+  .ph-more__btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph-more__btn svg { flex: none; width: 16px; height: 16px; color: var(--mg-ink-3); }
+  .ph-more__btn:active { transform: scale(.97); border-color: var(--mg-accent); }
+  .ph-more__btn:focus-visible { outline: 2px solid var(--mg-focus); outline-offset: 2px; }
+
+  /* ---- 3a. A note: the reading sheet, a page that rises ---- */
+  .mg-shell .mem-panneau {
+    z-index: var(--ph-z-note); max-height: 90vh; max-height: calc(100dvh - var(--mg-bar-h) - 12px);
+    padding: 0 max(var(--mg-s-5), var(--ph-safe-r)) calc(84px + var(--ph-safe-b)) max(var(--mg-s-5), var(--ph-safe-l));
+    border-top: 3px solid var(--th, var(--mg-accent)); border-radius: var(--mg-r-lg) var(--mg-r-lg) 0 0;
+    box-shadow: 0 -18px 48px -16px rgba(0, 0, 0, .5);
+    animation: ph-sheet-up var(--ph-d) var(--ph-ease) both;
+  }
+  /* The grab handle: pull the page down from its top to close it (phone.js). */
+  .mg-shell .mem-panneau::before { content: ""; display: block; width: 40px; height: 5px; margin: 9px auto 14px; border-radius: var(--mg-r-pill); background: var(--mg-line-2); }
+  .mg-shell .mem-panneau.ph-held { transition: none; animation: none; }
+  .mg-shell .mem-panneau.ph-settle { transition: transform 220ms var(--ph-ease); animation: none; }
   .mg-shell .mem-panneau .bn-title { font-size: var(--mg-t-xl); }
+  .mg-shell .mem-panneau__desc { font-size: var(--mg-t-md); }
+  .mg-shell .mem-panneau__meta { font-size: var(--mg-t-xs); }
+  .mg-shell .mem-panneau .mem-panneau__fermer {
+    right: max(var(--mg-s-4), var(--ph-safe-r)); bottom: calc(var(--mg-s-4) + var(--ph-safe-b)); z-index: 2;
+    min-width: 104px; min-height: 48px; border-radius: var(--mg-r-pill);
+    background: var(--mg-accent); border-color: var(--mg-accent); color: var(--mg-on-accent); font-size: var(--mg-t-sm); box-shadow: var(--mg-e-3);
+  }
+
+  /* ---- 3b. Settings: the stage's sheet, over everything ---- */
+  .mg-phone .mem-options[open] > .mem-options__corps {
+    z-index: var(--ph-z-settings); max-height: 82vh; max-height: 82dvh;
+    padding-left: max(var(--mg-s-4), var(--ph-safe-l)); padding-right: max(var(--mg-s-4), var(--ph-safe-r));
+    border-radius: var(--mg-r-lg) var(--mg-r-lg) 0 0; animation: ph-sheet-up var(--ph-d) var(--ph-ease) both;
+  }
+  .mg-phone .mem-options[open] ~ .mem-options-scrim { z-index: calc(var(--ph-z-settings) - 1); background: var(--mg-scrim); }
+  .mg-phone .mem-options__poignee { background: var(--mg-line-2); opacity: 1; }
+  /* The way out of the sheet is its one filled button, as on a note. */
+  .mg-phone .mem-options__corps > .mem-options__fermer { border-radius: var(--mg-r-pill); background: var(--mg-accent); border-color: var(--mg-accent); color: var(--mg-on-accent); }
+
+  /* ---- 3c. Search: one field above the keyboard, the matching notes above it ---- */
+  .mg-phone .mem-cherche-dd { pointer-events: auto; }
+  .mg-phone.ph-search .mem-cherche-dd {
+    position: fixed; left: max(var(--mg-s-3), var(--ph-safe-l)); right: max(var(--mg-s-3), var(--ph-safe-r));
+    bottom: calc(max(var(--ph-kb, 0px), var(--ph-safe-b)) + var(--mg-s-3)); z-index: var(--ph-z-search);
+    display: flex; flex-direction: row-reverse; align-items: center; gap: var(--mg-s-2);
+    animation: ph-rise var(--mg-d-2) var(--mg-e-out) both;
+  }
+  .mg-phone.ph-search .mem-cherche.mem-cherche--ouverte { position: relative; left: auto; right: auto; top: auto; flex: 1 1 auto; min-width: 0; z-index: auto; }
+  .mg-phone.ph-search .mem-cherche.mem-cherche--ouverte input,
+  .mg-phone.ph-search .mem-stage--clair .mem-cherche.mem-cherche--ouverte input {
+    width: 100%; min-height: 50px; padding: 0 var(--mg-s-5); border: 1px solid var(--mg-line-2); border-radius: var(--mg-r-pill);
+    background: var(--mg-surface); color: var(--mg-ink); font-size: 16px; box-shadow: var(--mg-e-3);
+  }
+  .mg-phone.ph-search .mem-cherche input::placeholder { color: var(--mg-ink-3); }
+  .mg-phone.ph-search .mem-cherche input:focus-visible { outline: 2px solid var(--mg-accent); outline-offset: 1px; }
+  /* The magnifier, here, is the way out: a cross. */
+  .mg-phone.ph-search .mem-icon-btn, .mg-phone.ph-search .mem-stage--clair .mem-icon-btn {
+    display: inline-flex; position: relative; flex: none; width: 50px; height: 50px; border: 1px solid var(--mg-line-2); border-radius: 50%;
+    background: var(--mg-surface); color: var(--mg-ink); box-shadow: var(--mg-e-3);
+  }
+  .mg-phone.ph-search .mem-icon-btn svg { display: none; }
+  .mg-phone.ph-search .mem-icon-btn::before {
+    content: ""; width: 18px; height: 18px;
+    background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat, linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+    transform: rotate(45deg);
+  }
+  .mg-phone.ph-search .mem-cherche.mem-cherche--ouverte .mem-cherche__resultats:not([hidden]) {
+    right: -58px; max-height: min(320px, 42vh); padding: var(--mg-s-1); border: 1px solid var(--mg-line-2); border-radius: var(--mg-r-md);
+    background: var(--mg-surface); color: var(--mg-ink); box-shadow: var(--mg-e-3);
+  }
+  .mg-phone .mem-cherche__resultats li { min-height: 48px; border-radius: var(--mg-r-sm); }
+  .mg-phone .mem-cherche__resultats li + li { border-top-color: var(--mg-line); }
+  .mg-phone .mem-cherche__resultats li:active { background: var(--mg-accent-soft); }
+  /* The keyboard is up: the bar gives its place. */
+  .mg-phone.ph-search .ph-bar { transform: translate3d(0, 110%, 0); }
+
+  @keyframes ph-sheet-up { from { transform: translate3d(0, 48px, 0); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes ph-rise { from { transform: translate3d(0, 10px, 0); opacity: 0; } to { transform: none; opacity: 1; } }
 }
+
+/* ---- A phone held sideways: the bar becomes a rail under the left thumb, the sheet has no strip ---- */
 @media (max-height: 500px) and (orientation: landscape) {
+  .mg-shell { --ph-rail: 1; --ph-railw: 68px; --ph-peek: 0px; }
   .mg-shell .mem-canvas { height: calc(100vh - var(--mg-bar-h)); height: calc(100dvh - var(--mg-bar-h)); min-height: 220px; }
+  .mg-phone.mg-shell { padding-bottom: 0; }
+  .mg-phone .mg-main, .mg-phone .mg-foot { margin-left: calc(var(--ph-railw) + var(--ph-safe-l)); }
+  .mg-phone .mem-canvas { height: calc(100vh - var(--mg-bar-h)); height: calc(100dvh - var(--mg-bar-h)); min-height: 220px; }
+  .mg-phone .mem-stage { min-height: 220px; }
+  .mg-phone .mem-legende-dd { left: var(--mg-s-3); bottom: var(--mg-s-3); }
+  .ph-bar {
+    top: var(--mg-bar-h); right: auto; width: calc(var(--ph-railw) + var(--ph-safe-l)); height: auto;
+    grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); padding: 0 0 var(--ph-safe-b) var(--ph-safe-l);
+    border-top: 0; border-right: 1px solid var(--mg-line);
+  }
+  .ph-tab { height: auto; min-height: var(--mg-tap); padding: 0 2px; }
+  .ph-tab svg { width: 22px; height: 22px; }
+  .ph-bar__ink { left: var(--ph-safe-l); width: var(--ph-railw); height: 20%; transform: translate3d(0, calc(var(--ph-i, 0) * 100%), 0); }
+  .ph-bar__ink::before { top: 50%; width: 60px; height: 44px; margin: -22px 0 0 -30px; border-radius: var(--mg-r-md); }
+  .mg-phone .mg-dock {
+    left: calc(var(--ph-railw) + var(--ph-safe-l)); height: calc(100vh - var(--mg-bar-h) - 8px); height: calc(100dvh - var(--mg-bar-h) - 8px);
+    padding-bottom: calc(var(--ph-safe-b) + 76px);
+    transform: translate3d(0, var(--ph-y, 102%), 0);
+  }
+  .mg-phone.ph-below:not(.ph-sheet-open) .mg-dock, .mg-phone.ph-search .mg-dock { transform: translate3d(0, 102%, 0); }
+  .ph-more { left: calc(var(--ph-railw) + var(--ph-safe-l)); bottom: var(--ph-safe-b); }
+  .mg-phone .mem-panneau, .mg-phone .mem-options[open] > .mem-options__corps { left: calc(var(--ph-railw) + var(--ph-safe-l)); }
+  .mg-phone.ph-search .mem-cherche-dd { left: calc(var(--ph-railw) + var(--ph-safe-l) + var(--mg-s-3)); }
+  .mg-phone.ph-search .ph-bar { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mg-shell { --ph-d: 0.01ms; }
+  .mg-phone .mg-dock, .ph-bar, .ph-bar__ink, .ph-tab svg, .ph-scrim, .ph-more, .mg-shell .mem-panneau.ph-settle { transition: none; }
+  .mg-shell .mem-panneau, .mg-phone .mem-options[open] > .mem-options__corps, .mg-phone.ph-search .mem-cherche-dd, .mg-phone .mem-legende-dd[open] > .mem-legende { animation: none; }
 }

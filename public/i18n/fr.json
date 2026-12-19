@@ -32,6 +32,12 @@
 
   "settings.summary": "Réglages",
   "settings.close": "Fermer les réglages",
+  "phone.nav": "Principal",
+  "phone.memory": "Mémoire",
+  "phone.today": "Aujourd’hui",
+  "phone.search": "Chercher",
+  "phone.night": "Night Shift",
+  "phone.below": "Plus bas",
   "settings.display": "Affichage",
   "settings.glow": "Lueur",
   "settings.names": "Noms",

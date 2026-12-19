@@ -32,6 +32,12 @@
 
   "settings.summary": "設定",
   "settings.close": "設定を閉じる",
+  "phone.nav": "メイン",
+  "phone.memory": "メモリー",
+  "phone.today": "今日",
+  "phone.search": "検索",
+  "phone.night": "Night Shift",
+  "phone.below": "この下",
   "settings.display": "表示",
   "settings.glow": "発光",
   "settings.names": "名前",

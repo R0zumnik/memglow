@@ -32,6 +32,12 @@
 
   "settings.summary": "设置",
   "settings.close": "关闭设置",
+  "phone.nav": "主导航",
+  "phone.memory": "记忆",
+  "phone.today": "今天",
+  "phone.search": "搜索",
+  "phone.night": "Night Shift",
+  "phone.below": "更下方",
   "settings.display": "显示",
   "settings.glow": "发光强度",
   "settings.names": "名称",
