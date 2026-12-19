@@ -37,6 +37,10 @@
   "search.placeholder": "查找笔记…",
   "search.noMatch": "没有匹配的笔记。",
   "stage.hint": "拖动旋转 · 滚轮缩放 · 点击笔记",
+  "stage.paletteRecent": "最近写入",
+  "stage.paletteMove": "选择",
+  "stage.paletteOpen": "打开",
+  "stage.paletteClose": "关闭",
 
   "settings.summary": "设置",
   "settings.close": "关闭设置",

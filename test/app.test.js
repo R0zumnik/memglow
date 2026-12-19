@@ -82,7 +82,7 @@ test("backgrounds: dark presets stay very dark (below the glow threshold), deep 
   Object.entries(M.FONDS).filter(([id]) => id !== "clair").forEach(([, f]) => ["uni", "centre", "milieu", "bord"].forEach((k) => f[k] && tints.push(lum(f[k]))));
   assert.ok(Math.max(...tints) < 0.03);
   assert.deepStrictEqual([M.fondValide("nuit"), M.fondValide("clair"), M.fondValide("__inconnu__")], ["nuit", "clair", "profond"]);
-  assert.strictEqual(M.FONDS.uni.uni, "#04120F");
+  assert.strictEqual(M.FONDS.uni.uni, "#0A0D12", "0.8: the ink of the page (--mg-bg), no longer the green-black");
 });
 
 test("background Light: a bright, flagged exception — glow raised above it and cut to a trace", () => {
@@ -325,7 +325,7 @@ test("far away, the floor follows the density: no white blob", () => {
   assert.ok(/plancherRayon\(m\.userData\.rayon, dist, tanDemi, H, \(m\.userData\.minPx \|\| 2\) \* dense\)/.test(boucle), "every bubble's floor goes through the density");
   // The glow (a blur in screen pixels) follows it too, on every preset, with the Glow slider.
   const js = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
-  assert.ok(/bloom\.strength = lueur \* \(typeof p\.coefLueur === "number" \? p\.coefLueur : 1\) \* Math\.min\(dense, densiteVue\);/.test(js),
+  assert.ok(/lueurBase = lueur \* \(typeof p\.coefLueur === "number" \? p\.coefLueur : 1\) \* Math\.min\(dense, densiteVue\);/.test(js),
     "with the phone's crowding factor (1 on a computer): the smaller of the two, never their product");
   assert.ok(/densiteVue = dense;\s*appliquerLueur\(\);/.test(boucle), "re-applied when the density moves, not every frame");
 });

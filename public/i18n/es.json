@@ -37,6 +37,10 @@
   "search.placeholder": "Buscar una nota…",
   "search.noMatch": "Ninguna nota coincide.",
   "stage.hint": "Arrastra para girar · desplaza para acercar · haz clic en una nota",
+  "stage.paletteRecent": "Últimas escritas",
+  "stage.paletteMove": "elegir",
+  "stage.paletteOpen": "abrir",
+  "stage.paletteClose": "cerrar",
 
   "settings.summary": "Ajustes",
   "settings.close": "Cerrar ajustes",

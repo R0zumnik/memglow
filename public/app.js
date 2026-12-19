@@ -928,14 +928,61 @@ function creerCollision(rayonDe, margeCourante) {
    readable on white (teinteLisible, CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX). Data only; the page
    draws it on a canvas. */
 var FONDS = {
-  profond: { uni: "#04120F", centre: "#0B2B25", milieu: "#05160F", bord: "#010504" },
-  uni: { uni: "#04120F" },
+  profond: { uni: "#0A0D12", centre: "#151D2B", milieu: "#0B0F16", bord: "#05070A" },
+  uni: { uni: "#0A0D12" },
   nuit: { uni: "#050B18", centre: "#122447", milieu: "#07102A", bord: "#010208" },
   clair: {
-    uni: "#EEF6F1", centre: "#F3F9F6", milieu: "#E3F0E8", bord: "#D4E6DA",
+    uni: "#F4F0E8", centre: "#FBF8F1", milieu: "#F3EEE4", bord: "#E8E1D3",
     clair: true, seuilLueur: 0.97, coefLueur: 0.12
   }
 };
+/* 0.8 "Souffle": the two materials of the page are the two families of presets. "Deep" and "Plain"
+   are the INK of the dark theme (the page's --mg-bg, #0A0D12 — no longer the green-black #04120F),
+   "Light" is the PAPER of the light one (--mg-bg, #F4F0E8). The plate behind a name on the scene
+   is cut from the same material. */
+var PLAQUE_NOM = { encre: "rgba(8,11,16,0.66)", papier: "rgba(255,253,249,0.82)" };
+var ENCRE_NOM = { encre: "#F1EDE4", papier: "#1C1B18" };
+/** Which preset the stage takes for a page theme: paper is always "clair"; ink keeps the saved
+    choice among the dark presets ("clair" saved, dark page → "profond"). Pure. */
+function fondPourTheme(theme, choisi) {
+  var v = fondValide(choisi);
+  if (theme === "light") return "clair";
+  return FONDS[v].clair ? "profond" : v;
+}
+/** The view offset (px) that keeps the scene's centre in the part of the stage a note's page
+    leaves free: half the page's width when the page covers one side, 0 when there is no page, on
+    a phone, or when the page takes most of the stage (a sheet). Pure. */
+function decalageVue(largeurScene, largeurPage, compact) {
+  if (compact || !(largeurScene > 0) || !(largeurPage > 0)) return 0;
+  if (largeurPage > largeurScene * 0.72) return 0;
+  return Math.round(largeurPage / 2);
+}
+/** The row a key moves to in the palette's list: -1 = none yet. Wraps at both ends. Pure. */
+function rangPalette(actuel, touche, nb) {
+  if (!(nb > 0)) return -1;
+  if (touche === "ArrowDown") return actuel < 0 ? 0 : (actuel + 1) % nb;
+  if (touche === "ArrowUp") return actuel <= 0 ? nb - 1 : actuel - 1;
+  if (touche === "Home") return 0;
+  if (touche === "End") return nb - 1;
+  return actuel;
+}
+/** Does this key open the palette? "/" outside a field, or ⌘K / Ctrl+K anywhere. Pure. */
+function touchePalette(e, dansChamp) {
+  if (!e) return false;
+  if ((e.metaKey || e.ctrlKey) && !e.altKey && String(e.key).toLowerCase() === "k") return true;
+  return e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !dansChamp;
+}
+/** The notes last written, newest first: what the palette offers before a letter is typed. Pure. */
+function notesRecentes(nodes, max) {
+  return (nodes || []).filter(function(n) { return n && typeof n.mtime === "number"; })
+    .sort(function(a, b) { return b.mtime - a.mtime; }).slice(0, max || 6);
+}
+/** The scene's resting breath: a factor around 1 for the glow, one slow sine (the brand dot's
+    period), never more than `ampleur` away from 1; exactly 1 under reduced motion. Pure. */
+function souffleLueur(t, periodeMs, ampleur, reduit) {
+  if (reduit || !(periodeMs > 0)) return 1;
+  return 1 + (ampleur || 0.08) * Math.sin(2 * Math.PI * t / periodeMs);
+}
 function fondValide(v) {
   return Object.prototype.hasOwnProperty.call(FONDS, v) ? v : "profond";
 }
@@ -1147,6 +1194,7 @@ var EN_APP = {
   "common.daysAgo": { one: "{n} day ago", other: "{n} days ago" },
   "common.reload": "Reload", "common.retry": "Retry",
   "search.noMatch": "No matching note.",
+  "stage.paletteRecent": "Last written", "stage.paletteMove": "choose", "stage.paletteOpen": "open", "stage.paletteClose": "close",
   "status.loading": "Loading the graph…", "status.noNotes": "No notes yet.",
   "error.libraryFailed": "The graph library could not load.",
   "error.loadFailed": "Could not load the memory. Reload the page.",
@@ -1450,7 +1498,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, basAstuce, distanceVisee, VISEE_DISTANCE, liensMontres, LIENS_PLIES, lignesNote, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
-  margeEffective, FONDS, fondValide, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
+  margeEffective, FONDS, fondValide, PLAQUE_NOM, ENCRE_NOM, fondPourTheme, decalageVue, rangPalette, touchePalette, notesRecentes, souffleLueur, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN, NOM_CIBLE_H, NOM_CIBLE_PX, echelleAnneau, ANNEAU_PX, ANNEAU_PX_PLUS,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
   JOURNAL_ACTION_KEYS, SOURCE_LABELS, SOURCE_TRANSLATED_KEYS, CHANNEL_LABELS, CHANNEL_TRANSLATED_KEYS, formatJournalLine, VIEW_SETTINGS, settingsToLocal, settingsFromLocal,
@@ -1644,6 +1692,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   var estClair = !!FONDS[modeFond].clair;
   var CIBLE_COULEUR_ACTIVE = estClair ? CIBLE_COULEUR_CLAIR : CIBLE_COULEUR;
   var COULEUR = { index: "#FFFFFF", autre: "#A9C9BF", other: "#A9C9BF" };
+  // The colours as configured: COULEUR is re-derived from them when the page changes material
+  // (poserMatiere, below) — a theme switch needs no reload.
+  var COULEUR_BRUTE = {};
   var NOM_THEME = { index: T("theme.index"), autre: T("theme.note"), other: T("theme.other") };
   var ORDRE_THEMES = [];
   (CFG.themes || []).forEach(function(t) {
@@ -1651,10 +1702,14 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     NOM_THEME[t.id] = t.label;
     ORDRE_THEMES.push(t.id);
   });
-  if (estClair) {
-    Object.keys(COULEUR).forEach(function(k) { COULEUR[k] = teinteLisible(COULEUR[k], true); });
-    COULEUR.index = COULEUR_CLAIR_INDEX;
+  Object.keys(COULEUR).forEach(function(k) { COULEUR_BRUTE[k] = COULEUR[k]; });
+  function poserMatiere() {
+    estClair = !!FONDS[modeFond].clair;
+    CIBLE_COULEUR_ACTIVE = estClair ? CIBLE_COULEUR_CLAIR : CIBLE_COULEUR;
+    Object.keys(COULEUR_BRUTE).forEach(function(k) { COULEUR[k] = estClair ? teinteLisible(COULEUR_BRUTE[k], true) : COULEUR_BRUTE[k]; });
+    if (estClair) COULEUR.index = COULEUR_CLAIR_INDEX;
   }
+  poserMatiere();
   var NOM_SOUS_THEME = CFG.subthemeLabels || {};
   function nomSousTheme(id) {
     if (NOM_SOUS_THEME[id]) return NOM_SOUS_THEME[id];
@@ -1747,7 +1802,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     // mode, where every note already does.
     n.__nomRepere = null;
     if (reperes[n.id] && modeNoms !== "tous") {
-      var sr = spriteTexte(nomCourt(n.label, NOM_REPERE_LONGUEUR), estClair ? "#1E2A26" : "#EAF4F0", 30, 600, NOM_REPERE_H, estClair ? "rgba(255,255,255,0.78)" : "rgba(3,14,11,0.62)");
+      var sr = spriteTexte(nomCourt(n.label, NOM_REPERE_LONGUEUR), estClair ? ENCRE_NOM.papier : ENCRE_NOM.encre, 30, 600, NOM_REPERE_H, estClair ? PLAQUE_NOM.papier : PLAQUE_NOM.encre);
       sr.position.y = r + 3.2;
       sr.userData.ratio = sr.scale.x / sr.scale.y;
       sr.userData.h = NOM_REPERE_H;
@@ -1779,7 +1834,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     g.add(m);
     // On "Light" the name is text, not a bubble: a darker shade of the theme's colour than the
     // bubble's (ENCRE_NOM_CLAIR: about 5:1 on its white backing, where the bubble tint gives 3.4:1).
-    var s = spriteTexte(n.label, teinteLisible(COULEUR[n.theme] || COULEUR.autre, estClair, ENCRE_NOM_CLAIR), 30, 700, 4.4, estClair ? "rgba(255,255,255,0.78)" : "rgba(3,14,11,0.62)");
+    var s = spriteTexte(n.label, teinteLisible(COULEUR[n.theme] || COULEUR.autre, estClair, ENCRE_NOM_CLAIR), 30, 700, 4.4, estClair ? PLAQUE_NOM.papier : PLAQUE_NOM.encre);
     s.position.y = r + 3.6;
     s.userData.ratio = s.scale.x / s.scale.y;
     s.userData.h = 4.4;
@@ -1844,7 +1899,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   function spriteNom(texte) {
     // Note names float above their bubble as plain text (no COULEUR tinting): near-white on the
     // dark presets, dark ink on "Light".
-    return spriteTexte(texte, estClair ? "#1E2A26" : "#EAF4F0", 40, 600, 4.2);
+    return spriteTexte(texte, estClair ? ENCRE_NOM.papier : ENCRE_NOM.encre, 40, 600, 4.2);
   }
   // `plaque` (optional, a CSS colour): a rounded backing behind the text, for names that sit over
   // dense bubbles and links (sub-theme names) — the text stays readable whatever glows behind it.
@@ -2029,7 +2084,24 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // and names behind the camera take no room.
   var dernierTriNoms = 0, pointNom = new THREE.Vector3();
   var etendue = null; // centre, radius and number of the visible notes (see vivre)
+  // The resting breath (docs/DESIGN-DIRECTION.md, stage goal 4): the glow swells and settles on the
+  // brand dot's seven seconds — one uniform per frame, no object, no particle; still under reduced motion.
+  var PERIODE_SOUFFLE = 7000, AMPLEUR_SOUFFLE = 0.1, lueurBase = 0;
   var densiteVue = 1; // densiteLointaine at the current camera: 1 up close, less when the graph is small on screen
+  var boitesHudCache = [], boitesHudT = 0;
+  function boitesHud() {
+    var t = performance.now();
+    if (boitesHudT && t - boitesHudT < 1000) return boitesHudCache;
+    boitesHudT = t;
+    boitesHudCache = [];
+    if (compact() || !scene || !scene.querySelectorAll) return boitesHudCache;
+    var o = el.getBoundingClientRect();
+    Array.prototype.forEach.call(scene.querySelectorAll(".mem-hud__stat, .mem-legende, .mem-cherche, .mem-options > summary, .mem-options[open] > .mem-options__corps"), function(e) {
+      var r = e.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) boitesHudCache.push({ x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2, w: r.width + 16, h: r.height + 16, poids: Infinity }); // 8 px of air around each
+    });
+    return boitesHudCache;
+  }
   function trierNomsRelais() {
     if (!camera) return;
     // Sub-theme names and landmark-note names share the room; a group's weight is its number of
@@ -2062,8 +2134,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       }
       boites.push(b || { x: 0, y: 0, w: 0, h: 0, poids: -1 });
     }
-    var vus = desencombrer(boites, 3);
-    for (var j = 0; j < porteurs.length; j++) porteurs[j].__nomVu = vus[j];
+    // The HUD is the heaviest "name" of all: a sub-theme or landmark name never shows under the
+    // counters, the legend, the search or Settings (computer layout; the phone has its own chips).
+    var hud = boitesHud();
+    var vus = desencombrer(hud.concat(boites), 3);
+    for (var j = 0; j < porteurs.length; j++) porteurs[j].__nomVu = vus[hud.length + j];
   }
   function vivre(t) {
     var dt = Math.min(100, t - dernierPas);
@@ -2193,7 +2268,40 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       cometes.tic();
     }
     if (suivi) suivi.tic(dt);
+    if (bloom && !reduit) bloom.strength = lueurBase * souffleLueur(t, PERIODE_SOUFFLE, AMPLEUR_SOUFFLE, false);
+    majDecalage(t);
     if (!reduit) requestAnimationFrame(vivre);
+  }
+  /* A note's page covers one side of the stage: the picture is shifted (a view offset on the
+     camera — no object moves, a click still lands where it shows) so that the scene's centre, and
+     the open note the camera aims at, sit in the middle of the part left free. Glides with the
+     page (--mg-d-3); set at once under reduced motion. */
+  var decalage = { px: 0, de: 0, vers: 0, t0: 0, ms: 0, pose: 0 };
+  function poserDecalage(px) {
+    if (!camera) return;
+    var W = el.clientWidth || 1, H = el.clientHeight || 1;
+    px = Math.round(px);
+    if (px) camera.setViewOffset(W, H, px, 0, W, H);
+    else if (camera.view) camera.clearViewOffset();
+    decalage.pose = px;
+  }
+  function viserDecalage() {
+    var page = panneau && !panneau.hidden ? panneau.offsetWidth : 0;
+    var vers = decalageVue(el.clientWidth || 0, page, compact());
+    if (scene) scene.style.setProperty("--stage-page-w", (vers ? page : 0) + "px");
+    if (vers === decalage.vers && decalage.pose === decalage.px) return;
+    var ms = reduit ? 0 : (BUS && BUS.motion ? BUS.motion.ms("--mg-d-3") : 420);
+    decalage.de = decalage.px; decalage.vers = vers; decalage.t0 = performance.now(); decalage.ms = ms;
+    if (!ms) { decalage.px = vers; poserDecalage(vers); passeReduite(); }
+  }
+  function majDecalage(t) {
+    if (decalage.px === decalage.vers) {
+      if (decalage.pose !== decalage.px) poserDecalage(decalage.px);
+      return;
+    }
+    var u = decalage.ms ? Math.max(0, Math.min(1, (t - decalage.t0) / decalage.ms)) : 1;
+    decalage.px = u >= 1 ? decalage.vers : decalage.de + (decalage.vers - decalage.de) * (1 - Math.pow(1 - u, 3));
+    poserDecalage(decalage.px);
   }
   /* prefers-reduced-motion: there is no animation loop, so the on-screen floors (bubbles, sub-theme
      and landmark names) and the declutter were never applied — names kept their world size, 3 px
@@ -2450,6 +2558,33 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       }, { passive: true });
     });
   }
+  // 0.8: the 25 controls are grouped (the page's own fieldsets) and folded — "Display" open, the
+  // others one click away. The legend's words move into a button (they keep their data-i18n).
+  if (corpsOptions && corpsOptions.querySelectorAll) {
+    Array.prototype.forEach.call(corpsOptions.querySelectorAll(".mem-options__section"), function(fs, i) {
+      var lg = fs.querySelector ? fs.querySelector("legend") : null;
+      if (!lg || !document.createElement) return;
+      var bt = document.createElement("button"), mot = document.createElement("span"), ouvert = i === 0;
+      bt.type = "button";
+      bt.className = "mem-options__pli";
+      mot.textContent = lg.textContent;
+      if (lg.getAttribute("data-i18n")) { mot.setAttribute("data-i18n", lg.getAttribute("data-i18n")); lg.removeAttribute("data-i18n"); }
+      lg.textContent = "";
+      bt.appendChild(mot);
+      lg.appendChild(bt);
+      var poser = function() {
+        fs.classList.toggle("mem-options__section--pliee", !ouvert);
+        bt.setAttribute("aria-expanded", ouvert ? "true" : "false");
+      };
+      bt.addEventListener("click", function() { ouvert = !ouvert; poser(); bornerPanneau(); });
+      poser();
+    });
+    // A click outside closes the card (computer layout: the phone's sheet has its dimmed background).
+    document.addEventListener("pointerdown", function(e) {
+      if (!panneauOptions.open || compact() || !e.target || panneauOptions.contains(e.target)) return;
+      panneauOptions.open = false;
+    });
+  }
   // Settings sheet (phone): opened, the focus goes to "Close settings"; closed by that button,
   // Escape, a tap on the dimmed background or a swipe down from the handle — and the focus comes
   // back to the gear (setupSheet, top of this file).
@@ -2476,6 +2611,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   function fermerNote() {
     if (!panneau || panneau.hidden) return;
     panneau.hidden = true;
+    viserDecalage();
     emettre("note:close", {});
     noteOuverte = null;
     nappeSale = true;
@@ -2748,7 +2884,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   }
   var graphe;
   try {
-    graphe = MG.ForceGraph3D({ controlType: "orbit" })(el).backgroundColor("#04120F").showNavInfo(false).nodeId("id").nodeThreeObject(objetNoeud).nodeLabel(function(n) {
+    graphe = MG.ForceGraph3D({ controlType: "orbit" })(el).backgroundColor(FONDS[modeFond].uni).showNavInfo(false).nodeId("id").nodeThreeObject(objetNoeud).nodeLabel(function(n) {
       if (n.__relais) {
         return '<div class="mem-bulle"><strong>' + esc(n.label) + "</strong><br>" + esc(NOM_THEME[n.theme] || "") + " · " + esc(appNum(n.nb)) + " " + esc(T("stats.notesWord", { n: n.nb })) + "</div>";
       }
@@ -3143,26 +3279,85 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   if (choixFond) {
     choixFond.value = modeFond;
     choixFond.addEventListener("change", function() {
-      // Note, link and comet colours are picked once per page load from `estClair` (the mode at
-      // load time): switching to or from "Light" here updates the scene gradient and the glow at
-      // once, and the rest catches up on the next load (same preset either way, since the view is
-      // saved on the instance). Re-deriving every colour live would need touching every mesh.
+      // "Light" is the paper theme, any other preset the ink one: core.js hears the event and sets
+      // the page's theme (memglow.theme.set — taken over below, so nothing reloads). Every colour
+      // of the scene is then re-derived in place (changerMatiere).
       modeFond = fondValide(choixFond.value);
       garderReglage("fond", modeFond);
-      encreFond();
       emettre("stage:background", { mode: modeFond, light: !!FONDS[modeFond].clair });
-      try {
-        dessinerFond();
-      } catch (e) {
-        // Cosmetic only: see planifierFond above, same fallback (keep the previous background).
-      }
-      appliquerLueur();
+      changerMatiere();
     });
+  }
+  /* The page changed material (paper ↔ ink) or the preset changed: the gradient, the glow, the ink
+     of the HUD — and, when light became dark or dark light, every colour picked from `estClair`:
+     bubbles and names (rebuilt by the library, as for a new note), threads, comets, rings. Nothing
+     is reloaded; the layout, the camera and an open note stay where they are. */
+  function changerMatiere() {
+    var avant = estClair;
+    poserMatiere();
+    encreFond();
+    try {
+      dessinerFond();
+    } catch (e) {
+      // Cosmetic only: see planifierFond above, same fallback (keep the previous background).
+    }
+    appliquerLueur();
+    if (choixFond && choixFond.value !== modeFond) choixFond.value = modeFond;
+    if (avant !== estClair) {
+      GRIS_LIEN.set(teinteLisible("#A9C9BF", estClair));
+      Object.keys(couleursCible).forEach(function(k) { couleursCible[k].set(CIBLE_COULEUR_ACTIVE[k]); });
+      couleursComete = {};
+      if (donnees) donnees.links.concat(liensRelaisVue).forEach(function(l) {
+        if (l.__mat) l.__mat.color.copy(GRIS_LIEN);
+        l.__repos = -1;
+      });
+      nappeSale = true;
+      if (graphePret) graphe.nodeThreeObject(objetNoeud);
+      if (reduit && graphePret) majLiens(performance.now());
+    }
+    passeReduite();
+  }
+  /* The theme switch without a reload. core.js (frozen foundation) saves the choice and reloads
+     the page because the stage used to pick its colours once; the stage now re-derives them, so it
+     takes `memglow.theme.set` over: same contract (the key, the "theme" event, the attribute on
+     <html>), no reload. Where the browser can, the two materials cross-fade (a view transition —
+     never under reduced motion). */
+  if (BUS && BUS.theme) {
+    var racine = document.documentElement;
+    var poserTheme = function(t) {
+      racine.setAttribute("data-theme", t);
+      modeFond = fondPourTheme(t, lireReglage("fond", "profond"));
+      changerMatiere();
+      try {
+        var meta = document.querySelector('meta[name="theme-color"]');
+        var bg = getComputedStyle(racine).getPropertyValue("--mg-bg").trim();
+        if (meta && bg) meta.setAttribute("content", bg);
+        var bt = document.getElementById("mg-theme-toggle");
+        if (bt) bt.setAttribute("aria-pressed", t === "light" ? "true" : "false");
+      } catch (e) { /* the bar's colour and the button's state are a courtesy */ }
+    };
+    BUS.theme.set = function(t) {
+      t = t === "light" ? "light" : "dark";
+      if (t === BUS.theme.get()) return;
+      try { localStorage.setItem("memglow.panel.theme", t); } catch (e) { /* kept until the next load only */ }
+      emettre("theme", { theme: t, live: true });
+      if (!reduit && typeof document.startViewTransition === "function") {
+        try {
+          // The change is made inside the callback, at once: a slow renderer can never time the
+          // transition out half done. Its three promises may reject (skipped, aborted): the theme is
+          // already set, there is nothing to report.
+          var vt = document.startViewTransition(function() { poserTheme(t); });
+          [vt && vt.ready, vt && vt.finished, vt && vt.updateCallbackDone].forEach(function(p) { if (p && p.catch) p.catch(function() { /* skipped or aborted: the theme is already set */ }); });
+          return;
+        } catch (e) { /* no transition: the change is made at once, below */ }
+      }
+      poserTheme(t);
+    };
   }
   try {
     dessinerFond();
   } catch (e) {
-    graphe.scene().background = new THREE.Color("#04120F");
+    graphe.scene().background = new THREE.Color(FONDS[modeFond].uni);
   }
   var bloom = null;
   try {
@@ -3201,7 +3396,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     var dense = compact() && donnees ? lueurDensite((el.clientWidth || 0) * (el.clientHeight || 0), donnees.nodes.length) : 1;
     // Desktop zoom density (densiteVue) and phone crowding (dense) both tame the glow: take the
     // stronger of the two, never both multiplied.
-    bloom.strength = lueur * (typeof p.coefLueur === "number" ? p.coefLueur : 1) * Math.min(dense, densiteVue);
+    lueurBase = lueur * (typeof p.coefLueur === "number" ? p.coefLueur : 1) * Math.min(dense, densiteVue);
+    bloom.strength = lueurBase * souffleLueur(performance.now(), PERIODE_SOUFFLE, AMPLEUR_SOUFFLE, reduit);
   }
   appliquerLueur();
   if (curseurLueur) {
@@ -3563,6 +3759,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     });
   });
   majFiltres();
+  // Each chip carries its theme (tokens.css: --th, --th-ink, --th-soft from the class).
+  Array.prototype.forEach.call(filtres, function(b) {
+    var th = b.getAttribute("data-theme");
+    if (th && b.classList) b.classList.add("th--" + th);
+  });
   // Legend behind the "Themes" chip on a phone (setupLegendFold, top of this file).
   var plierLegende = setupLegendFold({
     details: document.getElementById("mem-legende-dd"), compact: compact,
@@ -3606,27 +3807,128 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // Phone: the matching notes as a list of 44 px rows above the field (the native <datalist> is a
   // system picker there: tiny on Android, a strip over the keyboard on iOS). A tap on a row opens
   // the note. On a computer the list stays empty and hidden, and the datalist does the job.
+  // 0.8: the same list on every width — the search is a command palette on a computer ("/" or
+  // ⌘K): the field rises to the middle of the free stage, the matches are listed under it (the
+  // notes last written before a letter is typed), ↑ ↓ choose, Enter opens. The native datalist is
+  // unplugged everywhere.
   var listeCherche = document.getElementById("mem-cherche-resultats");
+  var PALETTE = "mem-cherche--palette", rangActif = -1, rangBouge = false, paletteVide = null, paletteAide = null;
+  function paletteOuverte() { return !!formCherche && formCherche.classList.contains(PALETTE); }
+  function marquerActif() {
+    if (!listeCherche) return;
+    var lignes = listeCherche.querySelectorAll("[data-id]");
+    Array.prototype.forEach.call(lignes, function(li, i) {
+      li.setAttribute("aria-selected", i === rangActif ? "true" : "false");
+      if (i === rangActif && li.scrollIntoView && paletteOuverte()) li.scrollIntoView({ block: "nearest" });
+    });
+    if (champCherche) {
+      if (rangActif >= 0 && lignes[rangActif]) champCherche.setAttribute("aria-activedescendant", lignes[rangActif].id);
+      else champCherche.removeAttribute("aria-activedescendant");
+    }
+  }
   function majResultats() {
     if (!listeCherche || !champCherche) return;
-    var sur = compact();
-    // One list at a time: the datalist is unplugged in the phone layout.
-    if (sur) champCherche.removeAttribute("list"); else champCherche.setAttribute("list", "mem-cherche-liste");
-    var res = sur ? chercherNotes(donnees.nodes, champCherche.value, 6) : [];
+    var sur = compact(), q = champCherche.value, pal = paletteOuverte();
+    champCherche.removeAttribute("list");
+    var res = sur ? chercherNotes(donnees.nodes, q, 6) : pal ? (String(q).trim() ? chercherNotes(donnees.nodes, q, 8) : notesRecentes(donnees.nodes, 6)) : [];
     listeCherche.textContent = "";
-    res.forEach(function(n) {
+    if (pal && !sur && res.length && !String(q).trim()) {
+      var tete = document.createElement("li");
+      tete.className = "mem-cherche__tete";
+      tete.setAttribute("role", "presentation");
+      tete.textContent = T("stage.paletteRecent");
+      tete.setAttribute("data-i18n", "stage.paletteRecent");
+      listeCherche.appendChild(tete);
+    }
+    res.forEach(function(n, i) {
       var li = document.createElement("li"), pt = document.createElement("span"), nom = document.createElement("span");
       li.setAttribute("role", "option");
       li.setAttribute("data-id", n.id);
+      li.id = "mem-cherche-r" + i;
+      li.className = "th--" + themeDe(n);
       pt.className = "mem-cherche__pt";
       pt.style.background = COULEUR[themeDe(n)] || "";
       nom.className = "mem-cherche__nom";
       nom.textContent = n.label;
       li.appendChild(pt);
       li.appendChild(nom);
+      if (pal && !sur) {
+        var th = document.createElement("span");
+        th.className = "mem-cherche__theme";
+        th.textContent = NOM_THEME[themeDe(n)] || "";
+        li.appendChild(th);
+      }
       listeCherche.appendChild(li);
     });
+    rangActif = pal && !sur && res.length && String(q).trim() ? 0 : -1;
+    rangBouge = false;
+    marquerActif();
+    if (paletteVide) paletteVide.hidden = !(pal && !sur && !res.length && !!String(q).trim());
     listeCherche.hidden = !res.length;
+    champCherche.setAttribute("aria-expanded", res.length ? "true" : "false");
+  }
+  function ouvrirPalette() {
+    if (!formCherche || !champCherche || compact()) return;
+    if (!paletteOuverte()) {
+      formCherche.classList.add(PALETTE);
+      if (scene) scene.classList.add("mem-stage--palette");
+      if (BUS && BUS.motion) BUS.motion.play(formCherche, "mem-palette-in");
+    }
+    if (document.activeElement !== champCherche) champCherche.focus();
+    majResultats();
+  }
+  function fermerPalette(rendre) {
+    if (!paletteOuverte()) return;
+    formCherche.classList.remove(PALETTE);
+    if (scene) scene.classList.remove("mem-stage--palette");
+    champCherche.value = "";
+    champCherche.setCustomValidity("");
+    majResultats();
+    if (rendre && champCherche.blur) champCherche.blur();
+  }
+  if (formCherche && champCherche && listeCherche) {
+    champCherche.setAttribute("role", "combobox");
+    champCherche.setAttribute("aria-controls", "mem-cherche-resultats");
+    champCherche.setAttribute("aria-autocomplete", "list");
+    champCherche.setAttribute("aria-keyshortcuts", "/ Meta+K Control+K");
+    // "Nothing matches" and the keys, said under the list (built here: index.html is the shell's).
+    paletteVide = document.createElement("p");
+    paletteVide.className = "mem-cherche__vide";
+    paletteVide.hidden = true;
+    paletteVide.textContent = T("search.noMatch");
+    paletteVide.setAttribute("data-i18n", "search.noMatch");
+    paletteAide = document.createElement("p");
+    paletteAide.className = "mem-cherche__aide";
+    paletteAide.setAttribute("aria-hidden", "true");
+    [["↑↓", "stage.paletteMove"], ["↵", "stage.paletteOpen"], ["esc", "stage.paletteClose"]].forEach(function(k) {
+      var kb = document.createElement("kbd"), sp = document.createElement("span");
+      kb.textContent = k[0];
+      sp.textContent = T(k[1]);
+      sp.setAttribute("data-i18n", k[1]);
+      paletteAide.appendChild(kb);
+      paletteAide.appendChild(sp);
+    });
+    formCherche.appendChild(paletteVide);
+    formCherche.appendChild(paletteAide);
+    champCherche.addEventListener("focus", ouvrirPalette);
+    formCherche.addEventListener("focusout", function(e) {
+      if (e.relatedTarget && formCherche.contains(e.relatedTarget)) return;
+      // Left with something typed and nothing chosen: the pill goes back to rest, empty.
+      setTimeout(function() { if (!formCherche.contains(document.activeElement)) fermerPalette(false); }, 0);
+    });
+    champCherche.addEventListener("keydown", function(e) {
+      if (!paletteOuverte()) return;
+      if (estEchap(e)) { e.preventDefault(); e.stopPropagation(); fermerPalette(true); return; }
+      var nb = listeCherche.querySelectorAll("[data-id]").length;
+      var r = rangPalette(rangActif, e.key, nb);
+      if (r !== rangActif && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); rangActif = r; rangBouge = true; marquerActif(); }
+    });
+    document.addEventListener("keydown", function(e) {
+      var a = document.activeElement, dans = !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable);
+      if (compact() || !touchePalette(e, dans)) return;
+      e.preventDefault();
+      ouvrirPalette();
+    });
   }
   if (listeCherche && champCherche) {
     // The field keeps the focus (and the keyboard) while a row is pressed: no blur, no fold.
@@ -3639,6 +3941,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       majResultats();
       allerA(n);
       if (champCherche.blur) champCherche.blur();
+      fermerPalette(false);
     });
     champCherche.addEventListener("input", majResultats);
     champCherche.addEventListener("focus", majResultats);
@@ -3659,7 +3962,14 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   if (formCherche && champCherche) {
     formCherche.addEventListener("submit", function(e) {
       e.preventDefault();
-      var n = trouver(champCherche.value);
+      // The palette opens the row that is lit (the first match unless ↑ ↓ moved); elsewhere, and
+      // when the list is empty, the exact name wins, then the first note that contains the words.
+      var lignes = paletteOuverte() && listeCherche ? listeCherche.querySelectorAll("[data-id]") : [];
+      var n = null, q = String(champCherche.value).trim().toLowerCase();
+      if (lignes.length && rangBouge && rangActif >= 0) n = parId[lignes[rangActif].getAttribute("data-id")];
+      if (!n && q) n = donnees.nodes.filter(function(x) { return String(x.label).toLowerCase() === q || String(x.id).toLowerCase() === q; })[0] || null;
+      if (!n && lignes.length && q) n = parId[lignes[0].getAttribute("data-id")];
+      if (!n) n = trouver(champCherche.value);
       if (!n) {
         champCherche.setCustomValidity(T("search.noMatch"));
         champCherche.reportValidity();
@@ -3668,6 +3978,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       champCherche.setCustomValidity("");
       if (compact()) { champCherche.value = ""; majResultats(); }
       allerA(n);
+      if (paletteOuverte()) fermerPalette(true);
     });
     champCherche.addEventListener("input", function() {
       champCherche.setCustomValidity("");
@@ -3675,6 +3986,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   }
   function dimensionner() {
     graphe.width(el.clientWidth).height(el.clientHeight);
+    viserDecalage();
+    poserDecalage(decalage.px);
+    boitesHudT = 0;
     appliquerLueur();
     planifierFond();
     passeReduite();
@@ -3726,6 +4040,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         themeName: function(id) { return NOM_THEME[id] || id; },
         themeColor: function(id) { return COULEUR[id] || COULEUR.other; },
         background: function() { return modeFond; },
+        // Where a note is on the stage, in CSS px from the stage's top left corner (null when unknown).
+        screen: function(id) {
+          var n = parId[id];
+          if (!n || typeof n.x !== "number" || !graphe.graph2ScreenCoords) return null;
+          var p = graphe.graph2ScreenCoords(n.x, n.y, n.z);
+          return { x: p.x, y: p.y, free: (el.clientWidth || 0) - (decalage.vers ? decalage.vers * 2 : 0) };
+        },
         reduced: !!reduit
       };
       emettre("graph:ready", { notes: g.nodes.length, links: g.links.length });
@@ -3744,8 +4065,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   function compter() {
     var a = document.getElementById("mem-nb-notes"), b = document.getElementById("mem-nb-liens");
     var wa = document.getElementById("mem-mot-notes"), wb = document.getElementById("mem-mot-liens");
-    if (a) a.textContent = appNum(donnees.nodes.length);
-    if (b) b.textContent = appNum(donnees.links.length);
+    // The two figures count up to their value (memglow.motion.countTo: set at once under reduced motion).
+    var mo = BUS && BUS.motion && typeof BUS.motion.countTo === "function" ? BUS.motion : null;
+    if (a) { if (mo) mo.countTo(a, donnees.nodes.length, appNum); else a.textContent = appNum(donnees.nodes.length); }
+    if (b) { if (mo) mo.countTo(b, donnees.links.length, appNum); else b.textContent = appNum(donnees.links.length); }
     if (wa) wa.textContent = T("stats.notesWord", { n: donnees.nodes.length });
     if (wb) wb.textContent = T("stats.linksWord", { n: donnees.links.length });
   }
@@ -4173,6 +4496,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (retour) retour.opened("note", fermerNote);
     // The reading experience belongs to public/note.js: it gets the note as the server sent it.
     emettre("note:open", { note: f, theme: themeDe(f), themeName: NOM_THEME[themeDe(f)] || "", showBody: !!avecCorps });
+    // After the note area has dressed the page (it may change its width): the scene makes room.
+    viserDecalage();
   }
   } // end of demarrer()
 })();
