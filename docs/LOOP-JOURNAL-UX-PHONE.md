@@ -148,3 +148,83 @@ gesture must pick its target after it.
 
 **For the stage's owner.** Nothing is needed in `app.js`. If the stage later wants this in its own
 file, it is `graphe.controls().enabled = true` + ending the drag when `suiviDoigts` counts two.
+
+## Round 3 — the other phones, paper, a phone held sideways, reduced motion, the desktop (no change needed)
+
+Same walk, `ux-phone/r3/`.
+
+| | Android 360 × 740 | iPhone, paper | iPhone landscape 844 × 390 | Reduced motion | Desktop 1280 |
+|---|---|---|---|---|---|
+| Controls under 44 px (every state walked) | 0 | 0 | 0 | 0 | not a phone |
+| Horizontal overflow | 0 | 0 | 0 | 0 | 0 |
+| Contrast failures | 0 | 0 | 0 | 0 | 0 |
+| Console errors | 0 | 0 | 0 | 0 | 0 |
+| Sheet: drag down / up / scrim / strip | 100 → 592 / → 100 / closes / opens | open, list scrolls | no strip: the "Today" tab of the rail opens it (top 64) | same stops, 19 to 140 ms | the dock is the 348 px column, `position: static` |
+| Search with the keyboard | bottom at 417 of 429 | 478 of 490 | 214 of 226 | — | — |
+| Note: scrolls, small pull stays, long pull closes | yes | opens, 17 px text | opens beside the rail | yes, closes at once | — |
+| Back: sheet / search / sheet then Settings | closes each, history length unchanged | — | — | — | — |
+| "Memory cost" from the sheet, then "Memory" | page at 555, strip aside, back to 0 | — | — | — | — |
+| `#mg-phone` | shown | shown | shown, a rail | shown | hidden, no `mg-phone` class |
+
+Measured transitions on the Android pass, when the machine was quieter: 272 to 382 ms as the page
+lived them (the 280 ms transition plus the frame that starts it), 6 to 9 frames.
+
+Two failures of the walk were the walk's own: in the paper and landscape passes the note was left
+open before "Settings" was tapped — on a portrait phone the reading sheet covers the bar (as
+designed), so the tap landed on the note; in landscape a finger put down under the screen's edge
+scrolled the page. Neither is a state a hand can reach.
+
+In landscape the bar is a 68 px rail under the left thumb and the sheet has no strip (390 px of
+height cannot give 88 to it): the rail's "Today" opens it over the whole scene, a pull closes it.
+
+`taps3.js` (the mobile rounds' tap instrument, pinned layout, pointed at this server): see the
+final table.
+
+## Requests to the other areas (nothing was edited outside the phone's files)
+
+- **index.html (frozen):** `viewport-fit=cover` in the viewport meta. The viewer has none, so the
+  browser keeps the page inside the safe area by itself (mobile journal, baseline) and nothing is
+  under the home indicator today. phone.css already pads every edge it owns with
+  `env(safe-area-inset-*)`: with `cover`, the bar and the sheets would reach the screen's edges
+  on an installed (home-screen) viewer, the home indicator over the bar's own padding.
+- **stage (app.js):** `memglow.stage.search()` and `memglow.stage.settings()` — phone.js opens the
+  search and Settings through their own controls (`#mem-cherche-ouvrir`.click(), `#mem-options`
+  `.open = true`) and uses those two methods instead the day they exist. If the stage's redesign
+  renames `.mem-cherche--ouverte`, `#mem-options`, `.mem-legende-dd`, `.mem-icon-btn` or
+  `.mem-hud__outils`, phone.css's sections 1, 3b and 3c follow those names.
+- **note (note.css / note.js):** phone.css gives `#mem-panneau` its phone geometry (sheet, handle
+  as `::before`, the theme's top edge, the floating "Close"). A `::before` on the panel in
+  note.css would collide with the handle.
+- **live:** the strip shows `#mg-today-title` and one line of `#mg-today-sum` (ellipsis at rest,
+  whole when open): the day's sentence should stay first in `#mg-today`.
+
+## Next ideas
+
+1. A third stop for the sheet (half) once the day's story of the live area is in: the graph and
+   the list side by side in height.
+2. A real iPhone: the keyboard inset (`visualViewport`) and the edge-swipe back are measured here
+   on Chromium's emulation only.
+3. The rail in landscape could hold the day's count as a badge.
+
+## Final
+
+Final pictures, iPhone 13 at DPR 3 with the CPU throttled ×4: `ux-phone/final/iphone-rest.png`,
+`-today.png`, `-search.png`, `-search-kb.png`, `-note.png` — same figures as round 1 (0 small
+control, 0 overflow, 0 contrast failure, 0 console error; sheet open in 442 ms as lived, 6 frames).
+Before: `ux-phone/base/p390-rest.png`.
+
+| Acceptance (design direction, § 9, phone) | |
+|---|---|
+| The graph fills the first screen down to the strip | 56 → 696 of 844 px; strip 696 → 784; bar 784 → 844 |
+| One tap reaches each of the five destinations | yes, all in the bar |
+| The back gesture closes what was opened last | sheet, search, Settings (and the note, as before) |
+| Nothing under the home indicator | the page is kept inside the safe area (no `viewport-fit=cover`), and every fixed edge pads `env(safe-area-inset-*)` |
+| Every control ≥ 44 px in every state | 0 small, hit-tested, on both phones, both themes, landscape |
+| 0 overflow at 390 and 360 · AA · no console error · reduced motion | yes |
+| `taps3.js` | exact 5 / 5, 14 px beside 4 / 4, background 2 / 2, 0 console error; its "tap after a pinch" series was cut by my own 25-minute limit on a loaded machine (a tap took 14 to 38 s) — **not measured**; the pinch itself is round 2's table |
+| `test/mobile.test.js` untouched and green | yes |
+
+`npm test`, once, at the end, while two browsers of this loop were still running: 1274 tests,
+1273 pass, 1 fail — `test/memory-rules.test.js` "stdio proxy: memglow's rules land in
+`initialize`'s instructions", a child process that did not answer within its 5 s (machine load
+15). The file alone, straight after: 18 / 18. It reads nothing the phone area touches.
