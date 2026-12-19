@@ -756,7 +756,7 @@ if (typeof module !== "undefined" && module.exports) {
   }
   function group(key, ids, hubLabel, anchor) {
     var sec = el("section", "note-group"), h = el("h3", "note-group__title", T(key)), list = el("ul", "note-group__list");
-    h.appendChild(el("span", "note-group__count", num(ids.length)));
+    if (anchor) h.appendChild(el("span", "note-group__count", num(ids.length)));
     if (anchor) { sec.id = anchor; sec.setAttribute("tabindex", "-1"); }
     sec.appendChild(h); sec.appendChild(list);
     function add(id) { var li = el("li"); li.appendChild(row(id, hubLabel ? noteShortLabel(labelOf(id), hubLabel) : "")); list.appendChild(li); return li; }
