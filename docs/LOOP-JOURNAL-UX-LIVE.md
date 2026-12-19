@@ -144,3 +144,10 @@ part, 64 px up (above the hint), against the page.
   buttons take the room); the toast says it whole.
 - Not done: goal 5 (Night Shift's last night in one line in the dock) — it needs the panel's
   data on the viewer page.
+
+## Test suite at the end
+
+`npm test`: 1271 tests, 1271 pass, 0 fail (19 minutes). A first run, made while the real page was
+being photographed (load 17), failed two timing tests of the memory server
+(`fix-0410-7`, `startup-0410-2`); alone, and in the final run, both pass. The harness server
+(port 4885) was stopped by PID.
