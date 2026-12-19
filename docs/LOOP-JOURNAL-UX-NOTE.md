@@ -62,3 +62,49 @@ Pictures: `ux-redesign/phase1/final/{d1440,light1280,p390,lightp390}-note.png`, 
 - **Lesson.** The tokens' `--th-soft` (16–18 %) is fine under primary ink but leaves the tertiary
   ink at 4.0:1 and the Archive colour at 4.45:1 on ink — computed before any picture showed it.
   A local 11 % wash (`--note-wash`) keeps every pair above 4.5:1.
+
+### Round 2 — tinted grounds, numbers, quieter links; the four screens and the walk — KEPT (`6b02ef4`)
+
+- **Change.** `--note-wash` (11 %) for every tinted ground of the page; figures through the page
+  language ("2,066"); wiki links lose their bold (a hub's paragraph was a wall of bold green) and
+  keep their theme's colour and stroke; the "↗" after an outside link removed (a missing glyph on
+  a device without it is worse than no mark); "Part of" shows no count.
+- **Measured** (`ux-note/r2/`, audit of the card, both notes — "The family" and the fixture):
+
+| | 1440 ink | 1440 paper | 390 ink |
+|---|---|---|---|
+| Horizontal overflow (page / card) | 0 / 0 | 0 / 0 | 0 / 0 (150-character path, long identifier) |
+| Contrast failures (DOM text, top and one screen down) | 0 | 0 | 0 |
+| Body | 17 px / 1.68 | 17 px / 1.68 | 17 px / 1.68 |
+| Measure (Liberation Serif; device serif ≈ 0.9 ×) | 73 max, 69 median | 73 / 69 | 54 / 49 |
+| First line of text | y = 458 of 900 | 458 | 567 of 844 |
+| Controls under 44 px | — (desktop) | — | **0** |
+| Console errors | 0 | 0 | 0 |
+| `window.__xss` after the hostile fixture | 0 | 0 | 0 |
+
+- **The walk** (same result in the three): focus on the title at open; a `[[link]]` opens "Our
+  family", scroll back to 0, the way back appears; the way back returns to the fixture; the
+  browser's back button closes and the address is clean again (desktop); focus returns to the
+  search field; the file rewritten while open → "This note has just changed. +4 −1", scroll kept
+  at 300, "What changed" shows 4 added / 1 removed lines and two folds; Escape closes.
+- **Lesson.** Polling a slow instrument costs more than the instrument: with four areas shooting
+  at once the machine's load was 12–16 and one scenario took fifteen minutes. One run, all
+  scenarios, read once — and the pure checks (parser, XSS, diff, contrast arithmetic) in Node,
+  where they cost seconds.
+
+## Left for later / asked of other owners
+
+- **Server** (`server.js`, `lib/memory.js`): `/api/note/<id>` does not send `part_of` (the hub is
+  read from the note's first lines or from its name), a folded YAML `description:` is cut at its
+  first line ("…personal"), and there is no diff endpoint (`data-diff` is absent, so app.js's own
+  `montrerDiff` never runs): "what changed" only knows the versions seen in this session. A
+  `GET /api/note/<id>/diff` (or the previous body kept server-side) would make it true across
+  sessions and for the dock's "Last 24 hours".
+- **Tokens**: `--mg-ok-soft` (an added line's ground) and a lighter theme wash (`--note-wash`,
+  11 %) are local to `note.css`.
+- **Stage**: at ≥ 1100 px the note's page is `position: fixed` on the window's right edge (592 px,
+  over the dock). The camera offset should use the card's real left edge
+  (`#mem-panneau.getBoundingClientRect().left`), not a width inside the stage.
+- **Phone**: `Close` now lives in the page's sticky bar (`.note-bar`); its fixed place at the
+  bottom right (app.css) is unchanged. The sheet has a 3 px edge in the theme's colour.
+- Not done: syntax colours in code blocks; word-level marks inside a changed line; footnotes.
