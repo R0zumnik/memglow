@@ -267,11 +267,10 @@ test("control.js: first screen — one sentence for the night, the verdict in a 
   assert.match(controlPage.controlRender(denied, T, {}, NS_NOW, "en"), /refused the token\. Set <code>MEMGLOW_MEMORY_TOKEN<\/code>/);
 });
 
-test("control.js: a refused key changes the whole page — banner with the time, verdict, paused worker, provider card, never a secret", () => {
+test("control.js: a refused key changes the whole page — the sentence with the time, verdict, paused worker, provider card, never a secret", () => {
   const T = controlPage.defaultControlT;
   const html = controlPage.controlRender(nsData({ state: "auth" }), T, {}, NS_NOW, "en");
-  assert.match(html, /class="alert" role="alert"/);
-  assert.match(html, /Maintenance stopped at 02:13\./);
+  assert.doesNotMatch(html, /class="alert"/, "said once, by the sentence of the first screen: no banner above it");
   assert.match(html, /Nothing in your memory was changed\./);
   assert.match(html, /memglow stopped at 02:13\. Its AI key was refused\./);
   assert.match(html, /Needs you/);
@@ -480,7 +479,7 @@ test("i18n: v0.4 texts go through keys — journal channel, organisation facts, 
   // Control panel: every section goes through keys.
   const ctrl = controlPage.controlRender(nsData({ state: "auth", issueList: [{ rule: "R1", note: "MEMORY", detail: "x", fixable: false }] }), T, {}, NS_NOW, "en");
   for (const k of [
-    "panel.bannerAuthToday", "panel.heroStopped", "panel.verdictNeeds", "panel.tallySplit:1", "panel.vitalSaved", "panel.workersPaused:1",
+    "panel.heroStopped", "panel.verdictNeeds", "panel.tallySplit:1", "panel.vitalSaved", "panel.workersPaused:1",
     "panel.storyTitle", "panel.did.split:3", "panel.did.authError", "panel.storyLastPass", "panel.vitalWorkers", "panel.ledgerSplit", "panel.lanesTitle", "panel.issuesTitle", "panel.rule.R1", "panel.issueReview",
     "control.workerAutoSplit", "panel.statusPaused", "panel.kvLast", "panel.savingsTitle", "panel.byLeverTitle", "panel.byClientTitle",
     "panel.sessionTotal", "panel.providerTitle", "panel.provAuthTitle", "panel.assistantOpen", "panel.settingsTitle", "panel.leversTitle",

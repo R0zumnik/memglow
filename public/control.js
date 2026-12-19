@@ -767,16 +767,6 @@ function cProvLabel(id, T) {
 function cChip(cls, html) { return '<span class="chip' + (cls ? " chip--" + cls : "") + '">' + html + '</span>'; }
 function cDot(id) { return '<i class="gl" style="background:var(--w-' + id + ')" aria-hidden="true"></i>'; }
 
-/** The red strip under the top bar: only when a worker gave up on a bad credential. */
-function controlRenderBanner(m, T, lang) {
-  T = T || defaultControlT;
-  if (!m.auth) return "";
-  var today = m.auth.t != null && cSameDay(m.auth.t, m.now);
-  var head = today ? T("panel.bannerAuthToday", { time: cHM(m.auth.t, lang) }) : T("panel.bannerAuth", { when: m.auth.t != null ? cWhen(m.auth.t, m.now, lang) : "" });
-  return '<div class="alert" role="alert">' + cIcon("warn", 20, 2) +
-    '<p><b>' + cEsc(head) + '</b> ' + cEsc(T("panel.bannerAuthRest", { message: cSentence(m.auth.message) })) + '</p>' +
-    '<a class="btn btn--danger-solid alert__act" href="#provider">' + cEsc(T("panel.bannerAuthBtn")) + '</a></div>';
-}
 /** A provider's raw message, trimmed and closed by a full stop (it is quoted inside a sentence). */
 function cSentence(msg) {
   var s = String(msg || "").trim().slice(0, 220);
@@ -1151,10 +1141,10 @@ function controlRenderLedger(m, T, lang) {
   }).join("") + '</span></li>' : "";
   return '<div class="ledger"><ul class="ledger__main">' + axis + main.map(function (r) {
     var bars = r.d.length ? controlMiniBars(r.d, "var(--w-" + r.w + ")", T("panel.ledgerBarsAria", { list: r.d.join(", ") }), 210, 34) : "";
-    return '<li><span class="ledger__n num">' + cEsc(cNum(r.n || 0, lang)) + '</span>' +
+    return '<li><span class="ledger__n num' + (r.n ? "" : " ledger__n--zero") + '">' + cEsc(cNum(r.n || 0, lang)) + '</span>' +
       '<span class="ledger__l">' + cDot(r.w) + '<span>' + cEsc(T(r.l)) + '<span class="ledger__sub">' + cEsc(r.sub) + '</span>' + (r.extra || "") + '</span></span>' + bars + '</li>';
   }).join("") + '</ul><ul class="ledger__facts">' + facts.map(function (r) {
-    return '<li><span class="ledger__n num' + (r.crit ? " ledger__n--crit" : "") + '">' + cEsc(cNum(r.n || 0, lang)) + '</span><span>' + cEsc(T(r.l)) + '<span class="ledger__sub">' + cEsc(r.sub) + '</span></span></li>';
+    return '<li><span class="ledger__n num' + (r.crit ? " ledger__n--crit" : r.n ? "" : " ledger__n--zero") + '">' + cEsc(cNum(r.n || 0, lang)) + '</span><span>' + cEsc(T(r.l)) + '<span class="ledger__sub">' + cEsc(r.sub) + '</span></span></li>';
   }).join("") + '</ul></div>';
 }
 
@@ -1556,8 +1546,7 @@ function controlRender(data, T, vals, now, lang) {
     ? '<section class="told" aria-labelledby="stTitle"><div class="col__head"><h2 class="label" id="stTitle">' + cEsc(T("panel.storyTitle")) + '</h2></div>' + controlRenderStory(m, T, lang, story) + '</section>'
     : controlRenderSteps(m, T);
   told = '<div class="cols__main">' + told + controlRenderWeek(m, T, lang) + '</div>';
-  return controlRenderBanner(m, T, lang) +
-    '<section class="lead lead--' + m.kind + '" id="overview" aria-labelledby="heroTitle">' + controlRenderHead(m, T, lang, story) + (live ? controlRenderSky(m, T, lang, story) : "") + '</section>' +
+  return '<section class="lead lead--' + m.kind + '" id="overview" aria-labelledby="heroTitle">' + controlRenderHead(m, T, lang, story) + (live ? controlRenderSky(m, T, lang, story) : "") + '</section>' +
     '<div class="cols' + (eye ? "" : " cols--one") + '">' + told + eye + '</div>' +
     controlRenderWorkersFold(m, T, lang) + controlRenderSavings(m, T, lang) + controlRenderProvider(m, T, lang) + controlRenderSettings(m, T, lang, vals) +
     '<p class="foot">' + cEsc(T("panel.foot")) + '</p>';
@@ -1590,7 +1579,7 @@ if (typeof module !== "undefined" && module.exports) {
     controlAgo: controlAgo, controlSourceText: controlSourceText, controlEventClass: controlEventClass, controlModel: controlModel,
     controlLanesSvg: controlLanesSvg, controlLaneGutter: controlLaneGutter, controlSparkSvg: controlSparkSvg, controlMiniBars: controlMiniBars, controlBarsSvg: controlBarsSvg,
     controlStory: controlStory, controlStorySentence: controlStorySentence, controlRenderStory: controlRenderStory, controlRenderSky: controlRenderSky, controlSkyGradient: controlSkyGradient, controlRenderHead: controlRenderHead, cDid: cDid, cNotesIndex: cNotesIndex,
-    controlRenderBanner: controlRenderBanner, controlRenderWeek: controlRenderWeek, controlRenderWorkersFold: controlRenderWorkersFold,
+    controlRenderWeek: controlRenderWeek, controlRenderWorkersFold: controlRenderWorkersFold,
     controlRenderLedger: controlRenderLedger, controlRenderIssues: controlRenderIssues, cIssueDetail: cIssueDetail, cIssueKey: cIssueKey, cIssueOpenId: cIssueOpenId, controlIssuePrompt: controlIssuePrompt, controlRenderSteps: controlRenderSteps, controlRenderWorkers: controlRenderWorkers,
     controlRenderSavings: controlRenderSavings, controlRenderProvider: controlRenderProvider,
     controlLeverRow: controlLeverRow, controlRenderLevers: controlRenderLevers, controlCollectProxy: controlCollectProxy,
