@@ -109,3 +109,42 @@ strip and the bar read as one piece of the same material). Readability 4.5, unch
 
 **Lesson.** A history entry of one's own is not free on a page that scrolls: the browser restores
 the scroll on the way back, after `popstate`. Say `manual` when the entries are layers.
+
+## Round 2 — a pinch that starts on a bubble (see the numbers below)
+
+**Why.** Mobile round 6, "The pinch": the first finger lands on a bubble, the library starts
+dragging it and switches the camera controls off; the second finger is never seen by them. With
+543 notes framed in a phone's width a sixth of the scene is bubbles.
+
+**What, without touching app.js or the vendored library.** A capture listener on `#mem-graphe`
+(phone.js): when a second finger comes down, the drag is ended the way the library ends one — a
+non-bubbling `pointerleave` on its canvas, which only its drag controls listen to. Their
+`dragend` switches the camera controls on again *before* the canvas hears the second finger, so
+the controls (which had kept the first finger since its `pointerdown`) start a two-finger zoom.
+The bubble is put back where it was taken from, pinned or free as it was (the library keeps both
+on the node during a drag; the nodes come from `memglow.stage.nodes()`). The same is done once
+more after the canvas has heard the second finger, in case that one landed on a bubble too. One
+finger still drags a bubble.
+
+**Measured (`ph.js pinch`, every note pinned, first finger on the bubble "CONTEXTE", 3 px of
+travel before the second finger, then both apart; the same gesture with `setupPinch()` taken out
+of the served file).**
+
+| | Without (`r1nofix`) | With (`r1fix`, `r2`) |
+|---|---|---|
+| Camera distance | 1000 → 1000 | 1000 → 446 · 1994 → 889 |
+| The bubble | dragged 65 units (13 drag callbacks) | where it was, still pinned (1 drag callback, then its end) |
+| A note opened by the gesture | no | no |
+| One finger on a bubble afterwards | drags it | drags it (5 callbacks, 37 units) |
+| Console errors | 0 | 0 |
+
+**Kept.** A first version counted fingers by `pointerdown` / `pointerup` alone; a lift that is
+never heard would have left every later one-finger drag cancelled, so a primary touch (the first
+finger of a new gesture) now resets the count.
+
+**Lesson.** The instrument's "one finger still drags" failed once for its own reason: the bubble
+it aimed at had left the screen with the zoom that had just succeeded. A check that follows a
+gesture must pick its target after it.
+
+**For the stage's owner.** Nothing is needed in `app.js`. If the stage later wants this in its own
+file, it is `graphe.controls().enabled = true` + ending the drag when `suiviDoigts` counts two.

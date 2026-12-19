@@ -7,7 +7,8 @@
      - the dock (#mg-dock) as a bottom sheet with two stops, peek and open, dragged or tapped;
      - the note's reading sheet closed by a swipe down;
      - the search field kept above the keyboard;
-     - the back gesture closes the sheet or the search (the note and Settings: public/app.js).
+     - the back gesture closes the sheet or the search (the note and Settings: public/app.js);
+     - a pinch whose first finger lands on a bubble zooms instead of dragging that bubble.
 
    It builds its own elements inside its mount and nowhere else. It talks to the other areas on the
    bus (public/core.js). Search and Settings have no bus method yet: they are opened through their
@@ -510,6 +511,56 @@ if (typeof module !== "undefined" && module.exports) {
     });
   }
 
+  /* ---- A pinch whose first finger landed on a bubble ----
+     The graph library starts dragging that bubble and switches the camera controls off: the second
+     finger was never seen by them, and the two fingers moved one note instead of zooming. When a
+     second finger comes down, the drag is ended the way the library ends one (a "pointerleave" on
+     its canvas, heard by its drag controls only): the camera controls are on again before they
+     receive that second finger, and the bubble goes back where it was. The same is done again
+     once the canvas has heard the second finger, in case that one landed on a bubble too. */
+  function setupPinch() {
+    if (!graphEl || typeof window.PointerEvent !== "function") return;
+    var down = {}, n = 0;
+    function held() {
+      // The bubble the library is dragging: it keeps where it was taken from on the node itself.
+      var nodes = BUS && BUS.stage && BUS.stage.nodes ? BUS.stage.nodes() : null, out = [];
+      if (!nodes) return out;
+      for (var i = 0; i < nodes.length; i++) {
+        var d = nodes[i];
+        if (d && d.__initialPos && d.__initialFixedPos) out.push({ d: d, p: { x: d.__initialPos.x, y: d.__initialPos.y, z: d.__initialPos.z }, f: { fx: d.__initialFixedPos.fx, fy: d.__initialFixedPos.fy, fz: d.__initialFixedPos.fz } });
+      }
+      return out;
+    }
+    function release() {
+      var canvas = graphEl.querySelector("canvas");
+      if (!canvas) return;
+      var was = held();
+      try { canvas.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "touch", bubbles: false })); } catch (e) { return; }
+      was.forEach(function (h) {
+        var d = h.d;
+        d.x = h.p.x; d.y = h.p.y; d.z = h.p.z;
+        ["fx", "fy", "fz"].forEach(function (k) { if (h.f[k] === undefined) delete d[k]; else d[k] = h.f[k]; });
+      });
+    }
+    graphEl.addEventListener("pointerdown", function (e) {
+      if (!e.isTrusted || e.pointerType !== "touch") return;
+      // The first finger of a new gesture: whatever was counted before is over (a lift that was never heard).
+      if (e.isPrimary) { down = {}; n = 0; }
+      if (!down[e.pointerId]) { down[e.pointerId] = true; n++; }
+      if (n < 2) return;
+      release();
+      setTimeout(release, 0);
+    }, true);
+    graphEl.addEventListener("pointerdown", function (e) { if (e.isTrusted && e.pointerType === "touch" && n >= 2) release(); });
+    ["pointerup", "pointercancel"].forEach(function (type) {
+      window.addEventListener(type, function (e) {
+        if (e.pointerType !== "touch" || !down[e.pointerId]) return;
+        delete down[e.pointerId];
+        n = Math.max(0, n - 1);
+      }, true);
+    });
+  }
+
   /* ---- Start ---- */
   function apply() {
     if (phone()) build();
@@ -525,6 +576,7 @@ if (typeof module !== "undefined" && module.exports) {
   setupNoteSwipe();
   setupSearch();
   setupSettings();
+  setupPinch();
   apply();
   if (mq.addEventListener) mq.addEventListener("change", apply);
   else if (mq.addListener) mq.addListener(apply);

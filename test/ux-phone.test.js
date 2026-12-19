@@ -189,3 +189,10 @@ test("phone: only its own mount is built, nothing of a note reaches innerHTML, a
   assert.ok(!/getElementById\("mg-(?:today|pulse|live)/.test(js), "the live area's mounts are not touched");
   for (const f of [js, css]) assert.ok(!/\bstar(s|field|ry)?\b|étoile/i.test(f));
 });
+
+test("phone: a pinch that starts on a bubble — the drag is ended the library's own way, the bubble put back", () => {
+  assert.match(js, /new PointerEvent\("pointerleave", \{ pointerType: "touch", bubbles: false \}\)/, "heard by the drag controls only");
+  assert.match(js, /if \(n < 2\) return;/, "one finger still drags a bubble");
+  assert.match(js, /e\.isTrusted/, "never answers its own made-up events");
+  assert.match(js, /BUS\.stage\.nodes\(\)/, "the nodes come from the bus, not from the stage's file");
+});
