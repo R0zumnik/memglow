@@ -1,0 +1,140 @@
+/*! memglow — the shell ("Souffle", docs/DESIGN-DIRECTION.md). MIT License.
+ *
+ * Loaded after app.css. What it owns: the page (paper or ink), the top bar, the grid that places
+ * the stage, the dock and what lies under them, the shared pieces (buttons, tiles, labels) and
+ * the motion classes every area plays. It owns no area: the stage's own parts stay in app.css,
+ * the note in note.css, the dock's content in live.css, the phone in phone.css.
+ *
+ * 1. The old tokens (--bn-*) now read the new ones: every tile and control of app.css changes
+ *    material at once, in both themes, without one of its rules being touched.
+ * 2. Wide screen (1100 px and more): the first screen is the stage and the dock, edge to edge,
+ *    under a 56 px bar; nothing scrolls until you ask for the rest.
+ * 3. Under 1100 px: one column, the stage first. The phone's own choices are in phone.css.
+ */
+:root {
+  --bn-space-1: var(--mg-s-1); --bn-space-2: var(--mg-s-2); --bn-space-3: var(--mg-s-3); --bn-space-4: var(--mg-s-4); --bn-space-5: var(--mg-s-5); --bn-space-6: var(--mg-s-6);
+  --bn-radius-md: var(--mg-r-md);
+  --bn-surface: var(--mg-surface-2); --bn-surface-elevated: var(--mg-surface); --bn-surface-well: var(--mg-surface-3);
+  --bn-ink: var(--mg-ink); --bn-ink-dim: var(--mg-ink-2);
+  --bn-line: var(--mg-line); --bn-chip-bg: var(--mg-surface-3);
+  --bn-accent-teal: var(--mg-accent); --bn-accent-teal-ink: var(--mg-on-accent); --bn-focus: var(--mg-focus);
+}
+html { background: var(--mg-bg); }
+body.mg-shell {
+  background: var(--mg-bg); color: var(--mg-ink);
+  font: var(--mg-t-sm)/var(--mg-lh-body) var(--mg-f-body);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  transition: opacity var(--mg-d-2) var(--mg-e-out);
+}
+/* The theme is switched by a reload (the stage picks its colours once): the page breathes out first. */
+.mg-leaving body.mg-shell { opacity: 0; }
+.mg-shell ::selection { background: var(--mg-accent-soft); color: var(--mg-ink); }
+.mg-shell a { color: var(--mg-accent-ink); text-underline-offset: 3px; }
+.mg-shell .mg-wrap { max-width: none; margin: 0; padding: 0; }
+
+/* ---- Shared pieces ---- */
+.mg-shell .bn-tile { background: var(--mg-surface); border: 1px solid var(--mg-line); border-radius: var(--mg-r-lg); box-shadow: var(--mg-e-1); }
+.mg-shell .bn-label { font: 600 var(--mg-t-2xs)/1.4 var(--mg-f-body); letter-spacing: var(--mg-track-caps); text-transform: uppercase; color: var(--mg-ink-3); }
+.mg-shell .bn-title { font: 650 var(--mg-t-lg)/var(--mg-lh-snug) var(--mg-f-display); letter-spacing: var(--mg-track-display); }
+.mg-shell .bn-btn {
+  min-height: 36px; padding: 0 var(--mg-s-4); border-color: var(--mg-line-2); background: var(--mg-surface); color: var(--mg-ink);
+  font-size: var(--mg-t-xs); font-weight: 550;
+  transition: border-color var(--mg-d-1) var(--mg-e-out), background-color var(--mg-d-1) var(--mg-e-out), transform var(--mg-d-1) var(--mg-e-out);
+}
+.mg-shell .bn-btn:hover { border-color: var(--mg-accent); background: var(--mg-surface-2); }
+.mg-shell .bn-btn:active { transform: scale(.97); }
+.mg-shell .mg-zones__save { background: var(--mg-accent); border-color: var(--mg-accent); color: var(--mg-on-accent); }
+.mg-shell .mg-zones__save:hover { background: var(--mg-accent); filter: brightness(1.08); }
+.mg-shell .mg-foot { margin: 0; padding: var(--mg-s-6) var(--mg-s-5) var(--mg-s-7); color: var(--mg-ink-3); font-size: var(--mg-t-2xs); }
+.mg-iconbtn { width: 36px; min-width: 36px; padding: 0 !important; }
+.mg-iconbtn svg { width: 17px; height: 17px; flex: none; }
+
+/* ---- Top bar ---- */
+.mg-shell .mg-head {
+  position: sticky; top: 0; z-index: var(--mg-z-chrome);
+  display: flex; flex-wrap: nowrap; align-items: center; justify-content: flex-start; gap: var(--mg-s-3);
+  min-height: var(--mg-bar-h); margin: 0; padding: 0 var(--mg-s-5);
+  background: var(--mg-glass); border-bottom: 1px solid var(--mg-line);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
+}
+.mg-shell .mg-head h1 {
+  display: flex; align-items: center; gap: var(--mg-s-2); flex: none; margin: 0;
+  font: 700 var(--mg-t-lg)/1 var(--mg-f-display); letter-spacing: var(--mg-track-display); color: var(--mg-ink); white-space: nowrap;
+}
+/* "· live memory": said by the pulse line now; kept for whoever reads the page without seeing it. */
+.mg-shell .mg-head h1 span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* The brand's dot breathes — the one thing that always moves, slowly. It beats when an assistant acts. */
+.mg-brand__dot {
+  position: relative; flex: none; width: 12px; height: 12px; margin-right: 2px; border-radius: 50%;
+  background: var(--mg-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--mg-accent) 18%, transparent);
+  animation: mg-breathe var(--mg-d-breath) var(--mg-e-inout) infinite;
+}
+.mg-pulse {
+  flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding-left: var(--mg-s-3); border-left: 1px solid var(--mg-line-2);
+  color: var(--mg-ink-2); font-size: var(--mg-t-xs);
+}
+.mg-pulse:empty { visibility: hidden; }
+.mg-pulse--live { color: var(--mg-ink); font-weight: 600; }
+.mg-pulse--live::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: var(--mg-s-2); border-radius: 50%; background: var(--mg-act-read); }
+.mg-pulse--write::before { background: var(--mg-act-write); }
+.mg-pulse--search::before { background: var(--mg-act-search); }
+.mg-shell .mg-head__panneau { margin-left: 0; }
+.mg-shell .mg-head__panneau svg { color: var(--mg-accent-ink); }
+
+/* ---- The stage, whatever the width: no frame, the scene to the edges ---- */
+.mg-shell .mem-stage { border: 0; border-radius: 0; box-shadow: none; background: var(--mg-bg); }
+.mg-shell .mem-canvas { border-radius: 0; }
+.mg-main { gap: 0; }
+.mg-sheets { display: grid; gap: var(--mg-s-4); min-width: 0; }
+.mg-sheets > .bn-tile { box-shadow: var(--mg-e-3); }
+
+/* ---- The dock ---- */
+.mg-dock { display: flex; flex-direction: column; gap: var(--mg-s-5); min-width: 0; padding: var(--mg-s-5); background: var(--mg-surface); }
+.mg-dock .mem-journal { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.mg-dock__about { margin: auto 0 0; padding-top: var(--mg-s-4); border-top: 1px solid var(--mg-line); color: var(--mg-ink-3); font-size: var(--mg-t-2xs); line-height: 1.55; }
+
+/* ---- What lies under the first screen (Memory cost, the assistant) ---- */
+.mg-below { display: grid; gap: var(--mg-s-5); min-width: 0; padding: var(--mg-s-5); background: var(--mg-bg-2); border-top: 1px solid var(--mg-line); }
+.mg-below > * { min-width: 0; }
+
+@media (min-width: 1100px) {
+  .mg-main {
+    grid-template-columns: minmax(0, 1fr) var(--mg-dock-w);
+    grid-template-areas: "stage dock" "below below";
+  }
+  .mg-shell .mem-stage { grid-area: stage; height: calc(100vh - var(--mg-bar-h)); height: calc(100dvh - var(--mg-bar-h)); min-height: 480px; }
+  .mg-shell .mem-canvas { height: 100%; min-height: 0; }
+  .mg-dock { grid-area: dock; height: calc(100vh - var(--mg-bar-h)); height: calc(100dvh - var(--mg-bar-h)); min-height: 480px; overflow-y: auto; border-left: 1px solid var(--mg-line); overscroll-behavior: contain; }
+  /* The sheets sit on the stage's lower left corner: the memory stays in view behind its own set-up. */
+  .mg-sheets {
+    grid-area: stage; align-self: end; justify-self: start; z-index: 5;
+    width: min(520px, calc(100% - 2 * var(--mg-s-4))); max-height: calc(100vh - var(--mg-bar-h) - 2 * var(--mg-s-4)); max-height: calc(100dvh - var(--mg-bar-h) - 2 * var(--mg-s-4));
+    margin: var(--mg-s-4); overflow-y: auto; border-radius: var(--mg-r-lg);
+  }
+  /* The hint keeps clear of them. */
+  .mg-below { grid-area: below; padding: var(--mg-s-7) max(var(--mg-s-5), calc((100% - 1180px) / 2)); }
+}
+@media (max-width: 1099.98px) {
+  .mg-sheets { padding: var(--mg-s-4) var(--mg-s-4) 0; }
+  .mg-sheets:not(:has(> :not([hidden]))) { display: none; }
+  .mg-shell .mem-canvas { height: calc(100vh - var(--mg-bar-h) - 120px); height: calc(100dvh - var(--mg-bar-h) - 120px); max-height: none; }
+  .mg-dock { border-top: 1px solid var(--mg-line); }
+}
+
+/* ---- Motion: the classes every area plays (memglow.motion.play / .stagger) ---- */
+@keyframes mg-breathe { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 4px color-mix(in srgb, var(--mg-accent) 18%, transparent); } 50% { transform: scale(1.12); box-shadow: 0 0 0 7px color-mix(in srgb, var(--mg-accent) 8%, transparent); } }
+@keyframes mg-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes mg-beat { 0% { transform: scale(1); } 30% { transform: scale(1.7); box-shadow: 0 0 0 12px color-mix(in srgb, var(--mg-accent) 0%, transparent); } 100% { transform: scale(1); } }
+@keyframes mg-flash { from { background-color: var(--mg-accent-soft); } to { background-color: transparent; } }
+@keyframes mg-page-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes mg-sheet-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+.mg-enter { animation: mg-enter var(--mg-d-2) var(--mg-e-out) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.mg-beat { animation: mg-beat var(--mg-d-4) var(--mg-e-out) both; }
+.mg-flash { animation: mg-flash var(--mg-d-4) var(--mg-e-out) both; }
+.mg-page-in { animation: mg-page-in var(--mg-d-3) var(--mg-e-out) both; }
+.mg-sheet-in { animation: mg-sheet-in var(--mg-d-3) var(--mg-e-out) both; }
+@media (prefers-reduced-motion: reduce) {
+  body.mg-shell, .mg-shell .bn-btn { transition: none; }
+  .mg-brand__dot, .mg-enter, .mg-beat, .mg-flash, .mg-page-in, .mg-sheet-in { animation: none; }
+}

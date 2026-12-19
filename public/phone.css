@@ -1,0 +1,20 @@
+/*! memglow — the phone (area: phone — docs/DESIGN-DIRECTION.md). MIT License.
+ * Loaded last: what is written here wins on a phone. Same query as COMPACT_QUERY (public/app.js)
+ * and PHONE_QUERY (public/phone.js): change one, change the three. */
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .mg-shell .mg-head { padding: 0 var(--mg-s-3) 0 var(--mg-s-4); gap: var(--mg-s-2); }
+  .mg-shell .mg-head h1 { font-size: var(--mg-t-md); }
+  .mg-shell .bn-btn { min-height: var(--mg-tap); font-size: var(--mg-t-sm); }
+  .mg-iconbtn { width: var(--mg-tap); min-width: var(--mg-tap); }
+  .mg-pulse { font-size: var(--mg-t-2xs); }
+  /* The first screen is the memory: the stage down to a strip of the dock ("Last 24 hours" peeks). */
+  .mg-shell .mem-canvas { height: calc(100vh - var(--mg-bar-h) - 88px); height: calc(100dvh - var(--mg-bar-h) - 88px); min-height: 320px; }
+  .mg-shell .mem-stage { min-height: 320px; }
+  .mg-dock { padding: var(--mg-s-5) var(--mg-s-4); border-radius: var(--mg-r-lg) var(--mg-r-lg) 0 0; margin-top: calc(-1 * var(--mg-r-lg)); position: relative; z-index: 2; box-shadow: var(--mg-e-2); }
+  .mg-today__row, .mg-today__more { min-height: var(--mg-tap); font-size: var(--mg-t-sm); }
+  .mg-below { padding: var(--mg-s-4); }
+  .mg-shell .mem-panneau .bn-title { font-size: var(--mg-t-xl); }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .mg-shell .mem-canvas { height: calc(100vh - var(--mg-bar-h)); height: calc(100dvh - var(--mg-bar-h)); min-height: 220px; }
+}

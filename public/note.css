@@ -1,0 +1,31 @@
+/*! memglow — the reading experience (area: note — docs/DESIGN-DIRECTION.md). MIT License.
+ * Owns the note card (#mem-panneau and everything in it). Geometry on a phone stays app.css's
+ * reading sheet (COMPACT block) until the phone area takes it: the rules that place the card are
+ * inside the 641 px query; the type and the colours apply everywhere. */
+.mg-shell .mem-panneau { background: var(--mg-surface); color: var(--mg-ink); box-shadow: var(--mg-e-3); }
+.mg-shell .mem-panneau > .bn-label { color: var(--th-ink, var(--mg-accent-ink)); }
+.mg-shell .mem-panneau > .bn-label::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: var(--mg-s-2); border-radius: 50%; background: var(--th, var(--mg-accent)); }
+.mg-shell .mem-panneau .bn-title { margin: var(--mg-s-2) 0 var(--mg-s-3); font: 700 var(--mg-t-2xl)/var(--mg-lh-tight) var(--mg-f-display); letter-spacing: var(--mg-track-display); text-wrap: balance; }
+.mg-shell .mem-panneau__desc { margin: 0 0 var(--mg-s-3); color: var(--mg-ink-2); font: var(--mg-t-md)/1.5 var(--mg-f-read); text-wrap: pretty; }
+.mg-shell .mem-panneau__meta { margin: 0 0 var(--mg-s-4); color: var(--mg-ink-3); font-size: var(--mg-t-2xs); }
+.mg-shell .mem-panneau__liens { gap: var(--mg-s-2); margin-bottom: var(--mg-s-5); }
+.mg-shell .mem-lien { border-color: var(--mg-line-2); background: var(--mg-surface-2); color: var(--mg-ink); font-size: var(--mg-t-xs); transition: border-color var(--mg-d-1) var(--mg-e-out), background-color var(--mg-d-1) var(--mg-e-out); }
+.mg-shell .mem-lien:hover { border-color: var(--th-line, var(--mg-accent)); background: var(--th-soft, var(--mg-surface-3)); }
+/* The text: a page, not a log. The device's reading serif, 17 px, 1.68; titles in the display face. */
+.mg-shell .mem-panneau__corps {
+  padding: var(--mg-s-5) 0 0; border-top: 1px solid var(--mg-line); border-radius: 0; background: none; color: var(--mg-ink);
+  font: var(--mg-t-md)/var(--mg-lh-read) var(--mg-f-read);
+}
+.mg-shell .mem-corps__h { color: var(--mg-ink); font-family: var(--mg-f-display); font-weight: 700; letter-spacing: var(--mg-track-display); line-height: var(--mg-lh-snug); }
+.mg-shell .mem-corps__h1 { font-size: 1.4em; }
+.mg-shell .mem-corps__h2 { font-size: 1.22em; }
+.mg-shell .mem-corps__quote { color: var(--mg-ink-2); font-style: italic; }
+.mg-shell .mem-corps__code { font-family: var(--mg-f-mono); font-size: .84em; color: var(--mg-accent-ink); }
+@media (min-width: 641px) and (min-height: 501px), (min-width: 641px) and (orientation: portrait) {
+  /* A page that comes from the right edge of the stage, full height: wide enough for 66 characters. */
+  .mg-shell .mem-panneau {
+    top: 0; right: 0; bottom: 0; width: min(var(--mg-read-w), calc(100% - 56px)); max-width: none;
+    padding: var(--mg-s-6) var(--mg-s-6) var(--mg-s-7); border-radius: 0; border-left: 1px solid var(--mg-line);
+    border-top: 3px solid var(--th, var(--mg-accent));
+  }
+}

@@ -39,6 +39,18 @@ const I18N_LANGS = ["en", "fr", "de", "es", "pt-BR", "ja", "ko", "zh-CN"];
 const STATIC = {
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
   "/app.css": ["app.css", "text/css; charset=utf-8"],
+  // 0.8 shell ("Souffle", docs/DESIGN-DIRECTION.md): tokens shared with the panel, then one script
+  // and one stylesheet per area of the viewer.
+  "/tokens.css": ["tokens.css", "text/css; charset=utf-8"],
+  "/shell.css": ["shell.css", "text/css; charset=utf-8"],
+  "/note.css": ["note.css", "text/css; charset=utf-8"],
+  "/live.css": ["live.css", "text/css; charset=utf-8"],
+  "/phone.css": ["phone.css", "text/css; charset=utf-8"],
+  "/boot.js": ["boot.js", "text/javascript; charset=utf-8"],
+  "/core.js": ["core.js", "text/javascript; charset=utf-8"],
+  "/note.js": ["note.js", "text/javascript; charset=utf-8"],
+  "/live.js": ["live.js", "text/javascript; charset=utf-8"],
+  "/phone.js": ["phone.js", "text/javascript; charset=utf-8"],
   "/cost.js": ["cost.js", "text/javascript; charset=utf-8"],
   "/zones.js": ["zones.js", "text/javascript; charset=utf-8"],
   "/setup.js": ["setup.js", "text/javascript; charset=utf-8"],
@@ -318,7 +330,7 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
       setupPending: setupStore.read().wizardDone !== true,
     };
     // Theme colours: legend dots, and the group tag of the activity journal (tinted by --c).
-    const dots = themes.map((t) => `.mem-dot--${t.id}{background:${t.color};box-shadow:0 0 6px ${t.color}}.mem-grp--${t.id}{--c:${t.color}}`).join("");
+    const dots = themes.map((t) => `.mem-dot--${t.id}{background:${t.color};box-shadow:0 0 6px ${t.color}}.mem-grp--${t.id}{--c:${t.color}}.th--${t.id}{--th:${t.color}}`).join("");
     // The index entry's label is translated client-side (data-i18n="theme.index"); every other
     // label is the instance owner's own theme name (config.themes, or its display name from
     // Protected groups), never translated.

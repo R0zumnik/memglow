@@ -3,26 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="color-scheme" content="dark light">
 <meta name="theme-color" content="#06140F">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230D2026'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%233BE8A0'/%3E%3C/svg%3E">
 <title>{{title}}</title>
+<link rel="preload" href="/vendor/fonts/bricolage-grotesque-latin.woff2?v={{v:vendor/fonts/bricolage-grotesque-latin.woff2}}" as="font" type="font/woff2" crossorigin>
+<!-- Order is the cascade: tokens (values only), app.css (the stage and the tiles, as before), then the
+     shell and one sheet per area (docs/DESIGN-DIRECTION.md, "Implementation split"); phone.css is last. -->
+<link rel="stylesheet" href="/tokens.css?v={{v:tokens.css}}">
 <link rel="stylesheet" href="/app.css?v={{v:app.css}}">
+<link rel="stylesheet" href="/shell.css?v={{v:shell.css}}">
+<link rel="stylesheet" href="/note.css?v={{v:note.css}}">
+<link rel="stylesheet" href="/live.css?v={{v:live.css}}">
+<link rel="stylesheet" href="/phone.css?v={{v:phone.css}}">
 <style>{{dots}}</style>
+<script src="/boot.js?v={{v:boot.js}}"></script>
 </head>
-<body>
+<body class="mg-shell">
 <div class="mg-wrap">
   <div class="mg-banner" id="mg-banner" role="alert" hidden>
     <p class="mg-banner__msg" id="mg-banner-msg"></p>
     <button type="button" class="bn-btn mg-banner__btn" id="mg-banner-btn"></button>
   </div>
   <header class="mg-head">
-    <h1>{{title}} <span>·</span> <span data-i18n="header.liveMemory">live memory</span></h1>
+    <h1><i class="mg-brand__dot" aria-hidden="true"></i>{{title}} <span>·</span> <span data-i18n="header.liveMemory">live memory</span></h1>
+    <!-- One sentence on the state of the memory (public/live.js): calm, or who is writing what. -->
+    <span class="mg-pulse" id="mg-pulse" role="status"></span>
+    <button type="button" class="bn-btn mg-iconbtn" id="mg-theme-toggle" data-i18n-attr="aria-label:shell.themeToggle" aria-label="Light or dark"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"></path></svg></button>
     <!-- The door to the control panel (what maintenance did): until 0.7.6 it was only behind the gear, among the sliders. -->
     <a class="bn-btn mg-head__panneau" href="/panel"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg><span data-i18n="control.title">Control panel</span></a>
-    <p data-i18n="header.subtitle">Every dot is a note your assistant remembers; every line, a link between two notes. When an assistant reads, searches or writes a note, it lights up — live.</p>
   </header>
-  <div class="bn-grid">
+  <div class="bn-grid mg-main">
+    <!-- The set-up and the two settings forms: sheets laid over the stage's corner on a wide screen (shell.css), in the flow under 1100 px. -->
+    <div class="mg-sheets" id="mg-sheets">
     <!-- First-run set-up (public/setup.js): steps 1-2 here, step 3 = the zones screen below. -->
     <section class="bn-tile mg-setup" id="mg-setup" data-api="/api/setup" hidden aria-labelledby="mg-setup-title">
       <div class="mg-cost__head">
@@ -70,6 +83,7 @@
         <p class="mg-zones__status" id="mg-zones-status" role="status"></p>
       </form>
     </section>
+    </div>
     <section class="bn-tile bn-tile--deep mem-stage" data-i18n-attr="aria-label:graph.ariaLabel" aria-label="Memory graph">
       <div class="mem-canvas" id="mem-graphe" data-graphe="/api/graph" data-flux="/api/stream" data-note="/api/note/" data-vue="/api/view"></div>
       <div class="mem-hud">
@@ -227,10 +241,20 @@
         <pre class="mem-panneau__corps" id="mem-p-corps" hidden></pre>
       </aside>
     </section>
-    <section class="bn-tile mem-journal" aria-label="Live activity" data-i18n-attr="aria-label:journal.title">
-      <p class="bn-label" data-i18n="journal.title">Live activity</p>
-      <ol class="mem-journal__liste" id="mem-journal"><li class="mem-journal__vide" data-i18n="journal.empty">Waiting for a read, a search or a write…</li></ol>
-    </section>
+    <!-- The dock: what changed in the last 24 hours (public/live.js), then what is happening now. -->
+    <aside class="mg-dock" id="mg-dock">
+      <section class="mg-today" id="mg-today" aria-labelledby="mg-today-title">
+        <h2 class="mg-today__title" id="mg-today-title" data-i18n="shell.today">Last 24 hours</h2>
+        <p class="mg-today__sum" id="mg-today-sum" data-i18n="common.loading">Loading…</p>
+        <ol class="mg-today__list" id="mg-today-list"></ol>
+      </section>
+      <section class="bn-tile mem-journal" aria-label="Live activity" data-i18n-attr="aria-label:journal.title">
+        <p class="bn-label" data-i18n="journal.title">Live activity</p>
+        <ol class="mem-journal__liste" id="mem-journal"><li class="mem-journal__vide" data-i18n="journal.empty">Waiting for a read, a search or a write…</li></ol>
+      </section>
+      <p class="mg-dock__about" data-i18n="header.subtitle">Every dot is a note your assistant remembers; every line, a link between two notes. When an assistant reads, searches or writes a note, it lights up — live.</p>
+    </aside>
+    <div class="mg-below" id="mg-below">
     <section class="bn-tile mg-cost" id="mg-cost" data-cost="/api/cost" aria-labelledby="mg-cost-title">
       <div class="mg-cost__head">
         <h2 class="bn-label" id="mg-cost-title" data-i18n="cost.title">Memory cost</h2>
@@ -239,16 +263,21 @@
       <div id="mg-cost-body" aria-live="polite"><p class="mg-cost__empty" data-i18n="common.loading">Loading…</p></div>
     </section>
 {{assistant}}
+    </div>
   </div>
   <p class="mg-foot">memglow · <span data-i18n="footer.openSource">open source (MIT)</span> · <a href="https://github.com/R0zumnik/memglow" rel="noopener noreferrer">GitHub</a></p>
 </div>
 <script type="application/json" id="memglow-config">{{config}}</script>
 <script src="/i18n.js?v={{v:i18n.js}}"></script>
+<script src="/core.js?v={{v:core.js}}"></script>
 <script src="/vendor/memglow-graph.js?v={{v:vendor/memglow-graph.js}}"></script>
 <script src="/app.js?v={{v:app.js}}"></script>
 <script src="/cost.js?v={{v:cost.js}}"></script>
 <script src="/zones.js?v={{v:zones.js}}"></script>
 <script src="/setup.js?v={{v:setup.js}}"></script>
+<script src="/note.js?v={{v:note.js}}"></script>
+<script src="/live.js?v={{v:live.js}}"></script>
+<script src="/phone.js?v={{v:phone.js}}"></script>
 {{assistantScript}}
 </body>
 </html>

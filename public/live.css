@@ -1,0 +1,26 @@
+/*! memglow — the "alive" layer (area: live — docs/DESIGN-DIRECTION.md). MIT License.
+ * Owns: the dock's "Last 24 hours" block (#mg-today) and the look of the live journal inside the
+ * dock (.mg-dock .mem-journal…). The pulse line's place in the bar is the shell's. */
+.mg-today__title { margin: 0; font: 700 var(--mg-t-xl)/var(--mg-lh-tight) var(--mg-f-display); letter-spacing: var(--mg-track-display); color: var(--mg-ink); }
+.mg-today__sum { margin: var(--mg-s-1) 0 var(--mg-s-3); color: var(--mg-ink-2); font-size: var(--mg-t-xs); }
+.mg-today__list { list-style: none; margin: 0 calc(-1 * var(--mg-s-2)); padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.mg-today__row, .mg-today__more {
+  display: flex; align-items: baseline; gap: var(--mg-s-3); width: 100%; min-height: 40px; padding: var(--mg-s-2);
+  border: 0; border-radius: var(--mg-r-sm); background: none; color: var(--mg-ink); font: inherit; font-size: var(--mg-t-xs); text-align: left; cursor: pointer;
+  transition: background-color var(--mg-d-1) var(--mg-e-out);
+}
+.mg-today__row:hover, .mg-today__more:hover { background: var(--th-soft, var(--mg-surface-3)); }
+.mg-today__row:focus-visible, .mg-today__more:focus-visible { outline: 2px solid var(--mg-focus); outline-offset: 1px; }
+.mg-today__dot { flex: none; align-self: center; width: 9px; height: 9px; border-radius: 50%; background: var(--th, var(--mg-ink-3)); }
+.mg-today__name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.mg-today__when { flex: none; color: var(--mg-ink-3); font-size: var(--mg-t-2xs); font-variant-numeric: tabular-nums; }
+.mg-today__more { color: var(--mg-ink-2); }
+
+/* The live journal, in the dock: a column of short lines instead of one long log line. */
+.mg-dock .mem-journal > .bn-label { margin-bottom: var(--mg-s-2); }
+.mg-dock .mem-journal__liste { margin: 0 calc(-1 * var(--mg-s-2)); gap: 2px; }
+.mg-dock .mem-journal__liste li { align-items: flex-start; gap: var(--mg-s-2); min-height: 40px; padding: var(--mg-s-2); border-radius: var(--mg-r-sm); font-size: var(--mg-t-xs); line-height: 1.45; }
+.mg-dock .mem-journal__h { font-size: var(--mg-t-2xs); line-height: 1.6; color: var(--mg-ink-3); }
+.mg-dock .mem-journal__liste .mem-dot { margin-top: 6px; }
+.mg-dock .mem-journal__vide { color: var(--mg-ink-3); }
+.mg-dock .mem-journal__cliquable:hover { background: var(--mg-surface-3); }

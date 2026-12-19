@@ -484,3 +484,20 @@ button, select, input { font: inherit; color: inherit; }
 @media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
   .verdict a, .night__more { display: inline-flex; align-items: center; min-height: 44px; margin-top: 2px; }
 }
+
+/* ==========================================================================
+   0.8 — "Souffle" (docs/DESIGN-DIRECTION.md): the panel's neutrals, accent and states read the
+   shared tokens (public/tokens.css, loaded before this file), so the panel and the viewer are
+   one material — paper by day, ink by night. The night's indigo, the workers' colours and the
+   deep first card stay the panel's own. The tripled :root outweighs the three theme blocks
+   above; the tokens themselves change with the theme.
+   ========================================================================== */
+:root:root:root {
+  --bg: var(--mg-bg); --surface: var(--mg-surface); --surface-2: var(--mg-surface-2); --line: var(--mg-line); --line-2: var(--mg-line-2);
+  --ink: var(--mg-ink); --ink-2: var(--mg-ink-2); --ink-3: var(--mg-ink-3);
+  --glow: var(--mg-accent); --glow-ink: var(--mg-accent-ink); --glow-soft: var(--mg-accent-soft); --on-glow: var(--mg-on-accent);
+  --ok: var(--mg-ok); --warn: var(--mg-warn); --warn-soft: var(--mg-warn-soft); --crit: var(--mg-crit); --crit-soft: var(--mg-crit-soft);
+  --focus: var(--mg-focus); --shadow: var(--mg-e-2);
+  --r-lg: var(--mg-r-lg); --r-md: var(--mg-r-md); --r-sm: var(--mg-r-sm);
+  --f-display: var(--mg-f-display); --f-body: var(--mg-f-body);
+}

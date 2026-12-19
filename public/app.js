@@ -1612,6 +1612,18 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   var vitesse = parseFloat(lireReglage("vitesse", "1"));
   if (!(vitesse >= VITESSE_MIN && vitesse <= VITESSE_MAX)) vitesse = 1;
   var modeFond = fondValide(lireReglage("fond", "profond"));
+  // 0.8 shell: the page has a light and a dark theme (boot.js resolves it before the first paint,
+  // core.js switches it). The stage follows — paper takes the "Light" preset, ink never keeps it —
+  // without touching the saved setting: the Background choice still picks among the dark presets.
+  var BUS = typeof window !== "undefined" && window.memglow && typeof window.memglow.emit === "function" ? window.memglow : null;
+  function emettre(nom, detail) {
+    if (!BUS) return;
+    try { BUS.emit(nom, detail); } catch (e) { /* a listener of another area failed: the stage goes on */ }
+  }
+  var themePage = null;
+  try { themePage = document.documentElement.getAttribute("data-theme"); } catch (e) { themePage = null; }
+  if (themePage === "light") modeFond = "clair";
+  else if (themePage === "dark" && modeFond === "clair") modeFond = "profond";
   var distNoms = parseFloat(lireReglage("distNoms", "20"));
   if (!(distNoms >= 1 && distNoms <= 20)) distNoms = 20;
   var CFG = {};
@@ -2464,6 +2476,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   function fermerNote() {
     if (!panneau || panneau.hidden) return;
     panneau.hidden = true;
+    emettre("note:close", {});
     noteOuverte = null;
     nappeSale = true;
     passeReduite();
@@ -3137,6 +3150,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       modeFond = fondValide(choixFond.value);
       garderReglage("fond", modeFond);
       encreFond();
+      emettre("stage:background", { mode: modeFond, light: !!FONDS[modeFond].clair });
       try {
         dessinerFond();
       } catch (e) {
@@ -3701,6 +3715,20 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
           if (voulu && parId[voulu]) ouvrir(voulu, true);
         } catch (e) { /* no URLSearchParams: the page opens as usual */ }
       }
+      // What the other areas may ask the stage (docs/DESIGN-DIRECTION.md, "The bus"). Set before
+      // "graph:ready", replaced at every reload of the graph: always the live objects.
+      if (BUS) BUS.stage = {
+        open: function(id, aim, diffId) { if (parId[id]) ouvrir(id, aim !== false, diffId); },
+        close: fermerNote,
+        node: function(id) { return parId[id] || null; },
+        nodes: function() { return donnees.nodes; },
+        themeOf: themeDe,
+        themeName: function(id) { return NOM_THEME[id] || id; },
+        themeColor: function(id) { return COULEUR[id] || COULEUR.other; },
+        background: function() { return modeFond; },
+        reduced: !!reduit
+      };
+      emettre("graph:ready", { notes: g.nodes.length, links: g.links.length });
       try {
         document.dispatchEvent(new CustomEvent("memglow:pret"));
       } catch (e) {
@@ -3884,6 +3912,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         source: evt.source, machine: evt.machine, channel: evt.channel
       }, NOM_THEME)
     };
+    emettre("activity", { type: evt.type, ids: ids, t: evt.t, source: evt.source || "", who: SOURCE_LABELS[evt.source] || "", machine: evt.machine || "", channel: evt.channel || "", theme: ligne.theme, label: premier.label, past: !!sansAnimation, diff: ligne.diff || null });
     var deja = ligne.diff && lignesParDiff[ligne.diff];
     if (deja && deja.isConnected) {
       remplirLigne(deja, ligne);
@@ -3941,6 +3970,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     remplirListe();
     appliquerLueur();
     journalChangement(evt);
+    emettre("change", { type: evt.type, id: evt.id, node: evt.type === "removed" ? null : parId[evt.id] || null });
     if (evt.type !== "removed") {
       eclore(evt.id);
       if (suivi && !reduit) setTimeout(function() {
@@ -3977,13 +4007,14 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         // Old browser without CustomEvent: see above.
       }
     });
-    src.onopen = function() { mgClearBanner(banner); };
+    src.onopen = function() { mgClearBanner(banner); emettre("stream", { open: true }); };
     // EventSource reconnects by itself while CONNECTING (a transient drop heals on its own, no
     // banner for that — it would just flicker on every hiccup). It only gives up and CLOSEs after a
     // non-retryable failure (the server refused the request outright, e.g. 401): that is the one
     // case worth a visible, actionable banner — reloading the page reopens the stream.
     src.onerror = function() {
       if (src.readyState === EventSource.CLOSED) mgErrorBanner(banner, "network", T);
+      emettre("stream", { open: false, closed: src.readyState === EventSource.CLOSED });
     };
   }
   document.addEventListener("memglow:ouvrir", function(e) {
@@ -4140,6 +4171,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     panneau.hidden = false;
     panneau.scrollTop = 0;
     if (retour) retour.opened("note", fermerNote);
+    // The reading experience belongs to public/note.js: it gets the note as the server sent it.
+    emettre("note:open", { note: f, theme: themeDe(f), themeName: NOM_THEME[themeDe(f)] || "", showBody: !!avecCorps });
   }
   } // end of demarrer()
 })();
