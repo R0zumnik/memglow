@@ -1165,7 +1165,7 @@ a.bn-btn { text-decoration: none; }
   /* The command palette ("/" or ⌘K, or a click in the pill): the same form, risen to the middle of
      the part of the stage that is free (--stage-page-w: the width a note's page takes — app.js). */
   .mg-shell .mem-cherche.mem-cherche--palette {
-    position: absolute; z-index: 6; top: var(--mg-s-3); left: calc((100% - var(--stage-page-w, 0px)) / 2); transform: translateX(-50%);
+    position: absolute; z-index: 6; top: 44px; left: calc((100% - var(--stage-page-w, 0px)) / 2); transform: translateX(-50%);
     width: min(560px, calc(100% - var(--stage-page-w, 0px)));
     box-sizing: border-box; padding: var(--mg-s-2); border: 1px solid var(--mg-line-2); border-radius: var(--mg-r-lg);
     background: var(--mg-surface); box-shadow: var(--mg-e-3);
@@ -1189,7 +1189,7 @@ a.bn-btn { text-decoration: none; }
   .mg-shell .mem-cherche--palette .mem-cherche__resultats li[aria-selected="true"] { background: var(--th-soft, var(--mg-surface-3)); box-shadow: inset 2px 0 0 var(--th, var(--mg-accent)); }
   .mg-shell .mem-cherche--palette .mem-cherche__pt { flex: none; width: 8px; height: 8px; border-radius: 50%; }
   .mg-shell .mem-cherche--palette .mem-cherche__nom { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
-  .mg-shell .mem-cherche--palette .mem-cherche__theme { display: block; flex: none; color: var(--mg-ink-3); font: 600 var(--mg-t-2xs)/1 var(--mg-f-body); letter-spacing: var(--mg-track-caps); text-transform: uppercase; }
+  .mg-shell .mem-cherche--palette .mem-cherche__theme { display: block; flex: none; color: var(--mg-ink-2); font: 600 var(--mg-t-2xs)/1 var(--mg-f-body); letter-spacing: var(--mg-track-caps); text-transform: uppercase; }
   .mg-shell .mem-cherche--palette .mem-cherche__tete { display: block; padding: var(--mg-s-1) var(--mg-s-3) var(--mg-s-2); color: var(--mg-ink-3); font: 600 var(--mg-t-2xs)/1.4 var(--mg-f-body); letter-spacing: var(--mg-track-caps); text-transform: uppercase; }
   .mg-shell .mem-cherche--palette .mem-cherche__vide:not([hidden]) { display: block; margin: var(--mg-s-2) 0 0; padding: var(--mg-s-4) var(--mg-s-3); border-top: 1px solid var(--mg-line); color: var(--mg-ink-2); font-size: var(--mg-t-sm); }
   .mg-shell .mem-cherche--palette .mem-cherche__aide {
