@@ -60,7 +60,7 @@
   color-scheme: light;
   --mg-bg: #F4F0E8; --mg-bg-2: #ECE7DC;
   --mg-surface: #FFFDF9; --mg-surface-2: #F8F4EC; --mg-surface-3: #EFEAE0;
-  --mg-glass: rgba(255, 253, 249, .82); --mg-scrim: rgba(28, 27, 24, .38);
+  --mg-glass: rgba(255, 253, 249, .9); --mg-scrim: rgba(28, 27, 24, .38);
   --mg-line: #E2DBCD; --mg-line-2: #C9BFAB;
   --mg-ink: #1C1B18; --mg-ink-2: #48453E; --mg-ink-3: #68645B;
   --mg-accent: #0B7A55; --mg-accent-ink: #086346; --mg-accent-soft: #D9F0E4; --mg-on-accent: #FFFFFF;
@@ -79,7 +79,7 @@
     --mg-act-read: #7DB4F5; --mg-act-search: #F0B050; --mg-act-write: #FF8E6B;
     --mg-bg: #0A0D12; --mg-bg-2: #0D1118;
     --mg-surface: #121722; --mg-surface-2: #181E2B; --mg-surface-3: #1F2736;
-    --mg-glass: rgba(18, 23, 34, .8); --mg-scrim: rgba(4, 6, 10, .6);
+    --mg-glass: rgba(18, 23, 34, .9); --mg-scrim: rgba(4, 6, 10, .6);
     --mg-line: #252E3F; --mg-line-2: #3A4660;
     --mg-ink: #F1EDE4; --mg-ink-2: #BDB9B0; --mg-ink-3: #94918B;
     --mg-accent: #3BE8A0; --mg-accent-ink: #5CF0B4; --mg-accent-soft: #10342A; --mg-on-accent: #04140E;
@@ -96,7 +96,7 @@
   --mg-act-read: #7DB4F5; --mg-act-search: #F0B050; --mg-act-write: #FF8E6B;
   --mg-bg: #0A0D12; --mg-bg-2: #0D1118;
   --mg-surface: #121722; --mg-surface-2: #181E2B; --mg-surface-3: #1F2736;
-  --mg-glass: rgba(18, 23, 34, .8); --mg-scrim: rgba(4, 6, 10, .6);
+  --mg-glass: rgba(18, 23, 34, .9); --mg-scrim: rgba(4, 6, 10, .6);
   --mg-line: #252E3F; --mg-line-2: #3A4660;
   --mg-ink: #F1EDE4; --mg-ink-2: #BDB9B0; --mg-ink-3: #94918B;
   --mg-accent: #3BE8A0; --mg-accent-ink: #5CF0B4; --mg-accent-soft: #10342A; --mg-on-accent: #04140E;

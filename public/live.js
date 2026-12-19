@@ -100,9 +100,12 @@ if (typeof module !== "undefined" && module.exports) module.exports = { EN_LIVE:
     pulse.classList.remove("mg-pulse--live");
   }
 
+  /** Back to the resting sentence — never over what an assistant is doing right now. */
+  function settle() { if (!pulse || !pulse.classList.contains("mg-pulse--live")) rest(); }
+
   mg.on("graph:ready", function () {
     var first = !ready; ready = true;
-    renderToday(first); rest();
+    renderToday(first); settle();
   }, true);
   mg.on("change", function (d) {
     // A note changed on disk: its date is now (the stage keeps the node, the server keeps the file's own date).
@@ -119,7 +122,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = { EN_LIVE:
     clearTimeout(pulseTimer);
     pulseTimer = setTimeout(rest, LIVE_PULSE_MS);
   });
-  document.addEventListener("memglow:language", function () { if (ready) { renderToday(false); rest(); } });
+  document.addEventListener("memglow:language", function () { if (ready) { renderToday(false); settle(); } });
   // The words age by themselves: "2 minutes ago" is redrawn every minute, nothing else moves.
-  setInterval(function () { if (ready && !document.hidden) { renderToday(false); if (!pulse || !pulse.classList.contains("mg-pulse--live")) rest(); } }, 60000);
+  setInterval(function () { if (ready && !document.hidden) { renderToday(false); settle(); } }, 60000);
 })();

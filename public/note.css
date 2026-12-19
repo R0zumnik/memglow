@@ -24,7 +24,9 @@
 @media (min-width: 641px) and (min-height: 501px), (min-width: 641px) and (orientation: portrait) {
   /* A page that comes from the right edge of the stage, full height: wide enough for 66 characters. */
   .mg-shell .mem-panneau {
-    top: 0; right: 0; bottom: 0; width: min(var(--mg-read-w), calc(100% - 56px)); max-width: none;
+    top: 0; right: 0; bottom: 0; max-width: none;
+    /* The reading measure when there is room; never over the legend and the search field (500 px kept for them). */
+    width: clamp(min(380px, calc(100% - 24px)), calc(100% - 500px), var(--mg-read-w));
     padding: var(--mg-s-6) var(--mg-s-6) var(--mg-s-7); border-radius: 0; border-left: 1px solid var(--mg-line);
     border-top: 3px solid var(--th, var(--mg-accent));
   }

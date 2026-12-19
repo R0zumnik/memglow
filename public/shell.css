@@ -101,6 +101,8 @@ body.mg-shell {
 /* ---- What lies under the first screen (Memory cost, the assistant) ---- */
 .mg-below { display: grid; gap: var(--mg-s-5); min-width: 0; padding: var(--mg-s-5); background: var(--mg-bg-2); border-top: 1px solid var(--mg-line); }
 .mg-below > * { min-width: 0; }
+/* What is scrolled to (a tile asked from Settings, the dock on a phone) stops under the bar, not behind it. */
+.mg-dock, .mg-below, .mg-below > *, .mg-sheets > * { scroll-margin-top: calc(var(--mg-bar-h) + var(--mg-s-3)); }
 
 /* app.css wrote a few colours for a dark page only (white figures, amber and cyan inks): here they
    read the tokens, so the tiles and the Settings card are legible on paper as well. */
@@ -133,7 +135,8 @@ body.mg-shell {
     width: min(520px, calc(100% - 2 * var(--mg-s-4))); max-height: calc(100vh - var(--mg-bar-h) - 2 * var(--mg-s-4)); max-height: calc(100dvh - var(--mg-bar-h) - 2 * var(--mg-s-4));
     margin: var(--mg-s-4); overflow-y: auto; border-radius: var(--mg-r-lg);
   }
-  /* The hint keeps clear of them. */
+  /* They are already on the first screen: asking to see one (set-up, Settings → Protected groups) never scrolls the page. */
+  .mg-sheets > * { scroll-margin-top: 100vh; }
   .mg-below { grid-area: below; padding: var(--mg-s-7) max(var(--mg-s-5), calc((100% - 1180px) / 2)); }
 }
 @media (max-width: 1099.98px) {

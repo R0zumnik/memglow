@@ -194,7 +194,7 @@ Values only — no element is styled there. Loaded first by the viewer and the p
 |---|---|---|---|
 | `--mg-bg` / `--mg-bg-2` | `#F4F0E8` / `#ECE7DC` | `#0A0D12` / `#0D1118` | the page / what lies under the first screen |
 | `--mg-surface` `-2` `-3` | `#FFFDF9` `#F8F4EC` `#EFEAE0` | `#121722` `#181E2B` `#1F2736` | cards, raised parts, wells |
-| `--mg-glass` / `--mg-scrim` | paper 82 % / ink 38 % | ink 80 % / black 60 % | the bar; behind a sheet |
+| `--mg-glass` / `--mg-scrim` | paper 90 % / ink 38 % | ink 90 % / black 60 % | the bar; behind a sheet |
 | `--mg-line` / `--mg-line-2` | `#E2DBCD` / `#C9BFAB` | `#252E3F` / `#3A4660` | hairlines / control borders |
 | `--mg-ink` `-2` `-3` | `#1C1B18` `#48453E` `#68645B` | `#F1EDE4` `#BDB9B0` `#94918B` | text, secondary, tertiary (all ≥ 4.5:1 on every surface) |
 | `--mg-accent` / `-ink` / `-soft` / `--mg-on-accent` | `#0B7A55` `#086346` `#D9F0E4` `#FFFFFF` | `#3BE8A0` `#5CF0B4` `#10342A` `#04140E` | alive; links; tinted ground; text on the accent |
