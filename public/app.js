@@ -2098,7 +2098,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     var o = el.getBoundingClientRect();
     Array.prototype.forEach.call(scene.querySelectorAll(".mem-hud__stat, .mem-legende, .mem-cherche, .mem-options > summary, .mem-options[open] > .mem-options__corps"), function(e) {
       var r = e.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) boitesHudCache.push({ x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2, w: r.width, h: r.height, poids: Infinity });
+      if (r.width > 0 && r.height > 0) boitesHudCache.push({ x: r.left - o.left + r.width / 2, y: r.top - o.top + r.height / 2, w: r.width + 16, h: r.height + 16, poids: Infinity }); // 8 px of air around each
     });
     return boitesHudCache;
   }
@@ -3347,7 +3347,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
           // transition out half done. Its three promises may reject (skipped, aborted): the theme is
           // already set, there is nothing to report.
           var vt = document.startViewTransition(function() { poserTheme(t); });
-          [vt && vt.ready, vt && vt.finished, vt && vt.updateCallbackDone].forEach(function(p) { if (p && p.catch) p.catch(function() {}); });
+          [vt && vt.ready, vt && vt.finished, vt && vt.updateCallbackDone].forEach(function(p) { if (p && p.catch) p.catch(function() { /* skipped or aborted: the theme is already set */ }); });
           return;
         } catch (e) { /* no transition: the change is made at once, below */ }
       }
