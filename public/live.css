@@ -66,9 +66,10 @@
 .mg-today__more { color: var(--mg-ink-2); }
 .mg-today__hint { margin: 0; color: var(--mg-ink-3); font-size: var(--mg-t-2xs); line-height: 1.55; }
 
-/* ---- The toast: who does what, on the scene, under the bar ---- */
+/* ---- The toast: who does what, on the scene, under the bar — on the side of the dock, where its row
+   lands, and away from the counters, the legend and the search of the scene's top left ---- */
 .mg-toast {
-  position: absolute; top: 10px; left: 0; right: 0; width: fit-content; margin: 0 auto;
+  position: absolute; top: var(--mg-s-4); right: var(--mg-s-4); width: fit-content;
   display: flex; align-items: center; gap: var(--mg-s-3);
   max-width: min(440px, calc(100% - 2 * var(--mg-s-4))); min-height: 48px; padding: var(--mg-s-2) var(--mg-s-4) var(--mg-s-2) var(--mg-s-3);
   border: 1px solid var(--mg-line-2); border-radius: var(--mg-r-pill);
@@ -95,7 +96,7 @@
    the right, clear of the counters on the left. --live-note-w repeats the width note.css gives that page. */
 @media (min-width: 641px) {
   .mg-live-layer { --live-note-w: clamp(min(380px, calc(100% - 24px)), calc(100% - 500px), var(--mg-read-w)); }
-  .mg-note-open .mg-toast { left: auto; right: calc(var(--live-note-w) + var(--mg-s-4)); margin: 0; max-width: max(200px, min(320px, calc(100% - var(--live-note-w) - 232px))); }
+  .mg-note-open .mg-toast { right: calc(var(--live-note-w) + var(--mg-s-4)); max-width: max(200px, min(320px, calc(100% - var(--live-note-w) - 232px))); }
 }
 
 @keyframes mg-toast-in { from { opacity: 0; transform: translateY(-10px) scale(.97); } to { opacity: 1; transform: none; } }
@@ -116,7 +117,7 @@
 .mg-dock .mem-journal:has(.mem-journal__vide) { display: none; }
 
 @media (max-width: 640px) {
-  .mg-toast { top: var(--mg-s-2); max-width: calc(100% - 2 * var(--mg-s-3)); }
+  .mg-toast { top: var(--mg-s-2); left: 0; right: 0; margin: 0 auto; max-width: calc(100% - 2 * var(--mg-s-3)); }
   .mg-toast__theme { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
