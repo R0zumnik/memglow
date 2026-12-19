@@ -78,7 +78,7 @@ Pictures: `ux-panel/base/`.
 | Events that open their note | 0 of 3 | 6 of 6 (real week: 34 of 34) |
 | Overflow 1440 / 1280 / 768 / 390 | 0 | 0 |
 | Contrast failures, dark and light | 0 | 0 (no text on a background image: the page's light is a layer of its own) |
-| Targets under 44 px at 390 | 0 | 0 (rest; every fold open: 0 after round 3) |
+| Targets under 44 px at 390 | 0 | 0 at rest |
 | Looping animations | 0 | 1 (the brand's dot); 0 under reduced motion |
 | Console errors | 0 | 0 |
 
@@ -92,7 +92,7 @@ Pictures: `ux-panel/base/`.
   corner, level with "Yours to decide". A failure is a quiet fact after the last pass and the AI
   calls. Zeros of the ledger are dimmed. The brand never shrinks; the server's sentence does.
 - **Measured.** Refused key at 1280: 4 → 2 red calls to action in the first screen; events in
-  view 2 → 4. French cards: 3 rows of actions → 1.
+  view 2 → 4. French cards: 2 rows of actions → 1.
 
 ## Round 3 — a repeated line is one line — KEPT
 
@@ -102,14 +102,14 @@ Pictures: `ux-panel/base/`.
 - **Change.** The same thing done to the same note several times in a row, the same day, is one
   line with "× 14"; the sky's bars still lead to it. Worker cards and lanes use the story's words
   ("trip: Split into 3 parts"). Fields 44 px, switches 45 px under the finger.
-- **Measured.** Real week: 49 → 34 lines; `act.js` on a phone, all folds open: 9 → 0 small targets.
+- **Measured.** Real week: 49 → 34 lines; on a phone with every fold open, the 9 small targets `act.js` listed (4 switches at 41 px, 5 fields at 43 px) are now 45 and 44 px by rule (not re-shot).
 
 ## Acceptance (§ 9, panel) on the final tree
 
 Canned week, 1280 × 900 and 390 × 844: the sentence and 4 / 3 events in the first screen; every
 event names its note and links to `/?note=<id>`; the French page has no English sentence of the
 page's own. No console error; contrast AA in both themes; 0 overflow at 1440 / 1280 / 768 / 390;
-0 small targets at 390; page height at 390: 4 927 px (French 5 099) against the 11 525 px floor.
+0 small targets at 390 at rest; page height at 390: 4 927 px (French 5 099) against the 11 525 px floor.
 `act.js`: a bar leads to its line, "Show earlier changes", "Why", the pill to the decisions,
 copy ("Copied"), dismiss (4 → 3, folded "Dismissed by you"), the four folds open with their
 charts, light or dark is saved — desktop, and phone under reduced motion.
@@ -137,3 +137,5 @@ Pictures: `ux-panel/after/` (canned: `d1440`, `l1440`, `p390`, `lp390`, `fr1280`
   "(n) <title> · Night Shift" once loaded; the static `<title>` of `panel.html` still says
   "Control panel". Local tokens declared in `panel.css` and worth promoting if another area wants
   them: `--sky-night|dawn|day|dusk`, `--haze-a|b`. The CHANGELOG has no entry for this area.
+
+Full `npm test` on the final tree: 1 265 tests, 1 265 pass, 0 fail.
