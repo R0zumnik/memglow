@@ -10,7 +10,8 @@
   /* The first screen is the memory: the stage down to a strip of the dock ("Last 24 hours" peeks). */
   .mg-shell .mem-canvas { height: calc(100vh - var(--mg-bar-h) - 88px); height: calc(100dvh - var(--mg-bar-h) - 88px); min-height: 320px; }
   .mg-shell .mem-stage { min-height: 320px; }
-  .mg-dock { padding: var(--mg-s-5) var(--mg-s-4); border-radius: var(--mg-r-lg) var(--mg-r-lg) 0 0; margin-top: calc(-1 * var(--mg-r-lg)); position: relative; z-index: 2; box-shadow: var(--mg-e-2); }
+  /* Under the stage, never over it: the three tools at the scene's foot stay whole. */
+  .mg-dock { padding: var(--mg-s-5) var(--mg-s-4); }
   .mg-today__row, .mg-today__more { min-height: var(--mg-tap); font-size: var(--mg-t-sm); }
   .mg-below { padding: var(--mg-s-4); }
   .mg-shell .mem-panneau .bn-title { font-size: var(--mg-t-xl); }

@@ -86,6 +86,10 @@ body.mg-shell {
 .mg-shell .mem-stage { border: 0; border-radius: 0; box-shadow: none; background: var(--mg-bg); }
 .mg-shell .mem-canvas { border-radius: 0; }
 .mg-main { gap: 0; }
+/* Mounts handed to the areas: the live layer covers the scene and lets every click through. */
+.mg-live-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.mg-live-layer > * { pointer-events: auto; }
+.mg-phone-mount[hidden] { display: none; }
 .mg-sheets { display: grid; gap: var(--mg-s-4); min-width: 0; }
 .mg-sheets > .bn-tile { box-shadow: var(--mg-e-3); }
 
@@ -97,6 +101,23 @@ body.mg-shell {
 /* ---- What lies under the first screen (Memory cost, the assistant) ---- */
 .mg-below { display: grid; gap: var(--mg-s-5); min-width: 0; padding: var(--mg-s-5); background: var(--mg-bg-2); border-top: 1px solid var(--mg-line); }
 .mg-below > * { min-width: 0; }
+
+/* app.css wrote a few colours for a dark page only (white figures, amber and cyan inks): here they
+   read the tokens, so the tiles and the Settings card are legible on paper as well. */
+.mg-shell .mg-cost__fig-val { color: var(--mg-ink); font-family: var(--mg-f-display); letter-spacing: var(--mg-track-display); }
+.mg-shell .mg-cost__num, .mg-shell .mg-cost__table td { color: var(--mg-ink); }
+.mg-shell .mg-cost__fig-det { color: var(--mg-ink-3); font-size: var(--mg-t-2xs); }
+.mg-shell .mg-cost__share-bar, .mg-shell .mg-cost__bar { background: var(--mg-surface-3); }
+.mg-shell .mg-cost__row:hover, .mg-shell .mg-arch__row:hover, .mg-shell .mg-cost__sections { background: var(--mg-surface-2); }
+.mg-shell .mg-cost__sections summary { color: var(--mg-accent-ink); }
+.mg-shell .mg-cost__alert { color: var(--mg-warn); background: var(--mg-warn-soft); border-color: color-mix(in srgb, var(--mg-warn) 35%, transparent); }
+.mg-shell .mg-ai__status--bad, .mg-shell .mg-zones__status--bad, .mg-shell .mg-ai__msg--bad, .mg-shell .mg-ai__errors, .mg-shell .mg-ai__kind--modify,
+.mg-shell .mg-cost__tips, .mg-shell .mg-setup__tag--off, .mg-shell .mg-setup__note--warn, .mg-shell .mg-setup__status--bad { color: var(--mg-warn); }
+.mg-shell .mg-ai__plus { color: var(--mg-ok); }
+.mg-shell .mg-ai__minus { color: var(--mg-crit); }
+.mg-shell .mg-ai__l--add { background: color-mix(in srgb, var(--mg-ok) 14%, transparent); color: var(--mg-ink); }
+.mg-shell .mg-ai__l--del { background: color-mix(in srgb, var(--mg-crit) 14%, transparent); color: var(--mg-ink); }
+.mg-shell .mem-options__corps, .mg-shell .mem-stage--clair .mem-options__corps { --bn-ink-on-accent: var(--mg-ink); --bn-ink-on-accent-dim: var(--mg-ink-2); box-shadow: var(--mg-e-3); }
 
 @media (min-width: 1100px) {
   .mg-main {

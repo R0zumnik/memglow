@@ -228,6 +228,8 @@
         <div class="mem-options-scrim" id="mem-options-scrim" aria-hidden="true"></div>
         </div>
       </div>
+      <!-- The live layer's own mount over the scene (public/live.js): empty here, never in the way of a click. -->
+      <div class="mg-live-layer" id="mg-live"></div>
       <!-- First visit, with a mouse (CSS + app.js): one line on what the stage does; gone at the first gesture. -->
       <p class="mem-astuce" id="mem-astuce" data-i18n="stage.hint" hidden>Drag to turn · scroll to zoom · click a note</p>
       <p class="mem-etat" id="mem-etat" role="status" data-i18n="status.loading">Loading the graph…</p>
@@ -267,6 +269,8 @@
   </div>
   <p class="mg-foot">memglow · <span data-i18n="footer.openSource">open source (MIT)</span> · <a href="https://github.com/R0zumnik/memglow" rel="noopener noreferrer">GitHub</a></p>
 </div>
+<!-- The phone's own mount (public/phone.js): empty and hidden until the phone area fills it. -->
+<div class="mg-phone-mount" id="mg-phone" hidden></div>
 <script type="application/json" id="memglow-config">{{config}}</script>
 <script src="/i18n.js?v={{v:i18n.js}}"></script>
 <script src="/core.js?v={{v:core.js}}"></script>

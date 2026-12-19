@@ -71,7 +71,7 @@ test("shell: the viewer loads its sheets and scripts in the order the cascade ne
 
 test("shell: the shell's parts are in the page — bar, sheets, stage, dock, what lies under", () => {
   const html = read("public/index.html");
-  for (const id of ["mg-pulse", "mg-theme-toggle", "mg-sheets", "mg-dock", "mg-today", "mg-today-sum", "mg-today-list", "mg-below"]) {
+  for (const id of ["mg-pulse", "mg-theme-toggle", "mg-sheets", "mg-dock", "mg-today", "mg-today-sum", "mg-today-list", "mg-below", "mg-live", "mg-phone"]) {
     assert.strictEqual(html.split('id="' + id + '"').length - 1, 1, id);
   }
   const order = ['id="mg-sheets"', 'class="bn-tile bn-tile--deep mem-stage"', 'id="mg-dock"', 'id="mem-journal"', 'id="mg-below"', 'id="mg-cost"'].map((s) => html.indexOf(s));
