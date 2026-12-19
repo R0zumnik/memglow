@@ -367,6 +367,40 @@ var EN_CONTROL = {
   "panel.dangerKeyNone": "No key was saved from the browser.",
   "panel.dangerKeyBtn": "Forget key",
   "panel.dangerKeyConfirm": "Forget the key of {provider}? It cannot be read back; you will have to paste it again.",
+  "panel.nightShift": "Night Shift",
+  "panel.skyNow": "now",
+  "panel.storyNight": "Last night memglow {list}.",
+  "panel.storyDay": "In the last 24 hours memglow {list}.",
+  "panel.storySplit": { one: "split {n} note", other: "split {n} notes" },
+  "panel.storyFixes": { one: "fixed {n} link", other: "fixed {n} links" },
+  "panel.storyArchived": { one: "archived {n} section", other: "archived {n} sections" },
+  "panel.storyQuietNight": "A quiet night. Nothing needed tidying.",
+  "panel.storyQuietDay": "All quiet. Nothing needed tidying in the last 24 hours.",
+  "panel.storyErrors": { one: "{n} attempt did not go through; nothing was changed.", other: "{n} attempts did not go through; nothing was changed." },
+  "panel.storyAi": { one: "{n} AI call", other: "{n} AI calls" },
+  "panel.storyLastPass": "Last pass {when}",
+  "panel.storyTitle": "What memglow did",
+  "panel.storyMore": { one: "Show {n} earlier change", other: "Show {n} earlier changes" },
+  "panel.tallyErrors": { one: "{n} attempt failed", other: "{n} attempts failed" },
+  "panel.did.split": { one: "Split into {n} part", other: "Split into {n} parts" },
+  "panel.did.archived": { one: "{n} section moved to the archive", other: "{n} sections moved to the archive" },
+  "panel.did.add-up-line": "Got its link back up to its hub",
+  "panel.did.append-hub-parts-line": "Its list of parts was completed",
+  "panel.did.add-part-of": "Marked as a part of its hub",
+  "panel.did.move-index-line": "Its line in the index moved to the right place",
+  "panel.did.append-index-section-line": "Listed in the index",
+  "panel.did.attach": "Attached to a hub",
+  "panel.did.remove-line": "A line of sibling links was removed",
+  "panel.did.splitFailed": "Could not be split. Nothing was changed.",
+  "panel.did.fixFailed": "A fix could not be applied. Nothing was changed.",
+  "panel.did.archiveFailed": "Could not be archived. Nothing was changed.",
+  "panel.did.authError": "The AI key was refused. Nothing was changed.",
+  "panel.evWhy": "Why",
+  "panel.evAi": "Decided with the AI",
+  "panel.evParts": "Its parts",
+  "panel.evArchive": "Its archive",
+  "panel.foldChanged": { one: "{n} lever changed here", other: "{n} levers changed here" },
+
   "panel.cancel": "Cancel",
   "panel.done": "Done",
   "panel.foot": "memglow keeps this page on your machine: no web font, no tracker, no outside request.",
@@ -571,6 +605,7 @@ function controlModel(d, now) {
     waiting: review + (auth ? 1 : 0),
     clientTokens: ct, byDay: byDay, saved7: saved7, saved30: sum(byDay),
     setup: setup, proxy: c.proxy || { levers: [], caps: [] }, proxySeen: c.proxySeen || null, assistant: setup.assistant || null,
+    notes: cNotesIndex(d.notes, d.themes),
   };
 }
 
@@ -680,12 +715,13 @@ function controlSparkSvg(vals, w) {
 }
 
 /** Seven small bars, one per day; an empty day keeps a hairline so the week stays readable. */
-function controlMiniBars(vals, color, label) {
-  var w = 88, h = 24, mx = Math.max.apply(null, vals.concat([1])), n = vals.length || 1, bw = w / n - 3;
+function controlMiniBars(vals, color, label, w, h) {
+  w = w || 88; h = h || 24;
+  var mx = Math.max.apply(null, vals.concat([1])), n = vals.length || 1, gap = w > 120 ? 6 : 3, bw = w / n - gap;
   var s = '<svg class="mini" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + cEsc(label || "") + '">';
   vals.forEach(function (v, i) {
     var bh = v ? Math.max(4, v / mx * h) : 2;
-    s += '<rect x="' + (i * (bw + 3)).toFixed(1) + '" y="' + (h - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="' + (v ? 2 : 1) + '" fill="' + (v ? color : "var(--line-2)") + '"/>';
+    s += '<rect x="' + (i * (bw + gap) + gap / 2).toFixed(1) + '" y="' + (h - bh).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="' + (v ? 2 : 1) + '" fill="' + (v ? color : "var(--line-2)") + '"/>';
   });
   return s + '</svg>';
 }
@@ -748,122 +784,378 @@ function cSentence(msg) {
   return /[.!?…]$/.test(s) ? s : s + ".";
 }
 
-var NIGHT_SHOWN = 3;
+/* ============================== the night, told ============================== */
+
 /**
- * The last 24 hours in words — the morning's question, "what did it do overnight?". What the
- * workers that are on changed or stumbled on (never a pass that changed nothing), newest first:
- * the first three, and how many more. Pure.
+ * What the viewer knows of the notes (GET /api/graph: id, label, theme) and of the owner's themes
+ * (GET /api/zones: id, label, colour): a title and a colour for a slug. Both are optional: without
+ * them a note is named by its slug, as the workers log it. Pure.
  */
-function controlNight(m) {
-  var now = (m && m.now) || 0, from = now - 24 * 3600000, all = [];
+function cNotesIndex(notes, themes) {
+  var th = Object.create(null), ix = { byId: Object.create(null), byLow: Object.create(null) };
+  (Array.isArray(themes) ? themes : []).forEach(function (t) {
+    if (t && t.id) th[t.id] = { label: String(t.label || t.id), color: /^#[0-9a-fA-F]{3,8}$/.test(String(t.color || "")) ? String(t.color) : "" };
+  });
+  (Array.isArray(notes) ? notes : []).forEach(function (n) {
+    if (!n || !n.id) return;
+    var v = { id: String(n.id), label: String(n.label || n.id), theme: th[n.theme] || null };
+    ix.byId[v.id] = v; ix.byLow[v.id.toLowerCase()] = v;
+  });
+  return ix;
+}
+function cNote(m, id) {
+  var ix = m && m.notes;
+  if (!ix || !id) return null;
+  return ix.byId[id] || ix.byLow[String(id).toLowerCase()] || null;
+}
+/** A note as a link that opens it in the viewer, named by its title when the viewer knows it. */
+function cNoteLink(m, id, T, cls, text) {
+  var n = cNote(m, id), label = n ? n.label : String(id);
+  return '<a class="' + cls + '" href="/?note=' + cEsc(encodeURIComponent(id)) + '" title="' + cEsc(T("panel.issueOpenTitle", { note: label })) + '">' + cEsc(text || label) + '</a>';
+}
+/** A part under its hub: its own words, without the hub's name in front. */
+function cPartName(m, id, parent) {
+  var n = cNote(m, id), p = cNote(m, parent);
+  if (n && p && n.label.toLowerCase().indexOf(p.label.toLowerCase() + " ") === 0) return n.label.slice(p.label.length + 1);
+  if (n) return n.label;
+  return parent && String(id).indexOf(parent + "-") === 0 ? String(id).slice(String(parent).length + 1) : String(id);
+}
+
+var STORY_SHOWN = 7, STORY_MAX = 150, PARTS_SHOWN = 6;
+// What a worker logs only after asking its AI (same list as lib/weekly-report.js).
+var AI_KINDS = {
+  split: ["split", "split-failed", "split-aborted", "auth-error"],
+  structure: ["ai-call", "ai-failed"],
+  archive: ["archived", "left", "ask-failed", "archive-aborted", "archive-failed", "auth-error"],
+};
+// The fix each rule gets when the log line does not name it (an older memory server).
+var FIX_OF_RULE = { R1: "move-index-line", R2: "add-up-line", R3: "append-hub-parts-line", R4: "remove-line", R5: "append-index-section-line", R6: "move-index-line" };
+
+/**
+ * The story the first screen tells: what the workers that are on changed or stumbled on over the
+ * last seven days, newest first (never a pass that changed nothing), and the last 24 hours counted
+ * — notes split, links fixed, sections archived, attempts that failed, AI calls made. `night`:
+ * every one of those changes fell between yesterday 18:00 and this morning 09:00 and it is not yet
+ * the afternoon, so the sentence may say "last night". Pure.
+ */
+function controlStory(m) {
+  var now = (m && m.now) || 0, from = now - 24 * 3600000, week = [];
+  var c = { split: 0, fixes: 0, sections: 0, errors: 0, ai: 0 };
+  var d0 = new Date(now); d0.setHours(0, 0, 0, 0);
+  var eve = d0.getTime() - 6 * 3600000, morning = d0.getTime() + 9 * 3600000, night = new Date(now).getHours() < 15;
   ((m && m.workers) || []).forEach(function (w) {
     if (!w.on) return;
-    (w.events || []).forEach(function (e) { if (e.cls !== "minor" && e.t >= from && e.t <= now) all.push({ w: w.id, e: e }); });
+    (w.events || []).forEach(function (e) {
+      if (e.t > now) return;
+      var recent = e.t >= from;
+      if (recent && (AI_KINDS[w.id] || []).indexOf(e.kind) >= 0) c.ai++;
+      if (e.cls === "minor") return;
+      week.push({ w: w.id, e: e });
+      if (!recent) return;
+      if (e.cls === "err") c.errors++;
+      else if (e.kind === "split") c.split++;
+      else if (e.kind === "fix") c.fixes++;
+      else if (e.kind === "archived") c.sections += cSectionsOf(e);
+      if (e.t < eve || e.t > morning) night = false;
+    });
   });
-  all.sort(function (a, b) { return b.e.t - a.e.t; });
-  return { total: all.length, shown: all.slice(0, NIGHT_SHOWN), more: Math.max(0, all.length - NIGHT_SHOWN) };
+  week.sort(function (a, b) { return b.e.t - a.e.t; });
+  return { now: now, from: from, week: week, recent: week.filter(function (x) { return x.e.t >= from; }), counts: c, night: night };
 }
-function controlRenderNight(m, T, lang) {
-  T = T || defaultControlT;
-  var n = controlNight(m);
-  if (!n.total) return "";
-  return '<div class="night"><p class="night__t">' + cEsc(T("panel.nightTitle", { n: n.total })) + '</p><ul class="night__l">' + n.shown.map(function (x) {
-    return '<li' + (x.e.cls === "err" ? ' class="night__err"' : "") + '>' + cDot(x.w) + '<time>' + cEsc(cWhen(x.e.t, m.now, lang)) + '</time><span>' + cEsc(cEventText(x.e, T)) + '</span></li>';
-  }).join("") + '</ul>' + (n.more ? '<a class="night__more" href="#maintenance">' + cEsc(T("panel.nightMore", { n: n.more })) + '</a>' : "") + '</div>';
+function cSectionsOf(e) {
+  var x = /^(\d+)\s+section/.exec(String((e && e.detail) || ""));
+  return x ? Number(x[1]) : 1;
+}
+/** "a, b and c" in the page language. */
+function cList(parts, lang) {
+  try { return new Intl.ListFormat(lang || controlLang(), { style: "long", type: "conjunction" }).format(parts); }
+  catch (e) { return parts.join(", "); }
+}
+function cCap(s) { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); }
+/** "Saturday 19 December" — the date of the morning the page is read. */
+function cLongDay(ms, lang) {
+  try { return cCap(new Intl.DateTimeFormat(lang || controlLang(), { weekday: "long", day: "numeric", month: "long" }).format(new Date(ms))); }
+  catch (e) { return new Date(ms).toDateString(); }
+}
+/** "Today", "Yesterday" (in the page language, from Intl), else the day in full. */
+function cDayWord(t, now, lang) {
+  var a = new Date(t), b = new Date(now);
+  a.setHours(0, 0, 0, 0); b.setHours(0, 0, 0, 0);
+  var diff = Math.round((a.getTime() - b.getTime()) / 86400000);
+  if (diff === 0 || diff === -1) {
+    try { return cCap(new Intl.RelativeTimeFormat(lang || controlLang(), { numeric: "auto" }).format(diff, "day")); } catch (e) { /* the date below */ }
+  }
+  return cLongDay(t, lang);
 }
 
-/** First screen: the one deep card. One sentence, the tally, the verdict, the last 24 hours. */
-function controlRenderHero(m, T, lang) {
+/**
+ * The one sentence of the first screen, as HTML: "Last night memglow split 1 note and fixed 3
+ * links." Only what happened is listed; each deed is underlined in its worker's colour. A quiet
+ * night says so. Every word comes from a key; the list is joined by Intl in the page language.
+ */
+function controlStorySentence(m, T, lang, story) {
   T = T || defaultControlT;
-  var title, when, verdict;
-  var link = function (href, text) { return '<a href="' + href + '">' + cEsc(text) + '</a>'; };
-  if (m.kind === "needs") {
-    title = T("panel.heroStopped", { time: m.auth && m.auth.t != null ? cHM(m.auth.t, lang) : "?" });
-    when = T("panel.whenStopped", { when: m.auth && m.auth.t != null ? cAt(m.auth.t, m.now, T, lang) : "" });
-    verdict = '<div class="verdict__state verdict__state--crit">' + cIcon("alert") + cEsc(T("panel.verdictNeeds")) + '</div><p>' + cEsc(T("panel.verdictNeedsText", { n: m.paused.length })) + '</p>' + link("#provider", T("panel.verdictNeedsLink"));
-  } else if (m.kind === "setup") {
-    title = T("panel.heroSetup");
-    when = T("panel.whenSetup");
-    verdict = '<div class="verdict__state">' + cEsc(T("panel.verdictSetup")) + '</div><p>' + cEsc(T("panel.verdictSetupText")) + '</p>' + link("#setup-steps", T("panel.verdictSetupLink"));
-  } else if (m.kind === "unreachable") {
-    title = T("panel.heroUnreachable");
-    when = T("panel.whenSetup");
-    verdict = '<div class="verdict__state verdict__state--crit">' + cIcon("alert") + cEsc(T("panel.verdictNeeds")) + '</div><p>' + cEsc(T("panel.verdictUnreachableText", { error: cReach(m.mm.error, T) })) + '</p>' + link("#setup-steps", T("panel.verdictSetupLink"));
-  } else {
-    title = m.tidied > 0 ? T("panel.heroTidied", { n: m.tidied }) : T("panel.heroQuiet");
-    when = m.lastPass != null ? T("panel.whenWeek", { when: cWhen(m.lastPass, m.now, lang) }) : T("panel.whenWeekNoScan");
-    verdict = '<div class="verdict__state verdict__state--ok">' + cIcon("check", 18, 2.6) + cEsc(T("panel.verdictOk")) + '</div><p>' +
-      cEsc(m.nextPass != null ? T("panel.verdictOkText", { when: cWhen(m.nextPass, m.now, lang) }) : T("panel.verdictOkTextNoNext")) + '</p>' +
-      (m.review ? link("#issues", T("panel.verdictOkLink", { n: m.review })) : "");
-  }
-  var wk = m.weekly || {};
-  var tally = m.kind === "ok" || m.kind === "needs"
-    ? '<div class="hero__tally">' +
-      '<span>' + cDot("split") + cEsc(T("panel.tallySplit", { n: wk.notesSplit || 0 })) + '</span>' +
-      '<span>' + cDot("structure") + cEsc(T("panel.tallyFixes", { n: wk.structureFixes || 0 })) + '</span>' +
-      '<span>' + cDot("archive") + cEsc(T("panel.tallyArchived", { n: wk.sectionsArchived || 0 })) + '</span></div>'
-    : "";
-  var strip = "";
-  if (m.up && m.anyOn) {
-    strip = '<div class="strip">' + controlRenderNight(m, T, lang) + '<div class="chartbox" data-chart="strip"></div><div class="strip__legend">' +
-      m.workers.filter(function (w) { return w.on; }).map(function (w) { return '<span>' + cDot(w.id) + cEsc(T(w.name)) + '</span>'; }).join("") +
-      '<span><i class="sw" aria-hidden="true"></i>' + cEsc(T("panel.legendNight")) + '</span>' +
-      (m.paused.length ? '<span><i class="ring" aria-hidden="true"></i>' + cEsc(T("panel.legendError")) + '</span>' : "") + '</div></div>';
-  }
-  return '<div class="hero hero--' + m.kind + '"><div class="hero__grid"><div>' +
-    '<p class="hero__when">' + cIcon("moon", 15, 2) + '<span>' + cEsc(when) + '</span></p>' +
-    '<h1 id="heroTitle">' + cEsc(title) + '</h1>' + tally + '</div>' +
-    '<div class="verdict">' + verdict + '</div></div>' + strip + '</div>';
+  story = story || controlStory(m);
+  var c = story.counts, parts = [];
+  var say = function (w, key, n) { parts.push('<span class="say say--' + w + '">' + cEsc(T(key, { n: n })) + '</span>'); };
+  if (c.split) say("split", "panel.storySplit", c.split);
+  if (c.fixes) say("structure", "panel.storyFixes", c.fixes);
+  if (c.sections) say("archive", "panel.storyArchived", c.sections);
+  if (!parts.length) return cEsc(T(story.night ? "panel.storyQuietNight" : "panel.storyQuietDay"));
+  return cEsc(T(story.night ? "panel.storyNight" : "panel.storyDay", { list: "\u0001" })).replace("\u0001", cList(parts, lang));
 }
 
-/** The three summary cards under the first screen; each one leads to its section. */
-function controlRenderVitals(m, T, lang) {
+/**
+ * One logged event in the reader's words. The workers log an English line ("R3 —
+ * append-hub-parts-line on memory/x.md", "2 part(s): a, b", "3 section(s) → x-archive: why"); this
+ * reads what it can from it — the fix that was made, the parts, the archive note, the AI's reason
+ * — and never shows the line itself, except a failure's own message. Pure.
+ */
+function cDid(w, e, T) {
+  var d = String(e.detail || ""), cut = d.length >= 300, x;
+  var o = { what: "", parts: [], more: 0, archive: "", why: "", msg: "", ai: false, tag: "" };
+  if (e.cls === "err") {
+    o.what = T(e.kind === "auth-error" ? "panel.did.authError" : w === "split" ? "panel.did.splitFailed" : w === "structure" ? "panel.did.fixFailed" : "panel.did.archiveFailed");
+    o.msg = /^(success|\d{3})?$/.test(d.trim()) ? "" : cSentence(d);
+  } else if (e.kind === "split") {
+    x = /^(\d+)\s+part(?:\(s\)|s)?(?::\s*(.*))?$/.exec(d);
+    o.what = x ? T("panel.did.split", { n: Number(x[1]) }) : T("panel.ev.split");
+    if (x && x[2]) {
+      var names = x[2].split(/,\s*/).filter(Boolean);
+      if (cut) names.pop(); // the memory server cuts a line at 300 characters: a name cut short is not a name
+      o.parts = names.slice(0, PARTS_SHOWN);
+      o.more = Math.max(0, Number(x[1]) - o.parts.length);
+    }
+  } else if (e.kind === "archived") {
+    x = /^(\d+)\s+section(?:\(s\)|s)?\s*(?:\u2192|->)\s*([^\s:]+)(?::\s*([\s\S]*))?$/.exec(d);
+    o.what = x ? T("panel.did.archived", { n: Number(x[1]) }) : T("panel.ev.archived");
+    if (x) { o.archive = /-archive$/.test(x[2]) ? x[2] : ""; o.why = String(x[3] || "").trim() + (x[3] && cut ? "…" : ""); }
+  } else if (e.kind === "fix") {
+    x = /^(R[1-9]|D1|AI)\b\s*(?:[\u2014\u2013:-]\s*(.*))?$/.exec(d);
+    var rule = x ? x[1] : "", act = x && x[2] ? (/^([a-z]+(?:-[a-z]+)*)(?= on |$)/.exec(x[2]) || [])[1] || "" : "";
+    [act, FIX_OF_RULE[rule]].forEach(function (a) {
+      if (o.what || !a) return;
+      var k = "panel.did." + a, v = T(k);
+      if (v !== k) o.what = v;
+    });
+    if (!o.what) o.what = T("panel.ev.fix");
+    o.ai = rule === "AI"; o.tag = rule && rule !== "AI" ? rule : "";
+  } else o.what = T("panel.ev.other");
+  return o;
+}
+
+function cWorkerOf(id) { return WORKERS.filter(function (w) { return w.id === id; })[0] || WORKERS[0]; }
+function cEvKey(x) { return x.w + "|" + x.e.t + "|" + x.e.kind + "|" + x.e.note; }
+
+/** One line of the story: the time, the worker's mark on the thread, the note (a link that opens
+ *  it in the viewer), what was done to it, its theme; then its parts, its archive, the AI's reason. */
+function cStoryRow(x, i, m, T, lang, sameMinute) {
+  var e = x.e, w = cWorkerOf(x.w), err = e.cls === "err", d = cDid(x.w, e, T);
+  var n = cNote(m, e.note), th = n && n.theme;
+  var label = n ? n.label : e.note ? String(e.note) : T(w.name);
+  var what = '<span class="ev__what">' + cEsc(d.what) +
+    (d.tag ? ' <span class="tag" title="' + cEsc(cRuleName(d.tag, T)) + '">' + cEsc(d.tag) + '</span>' : "") +
+    (d.ai ? ' <span class="tag tag--ai" title="' + cEsc(T("panel.evAi")) + '">' + cEsc(T("panel.kvAi")) + '</span>' : "") +
+    (th ? ' <span class="ev__theme"' + (th.color ? ' style="--th:' + cEsc(th.color) + '"' : "") + '><i aria-hidden="true"></i>' + cEsc(th.label) + '</span>' : "") + '</span>';
+  var inner = '<span class="ev__note">' + cEsc(label) + '</span>' + what;
+  var open = e.note
+    ? '<a class="ev__open" href="/?note=' + cEsc(encodeURIComponent(e.note)) + '" title="' + cEsc(T("panel.issueOpenTitle", { note: label })) + '">' + inner + '</a>'
+    : '<div class="ev__open">' + inner + '</div>';
+  var chips = "";
+  if (d.parts.length) {
+    chips = '<ul class="ev__parts" aria-label="' + cEsc(T("panel.evParts")) + '">' + d.parts.map(function (p) {
+      return '<li>' + cNoteLink(m, p, T, "ev__part", cPartName(m, p, e.note)) + '</li>';
+    }).join("") + (d.more ? '<li class="ev__plus">+ ' + cEsc(cNum(d.more, lang)) + '</li>' : "") + '</ul>';
+  } else if (d.archive) {
+    chips = '<ul class="ev__parts" aria-label="' + cEsc(T("panel.evArchive")) + '"><li>' + cNoteLink(m, d.archive, T, "ev__part") + '</li></ul>';
+  }
+  var why = d.why ? '<details class="ev__why"><summary>' + cEsc(T("panel.evWhy")) + '</summary><p>' + cEsc(d.why) + '</p></details>' : "";
+  var msg = d.msg ? '<p class="ev__msg">' + cEsc(d.msg) + '</p>' : "";
+  return '<li class="ev ev--' + x.w + (err ? " ev--err" : "") + '" id="ev-' + i + '" data-ev="' + cEsc(cEvKey(x)) + '" style="--i:' + Math.min(i, 12) + '">' +
+    '<time class="ev__time' + (sameMinute ? " ev__time--same" : "") + '" datetime="' + cEsc(new Date(e.t).toISOString()) + '">' + cEsc(cHM(e.t, lang)) + '</time>' +
+    '<span class="ev__node" title="' + cEsc(T(w.name)) + '">' + cIcon(err ? "alert" : w.icon, 15, 2.2) + '</span>' +
+    '<div class="ev__body">' + open + chips + msg + why + '</div></li>';
+}
+
+/**
+ * The timeline: the week's changes, newest first, a heading per day; the first seven in view, the
+ * rest one tap away. Nothing to tell: one calm line (and why, when the memory server is too old
+ * to send its events).
+ */
+function controlRenderStory(m, T, lang, story) {
   T = T || defaultControlT;
-  var on = m.workers.filter(function (w) { return w.on; });
-  var wv = !on.length ? T("panel.workersOff") : m.paused.length ? T("panel.workersPaused", { n: m.paused.length, total: on.length }) : T("panel.workersRunning", { n: on.length, total: on.length });
-  var chips = m.workers.map(function (w) {
-    return cChip(!w.on ? "off" : w.err ? "crit" : "ok", cDot(w.id) + cEsc(T(w.name)));
+  story = story || controlStory(m);
+  if (!story.week.length) return '<p class="empty empty--soft">' + cEsc(T(m.hasEvents ? "panel.lanesEmpty" : "panel.lanesUnavailable")) + '</p>';
+  var rows = [], lastDay = "", lastMin = -1;
+  story.week.slice(0, STORY_MAX).forEach(function (x, i) {
+    var dt = new Date(x.e.t), day = dt.getFullYear() + "-" + dt.getMonth() + "-" + dt.getDate(), min = Math.floor(x.e.t / 60000), html = "";
+    if (day !== lastDay) { html = '<li class="story__day"><span>' + cEsc(cDayWord(x.e.t, m.now, lang)) + '</span></li>'; lastDay = day; lastMin = -1; }
+    rows.push(html + cStoryRow(x, i, m, T, lang, min === lastMin));
+    lastMin = min;
+  });
+  var rest = rows.slice(STORY_SHOWN);
+  return '<ol class="story">' + rows.slice(0, STORY_SHOWN).join("") + '</ol>' +
+    (rest.length ? '<details class="more story__more" data-keep="story-more"><summary>' + cEsc(T("panel.storyMore", { n: rest.length })) + '</summary><ol class="story story--rest">' + rest.join("") + '</ol></details>' : "");
+}
+
+/* The sky of the last 24 hours, as a ribbon: night, dawn, day, dusk at the hours they fall. The
+   colours are the page's own (--sky-*), so the ribbon follows the theme without a redraw. */
+var SKY_SLOTS = 48;
+var SKY_KEYS = [[0, "night"], [5, "night"], [6.5, "dawn"], [8.5, "day"], [17.5, "day"], [20, "dusk"], [22, "night"], [24, "night"]];
+function controlSkyGradient(from, to) {
+  var pts = [], d0 = new Date(from), col = function (c) { return "var(--sky-" + c + ")"; };
+  d0.setHours(0, 0, 0, 0);
+  for (var t = d0.getTime() - 86400000; t <= to + 86400000; t += 86400000) SKY_KEYS.forEach(function (k) { pts.push([t + k[0] * 3600000, k[1]]); });
+  var at = function (x) {
+    for (var i = 1; i < pts.length; i++) {
+      if (pts[i][0] < x) continue;
+      var a = pts[i - 1], b = pts[i];
+      if (a[1] === b[1] || b[0] === a[0]) return col(b[1]);
+      return "color-mix(in oklab, " + col(b[1]) + " " + Math.round((x - a[0]) / (b[0] - a[0]) * 100) + "%, " + col(a[1]) + ")";
+    }
+    return col("night");
+  };
+  var stops = [at(from) + " 0%"];
+  pts.forEach(function (p) { if (p[0] > from && p[0] < to) stops.push(col(p[1]) + " " + ((p[0] - from) / (to - from) * 100).toFixed(1) + "%"); });
+  stops.push(at(to) + " 100%");
+  return "linear-gradient(90deg, " + stops.join(", ") + ")";
+}
+/**
+ * The last 24 hours at a glance, above the timeline: a bar per half hour in which a worker changed
+ * something (taller when more was done, coloured by worker, red for a failure), standing on the
+ * sky's ribbon. A bar says its half hour in words (tooltip, keyboard focus) and leads to its line
+ * of the timeline. No bar: the ribbon alone, and the sentence above already says the night was
+ * quiet. Pure HTML, no measuring: it follows the width by itself.
+ */
+function controlRenderSky(m, T, lang, story) {
+  T = T || defaultControlT;
+  story = story || controlStory(m);
+  var from = story.from, to = story.now, slot = (to - from) / SKY_SLOTS, bins = {}, top = 4;
+  story.week.forEach(function (x, i) {
+    if (x.e.t < from) return;
+    var s = Math.min(SKY_SLOTS - 1, Math.floor((x.e.t - from) / slot));
+    var b = bins[s] || (bins[s] = { first: i, n: 0, split: 0, structure: 0, archive: 0, err: 0, sections: 0 });
+    b.first = Math.min(b.first, i); b.n++;
+    if (x.e.cls === "err") b.err++; else { b[x.w]++; if (x.e.kind === "archived") b.sections += cSectionsOf(x.e); }
+    top = Math.max(top, b.n);
+  });
+  var bars = Object.keys(bins).map(function (k) {
+    var s = Number(k), b = bins[k], say = [];
+    if (b.split) say.push(T("panel.tallySplit", { n: b.split }));
+    if (b.structure) say.push(T("panel.tallyFixes", { n: b.structure }));
+    if (b.archive) say.push(T("panel.tallyArchived", { n: b.sections || b.archive }));
+    if (b.err) say.push(T("panel.tallyErrors", { n: b.err }));
+    var title = cHM(from + s * slot, lang) + " \u2013 " + cHM(from + (s + 1) * slot, lang), body = say.join(", ");
+    var segs = ["split", "structure", "archive"].map(function (w) { return b[w] ? '<i style="flex:' + b[w] + ';background:var(--w-' + w + ')"></i>' : ""; }).join("") +
+      (b.err ? '<i class="sky__err" style="flex:' + b.err + '"></i>' : "");
+    return '<span class="sky__bar" role="img" tabindex="0" style="grid-column:' + (s + 1) + ';height:' + Math.round((0.3 + 0.7 * b.n / top) * 100) + '%" data-jump="ev-' + b.first + '" aria-label="' + cEsc(title + ": " + body) + '" data-tip-t="' + cEsc(title) + '" data-tip-b="' + cEsc(body) + '">' + segs + '</span>';
   }).join("");
-  var pv, ps;
-  if (m.provState === "auth") { pv = m.prov ? cProvLabel(m.prov.id, T) : T("panel.verdictNeeds"); ps = T("panel.provSubAuth", { time: m.auth.t != null ? cHM(m.auth.t, lang) : "?" }); }
-  else if (m.provState === "none") { pv = T("panel.provNone"); ps = T("panel.provSubNone"); }
-  else { pv = cProvLabel(m.prov.id, T); ps = T(m.prov.id === "claude-code" ? "panel.provSubNoKeyNeeded" : m.provState === "nokey" ? "panel.provSubNoKey" : "panel.provSubOk", { model: m.prov.model || "?" }); }
-  var hasSavings = m.saved7 > 0 || m.saved30 > 0;
-  return '<div class="vitals">' +
-    '<a class="card vital" href="#savings"><span class="vital__k">' + cEsc(T("panel.vitalSaved")) + '</span>' +
-    '<span class="vital__v num">' + (hasSavings ? "≈ " + cEsc(cNum(m.saved7, lang)) : "0") + '</span>' +
-    '<div class="chartbox" data-chart="spark"></div>' +
-    '<span class="vital__s">' + cEsc(hasSavings ? T("panel.vitalSaved30", { n: cNum(m.saved30, lang) }) : T("panel.vitalSavedNone")) + '</span></a>' +
-    '<a class="card vital" href="#maintenance"><span class="vital__k">' + cEsc(T("panel.vitalWorkers")) + '</span>' +
-    '<span class="vital__v">' + cEsc(wv) + '</span><div class="chips">' + chips + '</div></a>' +
-    '<a class="card vital" href="#provider"><span class="vital__k">' + cEsc(T("panel.vitalProvider")) + '</span>' +
-    '<span class="vital__v' + (m.provState === "auth" ? " vital__v--crit" : "") + '">' + cEsc(pv) + '</span><span class="vital__s">' + cEsc(ps) + '</span></a></div>';
+  var hours = "", h0 = new Date(from);
+  h0.setMinutes(0, 0, 0);
+  for (var t = h0.getTime(); t < to; t += 3600000) {
+    var hr = new Date(t).getHours(), p = (t - from) / (to - from) * 100;
+    if (hr % 3 !== 0 || p < 3 || p > 91) continue;
+    hours += '<span' + (hr % 6 !== 0 || p > 80 ? ' class="sky__h3"' : "") + ' style="left:' + p.toFixed(1) + '%">' + cEsc(cHM(t, lang)) + '</span>';
+  }
+  return '<div class="sky" style="--sky:' + controlSkyGradient(from, to) + '"><p class="sr">' + cEsc(T("panel.stripAria")) + '</p>' +
+    '<div class="sky__bars" style="grid-template-columns:repeat(' + SKY_SLOTS + ',minmax(0,1fr))">' + bars + '</div>' +
+    '<div class="sky__ribbon" aria-hidden="true"><i class="sky__dot"></i></div>' +
+    '<div class="sky__hours" aria-hidden="true">' + hours + '<span class="sky__now">' + cEsc(T("panel.skyNow")) + '</span></div></div>';
 }
 
-/** The week as a ledger: one line per figure of the weekly report, with its seven daily bars. */
+/**
+ * The top of the page: is everything fine (one word), the date, the sentence, what follows from
+ * it in one line, and the doors — what waits for a decision, the last pass, the AI calls made.
+ */
+function controlRenderHead(m, T, lang, story) {
+  T = T || defaultControlT;
+  story = story || controlStory(m);
+  var state, title, lede, doors = [], facts = [];
+  var door = function (href, text, cls) { doors.push('<a class="pill' + (cls ? " pill--" + cls : "") + '" href="' + href + '">' + cEsc(text) + '</a>'); };
+  if (m.kind === "needs") {
+    state = '<span class="state state--crit">' + cIcon("alert", 15, 2.4) + cEsc(T("panel.verdictNeeds")) + '</span>';
+    title = cEsc(T("panel.heroStopped", { time: m.auth && m.auth.t != null ? cHM(m.auth.t, lang) : "?" }));
+    lede = T("panel.verdictNeedsText", { n: m.paused.length });
+    door("#provider", T("panel.verdictNeedsLink"), "crit");
+  } else if (m.kind === "setup") {
+    state = '<span class="state">' + cEsc(T("panel.verdictSetup")) + '</span>';
+    title = cEsc(T("panel.heroSetup"));
+    lede = T("panel.verdictSetupText");
+    door("#setup-steps", T("panel.verdictSetupLink"));
+  } else if (m.kind === "unreachable") {
+    state = '<span class="state state--crit">' + cIcon("alert", 15, 2.4) + cEsc(T("panel.verdictNeeds")) + '</span>';
+    title = cEsc(T("panel.heroUnreachable"));
+    lede = T("panel.verdictUnreachableText", { error: cReach(m.mm.error, T) });
+    door("#setup-steps", T("panel.verdictSetupLink"));
+  } else {
+    state = '<span class="state state--ok">' + cIcon("check", 15, 2.8) + cEsc(T("panel.verdictOk")) + '</span>';
+    title = controlStorySentence(m, T, lang, story);
+    lede = m.nextPass != null ? T("panel.verdictOkText", { when: cWhen(m.nextPass, m.now, lang) }) : T("panel.verdictOkTextNoNext");
+  }
+  if (m.up && m.review) door("#issues", T("panel.verdictOkLink", { n: m.review }), "warn");
+  if (m.kind === "ok" || m.kind === "needs") {
+    if (m.lastPass != null) facts.push(T("panel.storyLastPass", { when: cWhen(m.lastPass, m.now, lang) }));
+    if (story.counts.ai) facts.push(T("panel.storyAi", { n: story.counts.ai }));
+    if (story.counts.errors) facts.push(T("panel.storyErrors", { n: story.counts.errors }));
+  }
+  return '<p class="lead__eyebrow">' + state + '<span class="lead__date">' + cEsc(cLongDay(m.now, lang)) + '</span></p>' +
+    '<h1 id="heroTitle">' + title + '</h1><p class="lead__lede">' + cEsc(lede) + '</p>' +
+    (doors.length || facts.length ? '<p class="lead__meta">' + doors.join("") + facts.map(function (f) { return '<span class="lead__fact">' + cEsc(f) + '</span>'; }).join("") + '</p>' : "");
+}
+
+var CHEVRON = '<svg class="fold__chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+/**
+ * A section of the lower half, folded: its name and, beside it, its state in a sentence (so the
+ * closed page already answers "how many workers run? what was saved? which AI?"); the detail is
+ * one tap away. `say` is HTML, already escaped.
+ */
+function cFold(id, titleId, title, say, intro, body, open) {
+  return '<section class="block fold" id="' + id + '" aria-labelledby="' + titleId + '"><details data-keep="fold-' + id + '"' + (open ? " open" : "") + '>' +
+    '<summary><h2 id="' + titleId + '">' + cEsc(title) + '</h2><span class="fold__say">' + say + '</span>' + CHEVRON + '</summary>' +
+    '<div class="fold__body">' + (intro ? '<p class="fold__intro">' + cEsc(intro) + '</p>' : "") + body + '</div></details></section>';
+}
+
+/** The first letter of each day of the week shown, in the page language ("S", "M", "T"…). */
+function cDayLetter(day, lang) {
+  var t = Date.parse(day + "T12:00:00");
+  try { return new Intl.DateTimeFormat(lang || controlLang(), { weekday: "narrow" }).format(new Date(t)); }
+  catch (e) { return String(day).slice(8, 10); }
+}
+/**
+ * The week as a calm ledger: three lines for what was done (a figure, what it means, a bar per
+ * day under the days' letters), then, smaller, what it took — duplicates reported, AI calls,
+ * verdicts reused, errors.
+ */
 function controlRenderLedger(m, T, lang) {
   T = T || defaultControlT;
   var wk = m.weekly || { notesSplit: 0, structureFixes: 0, structureFixesByKind: {}, sectionsArchived: 0, duplicatesFound: 0, aiCalls: 0, cachedVerdicts: 0, errors: 0 };
   var days = m.days || [];
   var series = function (k) { return days.map(function (d) { return d[k] || 0; }); };
   var rules = Object.keys(wk.structureFixesByKind || {}).sort();
-  var rows = [
+  var main = [
     { w: "split", n: wk.notesSplit, l: "panel.ledgerSplit", sub: T("panel.ledgerSplitSub"), d: series("notesSplit") },
     { w: "structure", n: wk.structureFixes, l: "panel.ledgerFixes", sub: T("panel.ledgerFixesSub"), d: series("structureFixes"),
       extra: rules.length ? '<span class="ledger__rules">' + rules.map(function (r) {
         return '<span><b class="num">' + cEsc(cNum(wk.structureFixesByKind[r], lang)) + '</b> ' + cEsc(cRuleName(r, T)) + ' <span class="tag">' + cEsc(r) + '</span></span>';
       }).join("") + '</span>' : "" },
     { w: "archive", n: wk.sectionsArchived, l: "panel.ledgerArchived", sub: T("panel.ledgerArchivedSub"), d: series("sectionsArchived") },
-    { n: wk.duplicatesFound, l: "panel.ledgerDuplicates", sub: T("panel.ledgerDuplicatesSub"), d: null },
-    { n: wk.aiCalls, l: "panel.ledgerAi", sub: T("panel.ledgerAiSub"), d: series("aiCalls"), c: "var(--ink-3)" },
-    { n: wk.cachedVerdicts, l: "panel.ledgerCached", sub: T("panel.ledgerCachedSub"), d: series("cachedVerdicts"), c: "var(--ink-3)" },
-    { n: wk.errors, l: "panel.ledgerErrors", sub: T(wk.errors ? "panel.ledgerErrorsSome" : "panel.ledgerErrorsNone"), d: series("errors"), c: "var(--crit)", crit: wk.errors > 0 },
   ];
-  return '<ul class="ledger">' + rows.map(function (r) {
-    var bars = r.d && r.d.length ? controlMiniBars(r.d, r.c || "var(--w-" + r.w + ")", T("panel.ledgerBarsAria", { list: r.d.join(", ") })) : '<span class="mini" aria-hidden="true"></span>';
-    return '<li><span class="ledger__l">' + (r.w ? cDot(r.w) : '<i class="gl gl--none" aria-hidden="true"></i>') + '<span>' + cEsc(T(r.l)) + '<span class="ledger__sub">' + cEsc(r.sub) + '</span>' + (r.extra || "") + '</span></span>' +
-      '<span class="ledger__n num' + (r.crit ? " ledger__n--crit" : "") + '">' + cEsc(cNum(r.n || 0, lang)) + '</span>' + bars + '</li>';
-  }).join("") + '</ul>';
+  var facts = [
+    { n: wk.duplicatesFound, l: "panel.ledgerDuplicates", sub: T("panel.ledgerDuplicatesSub") },
+    { n: wk.aiCalls, l: "panel.ledgerAi", sub: T("panel.ledgerAiSub") },
+    { n: wk.cachedVerdicts, l: "panel.ledgerCached", sub: T("panel.ledgerCachedSub") },
+    { n: wk.errors, l: "panel.ledgerErrors", sub: T(wk.errors ? "panel.ledgerErrorsSome" : "panel.ledgerErrorsNone"), crit: wk.errors > 0 },
+  ];
+  var axis = days.length ? '<li class="ledger__axis" aria-hidden="true"><span class="ledger__days">' + days.map(function (d, i) {
+    return '<span' + (i === days.length - 1 ? ' class="ledger__today"' : "") + '>' + cEsc(cDayLetter(d.day, lang)) + '</span>';
+  }).join("") + '</span></li>' : "";
+  return '<div class="ledger"><ul class="ledger__main">' + axis + main.map(function (r) {
+    var bars = r.d.length ? controlMiniBars(r.d, "var(--w-" + r.w + ")", T("panel.ledgerBarsAria", { list: r.d.join(", ") }), 210, 34) : "";
+    return '<li><span class="ledger__n num">' + cEsc(cNum(r.n || 0, lang)) + '</span>' +
+      '<span class="ledger__l">' + cDot(r.w) + '<span>' + cEsc(T(r.l)) + '<span class="ledger__sub">' + cEsc(r.sub) + '</span>' + (r.extra || "") + '</span></span>' + bars + '</li>';
+  }).join("") + '</ul><ul class="ledger__facts">' + facts.map(function (r) {
+    return '<li><span class="ledger__n num' + (r.crit ? " ledger__n--crit" : "") + '">' + cEsc(cNum(r.n || 0, lang)) + '</span><span>' + cEsc(T(r.l)) + '<span class="ledger__sub">' + cEsc(r.sub) + '</span></span></li>';
+  }).join("") + '</ul></div>';
 }
 
 var ISSUES_SHOWN = 6;
@@ -912,20 +1204,21 @@ function controlRenderIssues(m, T, lang) {
     var id = cIssueOpenId(it);
     return id ? '<a class="btn btn--small" href="/?note=' + cEsc(encodeURIComponent(id)) + '" title="' + cEsc(T("panel.issueOpenTitle", { note: id })) + '">' + cEsc(T("panel.issueOpen")) + '</a>' : "";
   };
-  var headOf = function (it) {
-    return '<span class="issue__bar" aria-hidden="true"></span><div><h4>' + cEsc(cRuleName(it.rule, T)) + ' <span class="tag">' + cEsc(it.rule || "?") + '</span></h4><p><b>' + cEsc(it.note) + '</b>' + (cIssueDetail(it, T) ? " " + cEsc(cIssueDetail(it, T)) : "") + '</p>';
+  var headOf = function (it, eye) {
+    var n = cNote(m, it.note);
+    return '<span class="issue__bar" aria-hidden="true"></span><div>' + (eye ? '<p class="issue__eye">' + cEsc(eye) + '</p>' : "") + '<h4>' + cEsc(cRuleName(it.rule, T)) + ' <span class="tag">' + cEsc(it.rule || "?") + '</span></h4><p><b>' + cEsc(n ? n.label : it.note) + '</b>' + (cIssueDetail(it, T) ? " " + cEsc(cIssueDetail(it, T)) : "") + '</p>';
   };
   if (m.auth) {
     items.push('<li class="issue issue--crit"><span class="issue__bar" aria-hidden="true"></span><div><h4>' + cEsc(T("panel.issueAuthTitle", { n: m.paused.length })) + '</h4><p>' +
       cEsc(cSentence(m.auth.message)) + '</p></div><div class="issue__acts"><a class="btn btn--danger-solid" href="#provider">' + cEsc(T("panel.bannerAuthBtn")) + '</a></div></li>');
   }
   m.issues.forEach(function (it) {
-    var head = headOf(it);
+    var head = headOf(it, it.fixable ? "" : T("panel.issueReview"));
     if (it.fixable) {
       auto.push('<li class="issue issue--auto">' + head + '</div><div class="issue__acts">' + cChip("", cEsc(T("panel.issueFixable"))) + '</div></li>');
     } else {
       items.push('<li class="issue issue--warn">' + head + '<p class="issue__do"><b>' + cEsc(T("panel.issueDo")) + '</b> ' + cEsc(cRuleDo(it.rule, T)) + '</p></div>' +
-        '<div class="issue__acts">' + cChip("warn", cEsc(T("panel.issueReview"))) +
+        '<div class="issue__acts">' +
         '<button type="button" class="btn btn--small" data-copy="' + cEsc(controlIssuePrompt(it, T)) + '">' + cEsc(T("panel.issueCopy")) + '</button>' + open(it) +
         '<button type="button" class="btn btn--small" data-issue-dismiss="' + cEsc(cIssueRef(it)) + '" title="' + cEsc(T("panel.issueDismissTitle")) + '">' + cEsc(T("panel.issueDismiss")) + '</button></div></li>');
     }
@@ -1004,22 +1297,27 @@ function controlRenderSteps(m, T) {
     }).join("") + '</ol><p class="how">' + cCode(T("panel.stepsCheck")) + '</p></div>';
 }
 
-function controlRenderMaintenance(m, T, lang) {
+/** The week in one sentence and its ledger — only once a worker is on. */
+function controlRenderWeek(m, T, lang) {
   T = T || defaultControlT;
-  var lanes = !m.up ? "" : !m.hasEvents
-    ? '<p class="empty empty--soft">' + cEsc(T("panel.lanesUnavailable")) + '</p>'
-    : m.workers.some(function (w) { return w.events.length; })
-      ? '<div class="chartbox" data-chart="lanes"></div>'
-      : '<p class="empty empty--soft">' + cEsc(T("panel.lanesEmpty")) + '</p>';
-  var top = m.up && m.anyOn
-    ? '<div class="card"><div class="card__head"><h3>' + cEsc(T("panel.lanesTitle")) + '</h3><span class="hint">' + cEsc(T("panel.lanesHint")) + '</span></div>' + lanes + '</div>' +
-      '<div class="card card--gap"><div class="card__head"><h3>' + cEsc(T("panel.ledgerTitle")) + '</h3></div>' + controlRenderLedger(m, T, lang) + '</div>'
-    : "";
-  return '<section class="block" id="maintenance" aria-labelledby="mTitle"><div class="block__head"><h2 id="mTitle">' + cEsc(T("panel.maintTitle")) + '</h2><p>' + cEsc(T("panel.maintIntro")) + '</p></div>' + controlRenderSteps(m, T) +
-    (m.up ? '<div class="card__head card__head--loose card__head--first" id="issues"><h3>' + cEsc(T("panel.issuesTitle")) + (m.waiting ? ' <span class="count">' + cEsc(cNum(m.waiting, lang)) + '</span>' : "") + '</h3><span class="hint">' + cEsc(T("panel.issuesHint")) + '</span></div>' + controlRenderIssues(m, T, lang) : "") +
-    (top ? '<div class="aftergap">' + top + '</div>' : "") + controlRenderWorkers(m, T, lang) + '</section>';
+  if (!m.up || !m.anyOn) return "";
+  return '<section class="block week" id="maintenance" aria-labelledby="mTitle"><p class="label">' + cEsc(T("panel.ledgerTitle")) + '</p>' +
+    '<h2 id="mTitle">' + cEsc(m.tidied > 0 ? T("panel.heroTidied", { n: m.tidied }) : T("panel.heroQuiet")) + '</h2>' + controlRenderLedger(m, T, lang) + '</section>';
 }
-
+/** The three workers, folded: how many run (in words, with their names), then who worked when
+ *  over seven days and a card each. Open by itself when one of them is paused. */
+function controlRenderWorkersFold(m, T, lang) {
+  T = T || defaultControlT;
+  var on = m.workers.filter(function (w) { return w.on; });
+  var say = !on.length ? T("panel.workersOff") : m.paused.length ? T("panel.workersPaused", { n: m.paused.length, total: on.length }) : T("panel.workersRunning", { n: on.length, total: on.length });
+  var chips = m.workers.map(function (w) { return cChip(!w.on ? "off" : w.err ? "crit" : "ok", cDot(w.id) + cEsc(T(w.name))); }).join("");
+  var lanes = !m.up || !m.anyOn ? "" : '<div class="card"><div class="card__head"><h3>' + cEsc(T("panel.lanesTitle")) + '</h3><span class="hint">' + cEsc(T("panel.lanesHint")) + '</span></div>' +
+    (!m.hasEvents ? '<p class="empty empty--soft">' + cEsc(T("panel.lanesUnavailable")) + '</p>'
+      : m.workers.some(function (w) { return w.events.length; }) ? '<div class="chartbox" data-chart="lanes"></div>'
+        : '<p class="empty empty--soft">' + cEsc(T("panel.lanesEmpty")) + '</p>') + '</div>';
+  return cFold("workers", "wTitle", T("panel.vitalWorkers"), '<b' + (m.paused.length ? ' class="crit"' : "") + '>' + cEsc(say) + '</b><span class="chips">' + chips + '</span>',
+    T("panel.maintIntro"), lanes + controlRenderWorkers(m, T, lang), m.kind === "needs");
+}
 function cRank(rows, T, lang, neutral) {
   var mx = Math.max.apply(null, rows.map(function (r) { return r.v; }).concat([1]));
   return '<ul class="rank' + (neutral ? " rank--neutral" : "") + '">' + rows.map(function (r) {
@@ -1040,7 +1338,7 @@ function controlRenderSavings(m, T, lang) {
   var clients = Object.keys(byClient).map(function (k) { return { label: k, v: Number(byClient[k].tokens) || 0, calls: Number(byClient[k].calls) || 0 }; }).sort(function (a, b) { return b.v - a.v; });
   var calls7 = clients.reduce(function (a, r) { return a + r.calls; }, 0);
   var has = m.saved7 > 0 || m.saved30 > 0 || levers.length || clients.length;
-  var out = '<section class="block" id="savings" aria-labelledby="sTitle"><div class="block__head"><h2 id="sTitle">' + cEsc(T("panel.savingsTitle")) + '</h2><p>' + cEsc(T("panel.savingsIntro")) + '</p></div>';
+  var out = "";
   if (!has) out += '<p class="empty">' + cEsc(T("panel.savingsEmpty")) + '</p>';
   else {
     var sessions = ss && ss.total > 0 ? Math.round(m.saved7 / ss.total) : 0;
@@ -1064,7 +1362,9 @@ function controlRenderSavings(m, T, lang) {
       '<ul class="stack__legend"><li><i class="sq sq--a" aria-hidden="true"></i><span>' + cEsc(T("panel.sessionCore")) + '</span><b class="num">≈ ' + cEsc(cNum(ss.memoryCoreAvg, lang)) + '</b><span class="faint">' + cEsc(T("panel.sessionServed", { n: ss.memoryCoreServed || 0 })) + '</span></li>' +
       '<li><i class="sq sq--b" aria-hidden="true"></i><span>' + cEsc(T("panel.sessionTools")) + '</span><b class="num">≈ ' + cEsc(cNum(ss.toolsListAvg, lang)) + '</b><span class="faint">' + cEsc(T("panel.sessionServed", { n: ss.toolsListServed || 0 })) + '</span></li></ul></div>';
   } else out += '<p class="empty empty--soft session__fig">' + cEsc(T("panel.sessionEmpty")) + '</p>';
-  return out + '</div></section>';
+  var saved = m.saved7 > 0 || m.saved30 > 0;
+  return cFold("savings", "sTitle", T("panel.savingsTitle"), saved ? '<b class="num glow">≈ ' + cEsc(cNum(m.saved7, lang)) + '</b><span>' + cEsc(T("panel.vitalSaved")) + '</span>' : '<span>' + cEsc(T("panel.vitalSavedNone")) + '</span>',
+    T("panel.savingsIntro"), out + '</div>', false);
 }
 
 /** The AI the workers use: key set / key refused / no key / no provider. Never the key itself. */
@@ -1091,8 +1391,12 @@ function controlRenderProvider(m, T, lang) {
   var assistant = a ? '<div class="card assistant"><div><h3>' + cEsc(T("panel.assistantTitle")) + '</h3><p class="muted small">' +
     cEsc(a.enabled ? T("panel.assistantOn", { provider: def ? def.label : a.provider }) : T("panel.assistantOff")) + '</p></div>' +
     '<a class="btn" href="/#ai-settings">' + cEsc(T("panel.assistantOpen")) + '</a></div>' : "";
-  return '<section class="block" id="provider" aria-labelledby="pTitle"><div class="block__head"><h2 id="pTitle">' + cEsc(T("panel.providerTitle")) + '</h2><p>' + cEsc(T("panel.providerIntro")) + '</p></div>' +
-    '<div class="card provider provider--' + st + '">' + line + kv + '<p class="how">' + cEsc(T("panel.provHow")) + '</p></div>' + assistant + '</section>';
+  var pv, ps;
+  if (st === "auth") { pv = m.prov ? cProvLabel(m.prov.id, T) : T("panel.verdictNeeds"); ps = T("panel.provSubAuth", { time: m.auth.t != null ? cHM(m.auth.t, lang) : "?" }); }
+  else if (st === "none") { pv = T("panel.provNone"); ps = T("panel.provSubNone"); }
+  else { pv = cProvLabel(m.prov.id, T); ps = T(m.prov.id === "claude-code" ? "panel.provSubNoKeyNeeded" : st === "nokey" ? "panel.provSubNoKey" : "panel.provSubOk", { model: m.prov.model || "?" }); }
+  return cFold("provider", "pTitle", T("panel.providerTitle"), '<b' + (st === "auth" ? ' class="crit"' : "") + '>' + cEsc(pv) + '</b><span>' + cEsc(ps) + '</span>', T("panel.providerIntro"),
+    '<div class="card provider provider--' + st + '">' + line + kv + '<p class="how">' + cEsc(T("panel.provHow")) + '</p></div>' + assistant, st === "auth" || st === "nokey");
 }
 
 /**
@@ -1227,23 +1531,35 @@ function controlRenderSettings(m, T, lang, vals) {
   vals = vals || {};
   var saved = (m.clientTokens && m.clientTokens.byLever) || {};
   var seen = m.proxySeen ? T("control.proxySeen", { ago: controlAgo(m.now - m.proxySeen.t, T), ms: m.proxySeen.durationMs != null ? m.proxySeen.durationMs : "?" }) : T("control.proxyNeverSeen");
-  return '<section class="block" id="settings" aria-labelledby="setTitle"><div class="block__head"><h2 id="setTitle">' + cEsc(T("panel.settingsTitle")) + '</h2><p>' + cEsc(T("panel.settingsIntro")) + '</p></div>' +
+  var changed = ((m.proxy && m.proxy.levers) || []).filter(function (l) { return !l.envLocked && l.source === "page"; }).length;
+  return cFold("settings", "setTitle", T("panel.settingsTitle"), '<span>' + cEsc(changed ? T("panel.foldChanged", { n: changed }) : T("panel.dangerResetNone")) + '</span>', T("panel.settingsIntro"),
     '<div class="setgrid"><div class="card"><p class="restart" id="mg-control-restart" role="status"' + (vals.restart ? "" : " hidden") + '>' + cEsc(T("control.restartNotice")) + '</p>' +
     '<div class="card__head"><h3>' + cEsc(T("panel.leversTitle")) + '</h3><p class="status" id="mg-control-proxy-status" role="status"></p></div>' +
     '<form id="mg-control-proxy-form">' + controlRenderLevers(m.proxy, T, vals.proxy, saved, lang) + '</form></div>' +
     '<div class="setcol"><div class="card"><div class="card__head"><h3>' + cEsc(T("panel.scheduleTitle")) + '</h3></div>' + controlRenderSchedule(m.setup.tuning, T, vals.maint) + '</div>' +
     '<div class="card"><div class="card__head"><h3>' + cEsc(T("panel.serverTitle")) + '</h3></div>' + controlRenderMemoryServer(m.ms, T) + '<p class="line">' + cEsc(seen) + '</p></div>' +
-    controlRenderDanger(m, T) + '</div></div></section>';
+    controlRenderDanger(m, T) + '</div></div>', !!vals.restart);
 }
 
-/** The whole page body from { setup, maintenance, cost, events }. `vals` (optional): { proxy,
- * maint, restart } — what the forms hold right now, kept across a redraw. */
+/** The whole page body from { setup, maintenance, cost, events, notes, themes }. `vals`
+ * (optional): { proxy, maint, restart } — what the forms hold right now, kept across a redraw.
+ * In order: the night in one sentence over its sky; the timeline, then the week, beside what
+ * needs a decision; then, folded, the workers, the savings, the AI provider and the settings. */
 function controlRender(data, T, vals, now, lang) {
   T = T || defaultControlT;
-  var m = controlModel(data, now);
+  var m = controlModel(data, now), story = controlStory(m), live = m.kind === "ok" || m.kind === "needs";
+  var eye = m.up
+    ? '<section class="eye" id="issues" aria-labelledby="iTitle"><div class="col__head"><h2 class="label" id="iTitle">' + cEsc(T("panel.issuesTitle")) +
+      (m.waiting ? ' <span class="count">' + cEsc(cNum(m.waiting, lang)) + '</span>' : "") + '</h2><span class="hint">' + cEsc(T("panel.issuesHint")) + '</span></div>' + controlRenderIssues(m, T, lang) + '</section>'
+    : "";
+  var told = live
+    ? '<section class="told" aria-labelledby="stTitle"><div class="col__head"><h2 class="label" id="stTitle">' + cEsc(T("panel.storyTitle")) + '</h2></div>' + controlRenderStory(m, T, lang, story) + '</section>'
+    : controlRenderSteps(m, T);
+  told = '<div class="cols__main">' + told + controlRenderWeek(m, T, lang) + '</div>';
   return controlRenderBanner(m, T, lang) +
-    '<section id="overview" aria-labelledby="heroTitle">' + controlRenderHero(m, T, lang) + controlRenderVitals(m, T, lang) + '</section>' +
-    controlRenderMaintenance(m, T, lang) + controlRenderSavings(m, T, lang) + controlRenderProvider(m, T, lang) + controlRenderSettings(m, T, lang, vals) +
+    '<section class="lead lead--' + m.kind + '" id="overview" aria-labelledby="heroTitle">' + controlRenderHead(m, T, lang, story) + (live ? controlRenderSky(m, T, lang, story) : "") + '</section>' +
+    '<div class="cols' + (eye ? "" : " cols--one") + '">' + told + eye + '</div>' +
+    controlRenderWorkersFold(m, T, lang) + controlRenderSavings(m, T, lang) + controlRenderProvider(m, T, lang) + controlRenderSettings(m, T, lang, vals) +
     '<p class="foot">' + cEsc(T("panel.foot")) + '</p>';
 }
 
@@ -1273,9 +1589,10 @@ if (typeof module !== "undefined" && module.exports) {
     cEsc: cEsc, EN_CONTROL: EN_CONTROL, resolveTextControl: resolveTextControl, defaultControlT: defaultControlT,
     controlAgo: controlAgo, controlSourceText: controlSourceText, controlEventClass: controlEventClass, controlModel: controlModel,
     controlLanesSvg: controlLanesSvg, controlLaneGutter: controlLaneGutter, controlSparkSvg: controlSparkSvg, controlMiniBars: controlMiniBars, controlBarsSvg: controlBarsSvg,
-    controlNight: controlNight, controlRenderNight: controlRenderNight, controlRenderBanner: controlRenderBanner, controlRenderHero: controlRenderHero, controlRenderVitals: controlRenderVitals,
+    controlStory: controlStory, controlStorySentence: controlStorySentence, controlRenderStory: controlRenderStory, controlRenderSky: controlRenderSky, controlSkyGradient: controlSkyGradient, controlRenderHead: controlRenderHead, cDid: cDid, cNotesIndex: cNotesIndex,
+    controlRenderBanner: controlRenderBanner, controlRenderWeek: controlRenderWeek, controlRenderWorkersFold: controlRenderWorkersFold,
     controlRenderLedger: controlRenderLedger, controlRenderIssues: controlRenderIssues, cIssueDetail: cIssueDetail, cIssueKey: cIssueKey, cIssueOpenId: cIssueOpenId, controlIssuePrompt: controlIssuePrompt, controlRenderSteps: controlRenderSteps, controlRenderWorkers: controlRenderWorkers,
-    controlRenderMaintenance: controlRenderMaintenance, controlRenderSavings: controlRenderSavings, controlRenderProvider: controlRenderProvider,
+    controlRenderSavings: controlRenderSavings, controlRenderProvider: controlRenderProvider,
     controlLeverRow: controlLeverRow, controlRenderLevers: controlRenderLevers, controlCollectProxy: controlCollectProxy,
     controlRenderSchedule: controlRenderSchedule, controlCollectMaintTuning: controlCollectMaintTuning,
     controlRenderMemoryServer: controlRenderMemoryServer, controlRenderDanger: controlRenderDanger, controlRenderSettings: controlRenderSettings,
@@ -1290,11 +1607,13 @@ if (typeof module !== "undefined" && module.exports) {
   var body = document.getElementById("ns-body");
   if (!body) return;
   var T = defaultControlT;
-  var top = { server: document.getElementById("ns-server"), badge: document.getElementById("ns-badge"), lang: document.getElementById("ns-lang"), theme: document.getElementById("ns-theme") };
+  var top = { server: document.getElementById("ns-server"), lang: document.getElementById("ns-lang"), theme: document.getElementById("ns-theme") };
   var errBox = document.getElementById("ns-error"), errMsg = document.getElementById("ns-error-msg"), errBtn = document.getElementById("ns-error-btn");
   var tip = document.getElementById("ns-tip");
   var live = document.getElementById("ns-live") || document.createElement("div");
-  var last = null;      // { setup, maintenance, cost, events }
+  var last = null;      // { setup, maintenance, cost, events, notes, themes }
+  var known = null;     // { notes, themes }: the viewer's titles and theme colours, fetched once
+  var drawn = false;    // the first drawing arrives with a movement; a refresh never moves
   var model = null;
   var typed = {};       // { proxy, maint, restart }
   var REFRESH_MS = 60000, lastLoad = 0;
@@ -1355,18 +1674,13 @@ if (typeof module !== "undefined" && module.exports) {
       } catch (e) { return 0; }
     };
     var rows = model.workers.filter(function (w) { return w.on; });
-    each("strip", function (w) {
-      var has = rows.some(function (r) { return r.events.some(function (e) { return e.t >= model.now - 24 * 3600000; }); });
-      return controlLanesSvg({ from: model.now - 24 * 3600000, to: model.now, w: w, workers: rows, compact: true, T: T, lang: lang, aria: T("panel.stripAria") }) +
-        (has ? "" : '<p class="strip__empty">' + cEsc(T("panel.stripEmpty")) + '</p>');
-    });
     each("lanes", function (w, el) { return controlLanesSvg({ from: model.now - 7 * 86400000, to: model.now, w: w, workers: rows, labelPx: labelWidth(el, rows), T: T, lang: lang, aria: T("panel.lanesAria") }); });
-    each("spark", function (w) { var v = model.byDay.slice(-7).map(function (p) { return p.saved || 0; }); return v.some(Boolean) ? controlSparkSvg(v, w) : ""; });
     each("bars", function (w) { return controlBarsSvg(model.byDay, w, T, lang); });
   }
   function render() {
-    var open = {};
+    var open = {}, seen = {}, had = 0;
     Array.prototype.forEach.call(body.querySelectorAll("details[data-keep]"), function (d) { open[d.getAttribute("data-keep")] = d.open; });
+    Array.prototype.forEach.call(body.querySelectorAll("[data-ev]"), function (r) { seen[r.getAttribute("data-ev")] = true; had++; });
     // A redraw replaces every node: keyboard focus is put back on the same control afterwards,
     // or a quiet refresh would throw a keyboard user back to the top of the page every minute.
     var FOCUSABLE = "a[href], button, summary, input, select, textarea, [tabindex]";
@@ -1374,12 +1688,14 @@ if (typeof module !== "undefined" && module.exports) {
     if (act && act !== body && body.contains(act)) { at = Array.prototype.indexOf.call(body.querySelectorAll(FOCUSABLE), act); tag = act.tagName; }
     model = controlModel(last);
     body.innerHTML = controlRender(last, T, typed, model.now, controlLang());
-    Array.prototype.forEach.call(body.querySelectorAll("details[data-keep]"), function (d) { if (open[d.getAttribute("data-keep")]) d.open = true; });
+    // What was opened or closed by hand stays so; a line of the story that was not there a minute
+    // ago is lit once; the first drawing rises into place (CSS, .is-fresh), a refresh does not move.
+    Array.prototype.forEach.call(body.querySelectorAll("details[data-keep]"), function (d) { var k = d.getAttribute("data-keep"); if (Object.prototype.hasOwnProperty.call(open, k)) d.open = open[k]; });
+    if (had) Array.prototype.forEach.call(body.querySelectorAll("[data-ev]"), function (r) { if (!seen[r.getAttribute("data-ev")]) r.classList.add("ev--new"); });
+    if (!drawn) { drawn = true; body.classList.add("is-fresh"); setTimeout(function () { body.classList.remove("is-fresh"); }, 1600); }
+    else body.classList.remove("is-fresh");
     top.server.innerHTML = controlServerPill(model.ms, T, controlLang());
-    top.badge.hidden = !model.waiting;
-    top.badge.textContent = String(model.waiting);
-    top.badge.className = "badge" + (model.auth ? " badge--crit" : "");
-    top.badge.setAttribute("aria-label", T("panel.navBadge", { n: model.waiting }));
+    document.title = (model.waiting ? "(" + model.waiting + ") " : "") + (document.documentElement.getAttribute("data-title") || "memglow") + " · " + T("panel.nightShift");
     document.documentElement.setAttribute("data-state", model.kind);
     drawCharts();
     if (at >= 0) {
@@ -1388,13 +1704,30 @@ if (typeof module !== "undefined" && module.exports) {
     }
     hideTip();
   }
-  function load(quiet) {
-    return Promise.all([get("/api/setup"), get("/api/maintenance"), get("/api/cost"), get("/api/maintenance/events").catch(function () { return null; })]).then(function (r) {
-      last = { setup: r[0], maintenance: r[1], cost: r[2], events: r[3] };
+  function load(quiet, wait) {
+    return Promise.all([get("/api/setup"), get("/api/maintenance"), get("/api/cost"), get("/api/maintenance/events").catch(function () { return null; }), wait]).then(function (r) {
+      last = { setup: r[0], maintenance: r[1], cost: r[2], events: r[3], notes: known && known.notes, themes: known && known.themes };
       lastLoad = Date.now();
       errBox.hidden = true;
       render();
     }).catch(function (e) { if (!quiet || !last) showError(e, function () { load(false); }); });
+  }
+  /** The viewer's own knowledge of the notes: their titles and their themes' colours, so the story
+      names a note as the memory page does. Asked once; without it the slugs are shown. */
+  function learnNotes() {
+    return Promise.all([get("/api/graph"), get("/api/zones").catch(function () { return null; })]).then(function (r) {
+      known = { notes: (r[0] && r[0].nodes) || [], themes: (r[1] && r[1].themes) || [] };
+    }).catch(function () { known = null; });
+  }
+  /** A link inside the page: what it points to may sit in a folded part; unfold down to it. */
+  function reveal(id) {
+    var el = id ? document.getElementById(id) : null;
+    if (!el) return null;
+    var own = el.classList.contains("fold") ? el.querySelector("details") : null;
+    if (own && !own.open) own.open = true;
+    for (var p = el.parentElement; p && p !== body; p = p.parentElement) if (p.tagName === "DETAILS" && !p.open) p.open = true;
+    drawCharts();
+    return el;
   }
   /** A redraw would throw away a field being typed in or an open confirmation: wait for the next tick. */
   function busy() {
@@ -1457,10 +1790,11 @@ if (typeof module !== "undefined" && module.exports) {
     btn.setAttribute("data-label", label);
     var done = function (ok) {
       btn.textContent = T(ok ? "panel.issueCopied" : "panel.issueCopyFailed");
+      btn.classList.toggle("is-done", !!ok);
       copiedUntil = Date.now() + 2300;
       live.textContent = btn.textContent;
       clearTimeout(btn._t);
-      btn._t = setTimeout(function () { btn.textContent = label; }, 2200);
+      btn._t = setTimeout(function () { btn.textContent = label; btn.classList.remove("is-done"); }, 2200);
     };
     var legacy = function () {
       var ta = document.createElement("textarea");
@@ -1474,10 +1808,18 @@ if (typeof module !== "undefined" && module.exports) {
     else legacy();
   }
   body.addEventListener("click", function (e) {
+    // A bar of the sky leads to its line of the story, lit once.
+    var jump = e.target && e.target.closest ? e.target.closest("[data-jump]") : null;
+    if (jump) {
+      var row = reveal(jump.getAttribute("data-jump"));
+      if (row) { row.classList.remove("ev--new"); void row.offsetWidth; row.classList.add("ev--new"); row.scrollIntoView({ block: "center", behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); }
+      return;
+    }
     var b = e.target && e.target.closest ? e.target.closest("button, a[href^='#']") : null;
     if (!b) return;
     if (b.tagName === "A") {
-      // In-page links: the sticky bar would hide the target's heading without scroll-margin (CSS).
+      // In-page links: the target is unfolded first; the sticky bar would hide its heading without scroll-margin (CSS).
+      reveal(b.getAttribute("href").slice(1));
       return;
     }
     var copy = b.getAttribute("data-copy");
@@ -1488,10 +1830,12 @@ if (typeof module !== "undefined" && module.exports) {
       var ref; try { ref = JSON.parse(off != null ? off : back); } catch (e2) { return; }
       ref.dismissed = off != null;
       b.disabled = true;
+      var card = b.closest(".issue");
+      if (card) card.classList.add("is-leaving");
       send("POST", "/api/maintenance/issue-dismiss", ref).then(function (j) {
         if (last && last.setup && last.setup.control) last.setup.control.issuesDismissed = j.dismissed || [];
         render();
-      }).catch(function (err) { b.disabled = false; b.textContent = failText(err); });
+      }).catch(function (err) { b.disabled = false; if (card) card.classList.remove("is-leaving"); b.textContent = failText(err); });
       return;
     }
     var key = b.getAttribute("data-reset-lever");
@@ -1531,29 +1875,29 @@ if (typeof module !== "undefined" && module.exports) {
   if (top.lang) {
     top.lang.addEventListener("change", function () { if (window.MemglowI18n) window.MemglowI18n.setLanguage(top.lang.value); });
   }
-  function applyTheme(v) {
-    if (v === "light" || v === "dark") document.documentElement.setAttribute("data-theme", v);
-    else document.documentElement.removeAttribute("data-theme");
+  // Light or dark: one button, the same saved choice as the memory page ("memglow.panel.theme").
+  // Without a choice the system decides (the stylesheets' media query); the first press picks the other one.
+  function themeNow() {
+    var v = document.documentElement.getAttribute("data-theme");
+    if (v === "light" || v === "dark") return v;
+    try { return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; } catch (e) { return "light"; }
   }
   if (top.theme) {
-    try { top.theme.value = localStorage.getItem("memglow.panel.theme") || ""; } catch (e) { /* blocked storage */ }
-    top.theme.addEventListener("change", function () {
-      applyTheme(top.theme.value);
-      try { localStorage.setItem("memglow.panel.theme", top.theme.value); } catch (e) { /* lost on reload only */ }
+    top.theme.setAttribute("aria-pressed", themeNow() === "dark" ? "true" : "false");
+    top.theme.addEventListener("click", function () {
+      var v = themeNow() === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", v);
+      top.theme.setAttribute("aria-pressed", v === "dark" ? "true" : "false");
+      try { localStorage.setItem("memglow.panel.theme", v); } catch (e) { /* lost on reload only */ }
     });
   }
   document.addEventListener("memglow:language", function () {
     if (top.lang && window.MemglowI18n) top.lang.value = window.MemglowI18n.lang();
-    document.title = (document.documentElement.getAttribute("data-title") || "memglow") + " · " + T("control.title");
     if (last) { typed.maint = controlCollectMaintTuning(body.querySelectorAll("input[data-maint]")); render(); }
   });
-  var links = Array.prototype.slice.call(document.querySelectorAll(".nav a"));
-  function spy() {
-    var y = window.scrollY + 150, cur = 0;
-    links.forEach(function (a, i) { var s = document.getElementById(a.getAttribute("href").slice(1)); if (s && s.getBoundingClientRect().top + window.scrollY <= y) cur = i; });
-    links.forEach(function (a, i) { if (i === cur) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current"); });
-  }
-  window.addEventListener("scroll", function () { hideTip(); spy(); }, { passive: true });
+  window.addEventListener("scroll", hideTip, { passive: true });
+  // A chart inside a folded part has no width until it is opened: drawn then.
+  body.addEventListener("toggle", function (e) { if (e.target && e.target.open) drawCharts(); }, true);
   var rt = null;
   window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(drawCharts, 120); });
 
@@ -1565,8 +1909,11 @@ if (typeof module !== "undefined" && module.exports) {
   window.addEventListener("pageshow", function (e) { if (e.persisted) onReturn(); });
 
   var start = function () {
-    load(false).then(function () {
-      spy();
+    // The titles are asked for at the same time; the first drawing waits for them a moment, not more.
+    var notes = learnNotes();
+    load(false, Promise.race([notes, new Promise(function (ok) { setTimeout(ok, 700); })])).then(function () {
+      notes.then(function () { if (last && known && last.notes !== known.notes) { last.notes = known.notes; last.themes = known.themes; render(); } });
+      if (location.hash) { var el = reveal(location.hash.slice(1)); if (el) el.scrollIntoView(); }
       // The viewer answers at once with what it knows; the memory server's own status is fetched
       // behind it. One early second look, then a quiet refresh every minute.
       setTimeout(function () { if (!busy()) load(true); }, 1500);

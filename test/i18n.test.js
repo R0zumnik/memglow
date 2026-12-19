@@ -231,14 +231,13 @@ test("control.js: controlModel — the verdict (ok / needs / setup / unreachable
   assert.strictEqual(controlPage.controlModel(nsData({ events: null }), NS_NOW).hasEvents, false);
 });
 
-test("control.js: first screen — one sentence, the tally, the verdict, three summary cards", () => {
+test("control.js: first screen — one sentence for the night, the verdict in a word, the week, the folded sections' state", () => {
   const T = controlPage.defaultControlT;
   const ok = controlPage.controlRender(nsData(), T, {}, NS_NOW, "en");
   assert.match(ok, /memglow tidied 6 things in your memory this week\./);
   assert.match(ok, /All good/);
-  assert.match(ok, /1 note split/);
-  assert.match(ok, /3 structure fixes/);
-  assert.match(ok, /2 sections archived/);
+  assert.match(ok, /<h1 id="heroTitle">Last night memglow <span class="say say--split">split 1 note<\/span>, <span class="say say--structure">fixed 1 link<\/span>, and <span class="say say--archive">archived 2 sections<\/span>\.<\/h1>/);
+  assert.match(ok, /Nothing was deleted\. Next pass /);
   assert.match(ok, /3 of 3 running/);
   assert.match(ok, /Tokens saved, last 7 days/);
   assert.match(ok, /Anthropic API/);
@@ -370,7 +369,9 @@ test("control.js: weekly ledger, worker cards and lanes — figures, per-day bar
   assert.strictEqual(controlPage.controlEventClass("split-failed"), "err");
   assert.strictEqual(controlPage.controlEventClass("left"), "minor");
   // A memory server too old to send its timeline: a sentence, not an empty chart.
-  assert.match(controlPage.controlRenderMaintenance(controlPage.controlModel(nsData({ events: null }), NS_NOW), T, "en"), /does not send its timeline yet/);
+  const old = controlPage.controlModel(nsData({ events: null }), NS_NOW);
+  assert.match(controlPage.controlRenderWorkersFold(old, T, "en"), /does not send its timeline yet/);
+  assert.match(controlPage.controlRenderStory(old, T, "en"), /does not send its timeline yet/);
 });
 
 test("control.js: savings — total, per-day bars, per-lever ranking, and the measured session-start cost", () => {
@@ -480,7 +481,7 @@ test("i18n: v0.4 texts go through keys — journal channel, organisation facts, 
   const ctrl = controlPage.controlRender(nsData({ state: "auth", issueList: [{ rule: "R1", note: "MEMORY", detail: "x", fixable: false }] }), T, {}, NS_NOW, "en");
   for (const k of [
     "panel.bannerAuthToday", "panel.heroStopped", "panel.verdictNeeds", "panel.tallySplit:1", "panel.vitalSaved", "panel.workersPaused:1",
-    "panel.maintTitle", "panel.ledgerSplit", "panel.lanesTitle", "panel.issuesTitle", "panel.rule.R1", "panel.issueReview",
+    "panel.storyTitle", "panel.did.split:3", "panel.did.authError", "panel.storyLastPass", "panel.vitalWorkers", "panel.ledgerSplit", "panel.lanesTitle", "panel.issuesTitle", "panel.rule.R1", "panel.issueReview",
     "control.workerAutoSplit", "panel.statusPaused", "panel.kvLast", "panel.savingsTitle", "panel.byLeverTitle", "panel.byClientTitle",
     "panel.sessionTotal", "panel.providerTitle", "panel.provAuthTitle", "panel.assistantOpen", "panel.settingsTitle", "panel.leversTitle",
     "control.locked", "panel.badgeChanged", "control.resetToDefault", "control.maintEveryHoursLabel", "control.archiveAfterDaysLabel",
@@ -643,14 +644,14 @@ function stripBlock(text, startMarker, endMarker) {
   return text.slice(0, i) + text.slice(j + endMarker.length);
 }
 
-test("panel: from 641 px up the week's ledger is two independent flows — a tall line leaves no hole beside it", () => {
+test("panel: the week's ledger — three lines with a bar per day under the days' letters, then what it took; one column on a phone", () => {
   const css = fs.readFileSync(path.join(PUBLIC, "panel.css"), "utf8");
-  const m = css.match(/@media \(min-width: 641px\) \{\s*\.ledger \{([^}]*)\}\s*\.ledger li[^{]*\{([^}]*)\}/);
-  assert.ok(m, "the rule is scoped to 641 px and up: the phone layout keeps its single grid column");
-  assert.match(m[1], /columns: 2/);
-  assert.match(m[1], /overflow: hidden/, "clips the first rule of each column");
-  assert.match(m[2], /break-inside: avoid/, "a line is never cut between the two columns");
-  assert.match(css, /@media \(max-width: 640px\) \{[\s\S]*?\.ledger \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  const html = controlPage.controlRenderLedger(controlPage.controlModel(nsData(), NS_NOW), controlPage.defaultControlT, "en");
+  assert.match(html, /^<div class="ledger"><ul class="ledger__main"><li class="ledger__axis" aria-hidden="true">/);
+  assert.strictEqual((html.match(/<svg class="mini" width="210" height="34"/g) || []).length, 3, "split, fixes, archived: a bar per day each");
+  assert.match(html, /<ul class="ledger__facts">(<li>.*?<\/li>){4}<\/ul>/, "duplicates, AI calls, verdicts reused, errors: figures only");
+  assert.match(css, /\.ledger__main > li \{ display: grid; grid-template-columns: 4\.6rem minmax\(0, 1fr\) 210px;/);
+  assert.match(css, /@media \(max-width: 640px\) \{[\s\S]*?\.ledger__main > li \{ grid-template-columns: 3\.4rem minmax\(0, 1fr\);/);
 });
 
 test("panel: a worker's last events follow its facts, the spare room sits at the bottom of the card", () => {
@@ -660,34 +661,3 @@ test("panel: a worker's last events follow its facts, the spare room sits at the
   assert.doesNotMatch(m[1], /margin:\s*auto/, "pinned to the bottom, the list left a hole of 126 to 206 px in the middle of the shorter cards");
 });
 
-test("panel: the first screen says the last 24 hours in words — what was changed, newest first, three lines and a count", () => {
-  const T = (k, p) => "[" + k + (p && p.n != null ? ":" + p.n : "") + "]";
-  const ok = controlPage.controlModel(nsData(), NS_NOW);
-  const n = controlPage.controlNight(ok);
-  assert.strictEqual(n.total, 3, "split 00:42, fix 01:18, archived 02:36 — the pass that changed nothing (ai-call) is not a change");
-  assert.deepStrictEqual(n.shown.map((x) => x.w + "/" + x.e.kind), ["archive/archived", "structure/fix", "split/split"], "newest first");
-  assert.strictEqual(n.more, 0);
-  const html = controlPage.controlRenderNight(ok, T, "en");
-  assert.match(html, /^<div class="night"><p class="night__t">\[panel\.nightTitle:3\]<\/p><ul class="night__l"><li>/);
-  assert.ok(html.includes("trip&lt;script&gt;") && !html.includes("<script>"), "a note's name is escaped");
-  assert.ok(!html.includes("night__more"));
-  assert.ok(controlPage.controlRenderHero(ok, T, "en").includes('<div class="strip"><div class="night">'), "above the 24-hour chart, inside the first card");
-  // More than three: the count of the rest, as a link to the workers.
-  const many = nsData();
-  many.events.structure = [0.2, 0.4, 0.6, 0.8, 1.0].map((h) => ({ t: nsIso(h), kind: "fix", note: "n" + h, detail: "R2" }));
-  const m5 = controlPage.controlModel(many, NS_NOW);
-  assert.strictEqual(controlPage.controlNight(m5).total, 7);
-  assert.match(controlPage.controlRenderNight(m5, T, "en"), /<a class="night__more" href="#maintenance">\[panel\.nightMore:4\]<\/a><\/div>$/);
-  // An error is said too, marked; older than 24 hours, or from a worker that is off: not said.
-  const auth = controlPage.controlModel(nsData({ state: "auth" }), NS_NOW);
-  assert.match(controlPage.controlRenderNight(auth, T, "en"), /<li class="night__err">/);
-  const old = nsData(); old.events.autoSplit = [{ t: nsIso(-20), kind: "split", note: "x", detail: "" }]; old.events.structure = []; old.events.archive = [];
-  assert.strictEqual(controlPage.controlNight(controlPage.controlModel(old, NS_NOW)).total, 0);
-  assert.strictEqual(controlPage.controlRenderNight(controlPage.controlModel(old, NS_NOW), T, "en"), "", "nothing in 24 hours: no block (the chart says so)");
-  assert.strictEqual(controlPage.controlRenderNight(controlPage.controlModel(nsData({ state: "off" }), NS_NOW), T, "en"), "");
-  assert.strictEqual(controlPage.controlNight({}).total, 0);
-  // English, real texts.
-  assert.match(controlPage.controlRenderNight(ok, undefined, "en"), /Last 24 hours: 3 changes/);
-  const css = fs.readFileSync(path.join(__dirname, "..", "public", "panel.css"), "utf8");
-  assert.match(css, /\.verdict a, \.night__more \{ display: inline-flex; align-items: center; min-height: 44px;/, "phone: the link is a 44 px target");
-});
