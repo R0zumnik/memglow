@@ -775,7 +775,7 @@ function cSentence(msg) {
 /* ============================== the night, told ============================== */
 
 /**
- * What the viewer knows of the notes (GET /api/graph: id, label, theme) and of the owner's themes
+ * What the viewer knows of the notes (GET /api/titles: id, label, theme) and of the owner's themes
  * (GET /api/zones: id, label, colour): a title and a colour for a slug. Both are optional: without
  * them a note is named by its slug, as the workers log it. Pure.
  */
@@ -1712,8 +1712,9 @@ if (typeof module !== "undefined" && module.exports) {
   /** The viewer's own knowledge of the notes: their titles and their themes' colours, so the story
       names a note as the memory page does. Asked once; without it the slugs are shown. */
   function learnNotes() {
-    return Promise.all([get("/api/graph"), get("/api/zones").catch(function () { return null; })]).then(function (r) {
-      known = { notes: (r[0] && r[0].nodes) || [], themes: (r[1] && r[1].themes) || [] };
+    // /api/titles (0.7.8): id, label, theme — a tenth of the graph. An older server has only the graph.
+    return Promise.all([get("/api/titles").catch(function () { return get("/api/graph"); }), get("/api/zones").catch(function () { return null; })]).then(function (r) {
+      known = { notes: (r[0] && (r[0].notes || r[0].nodes)) || [], themes: (r[1] && r[1].themes) || [] };
     }).catch(function () { known = null; });
   }
   /** A link inside the page: what it points to may sit in a folded part; unfold down to it. */

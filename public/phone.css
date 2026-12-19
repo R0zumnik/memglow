@@ -29,7 +29,8 @@
   .mg-shell .mg-head h1 { font-size: var(--mg-t-md); }
   .mg-shell .bn-btn { min-height: var(--mg-tap); font-size: var(--mg-t-sm); }
   .mg-iconbtn { width: var(--mg-tap); min-width: var(--mg-tap); }
-  .mg-pulse { font-size: var(--mg-t-xs); }
+  /* The bar's sentence is said whole: two lines when one is not enough ("Claude Code is writing …"). */
+  .mg-pulse { font-size: var(--mg-t-xs); line-height: 1.25; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
   .mg-shell .mem-canvas { height: calc(100vh - var(--mg-bar-h) - 88px); height: calc(100dvh - var(--mg-bar-h) - 88px); min-height: 320px; }
   .mg-shell .mem-stage { min-height: 320px; }
   .mg-dock { padding: var(--mg-s-5) var(--mg-s-4); }

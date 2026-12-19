@@ -8,22 +8,24 @@
  * 3. What changed, and the linked notes by group.
  * 4. The phone: the same page in the reading sheet (app.css places it), 44 px controls.
  *
- * Local properties (no token for them yet — reported to the foundation):
- *   --note-w          the page's width: 66 characters of the reading face and its two margins
+ * Local properties:
+ *   --note-w          the page's width — the shared token --mg-note-w (tokens.css), which the
+ *                     stage and the live layer read too
  *   --note-pad-x      the page's side margin
  *   --note-bar-h      the bar's height
- *   --note-plus-soft  the ground of an added line (there is no --mg-ok-soft)
- *   --note-wash       a theme's colour as a ground, 11 % on the surface: --th-soft (16–18 %) leaves
- *                     the tertiary ink at 4.0:1 and the Archive colour at 4.45:1 on ink; this one
- *                     keeps both above 4.5:1 in the two themes
+ *   --note-plus-soft  the ground of an added line: --mg-ok-soft
+ *   --note-wash       a theme's colour as a ground, 11 % on the surface (--mg-th-wash-mix; --th-wash
+ *                     on anything that carries a theme class): --th-soft (16–18 %) leaves the
+ *                     tertiary ink at 4.0:1 and the Archive colour at 4.45:1 on ink; this one keeps
+ *                     both above 4.5:1 in the two themes
  */
 .mg-shell .mem-panneau {
-  --note-w: 37rem; --note-pad-x: var(--mg-s-6); --note-bar-h: 52px;
-  --note-plus-soft: color-mix(in srgb, var(--mg-ok) 13%, var(--mg-surface));
+  --note-w: var(--mg-note-w); --note-pad-x: var(--mg-s-6); --note-bar-h: 52px;
+  --note-plus-soft: var(--mg-ok-soft);
   background: var(--mg-surface); color: var(--mg-ink); box-shadow: var(--mg-e-3);
   overscroll-behavior: contain; scroll-padding-top: calc(var(--note-bar-h) + var(--mg-s-3));
 }
-.mg-shell .mem-panneau, .mg-shell .mem-panneau [class*="th--"] { --note-wash: color-mix(in oklab, var(--th, var(--mg-accent)) 11%, var(--mg-surface)); }
+.mg-shell .mem-panneau, .mg-shell .mem-panneau [class*="th--"] { --note-wash: color-mix(in oklab, var(--th, var(--mg-accent)) var(--mg-th-wash-mix), var(--mg-surface)); }
 /* Without note.js (no bus): app.js's own card, in the new material. */
 .mg-shell .mem-panneau > .bn-label { color: var(--th-ink, var(--mg-accent-ink)); }
 .mg-shell .mem-panneau__meta { margin: 0 0 var(--mg-s-4); color: var(--mg-ink-3); font-size: var(--mg-t-2xs); }

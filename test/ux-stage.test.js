@@ -51,13 +51,18 @@ test("stage: the preset a page theme takes — paper is always Light, ink keeps 
   assert.strictEqual(app.fondPourTheme(null, "nuit"), "nuit");
 });
 
-test("stage: a theme switch does not reload the page — the stage takes memglow.theme.set over and re-derives its colours", () => {
-  const prise = js.slice(js.indexOf("BUS.theme.set = function(t) {"), js.indexOf("/* A note's page covers one side") > js.indexOf("BUS.theme.set = function(t) {") ? js.indexOf("/* A note's page covers one side") : js.indexOf("BUS.theme.set = function(t) {") + 1400);
-  assert.ok(prise.length > 200, "memglow.theme.set is replaced by the stage");
-  assert.ok(!/location\.reload/.test(prise), "no reload in it");
-  assert.match(prise, /localStorage\.setItem\("memglow\.panel\.theme", t\)/, "same key as core.js and the panel");
-  assert.match(prise, /emettre\("theme", \{ theme: t, live: true \}\)/, "the bus still says it");
-  assert.match(prise, /if \(!reduit && typeof document\.startViewTransition === "function"\)/, "cross-fade only without reduced motion");
+test("stage: a theme switch does not reload the page — memglow.theme.set switches in place (core.js) and the stage re-derives its colours", () => {
+  const core = fs.readFileSync(path.join(__dirname, "..", "public", "core.js"), "utf8");
+  const prise = core.slice(core.indexOf("function applyTheme(t) {"), core.indexOf("function t(key, params, en) {"));
+  assert.ok(prise.length > 200, "memglow.theme.set lives in core.js");
+  assert.ok(!/location\.reload/.test(core), "no reload in core.js");
+  assert.ok(!/BUS\.theme\.set\s*=/.test(js), "the stage no longer replaces the method");
+  assert.match(prise, /localStorage\.setItem\(THEME_KEY, t\)/, "same key as the panel");
+  assert.match(prise, /root\.setAttribute\("data-theme", t\);/);
+  assert.match(prise, /bus\.emit\("theme", \{ theme: t, live: true \}\)/, "the bus says it, once the attribute is set");
+  assert.match(prise, /if \(!reduced\(\) && typeof document\.startViewTransition === "function"\)/, "cross-fade only without reduced motion");
+  // The stage answers the event in the same call.
+  assert.match(js, /BUS\.on\("theme", function\(d\) \{\s*if \(!d \|\| !d\.live\) return;\s*modeFond = fondPourTheme\(d\.theme, lireReglage\("fond", "profond"\)\);\s*changerMatiere\(\);/);
   // The only reload left in app.js is the error banner's button.
   assert.strictEqual(js.split("location.reload()").length - 1, 1);
   // Every colour picked from `estClair` is re-derived: the map, the threads, the rings, the comets, the bubbles.

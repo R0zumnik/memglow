@@ -955,6 +955,10 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
       if (gzipAccepted(req) && body.length > 1024) { res.setHeader("Content-Encoding", "gzip"); return res.end(zlib.gzipSync(body, { level: 6 })); }
       return res.end(body);
     }
+    // 0.7.8: the notes' names and themes, and nothing else — what the control panel needs to call a
+    // note by its title (it used to download the whole graph for that). A strict subset of
+    // /api/graph, behind the same guard (viewerAllowed, above).
+    if (p === "/api/titles") return json(res, 200, { notes: memory.costNotes().map((n) => ({ id: n.id, label: n.label, theme: n.theme })) });
     if (p === "/api/cost") return json(res, 200, { ...cost(), alwaysLoaded: alwaysLoaded(), findTime: findTimeNow(), engineSpeed: engineSpeed.summary(), clientTokens: clientTokensNow(), savingsByDay: readDailySavings(dataDir, { now: Date.now() }) });
     if (p === "/api/maintenance/events") return json(res, 200, memoryEventsNow());
     if (p === "/api/maintenance") { maintenanceEnsureStarted(); return json(res, 200, maintenanceStore.read()); }

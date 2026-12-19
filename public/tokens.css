@@ -41,6 +41,7 @@
   --mg-r-sm: 8px; --mg-r-md: 14px; --mg-r-lg: 22px; --mg-r-pill: 999px;
   /* ---- Layout ---- */
   --mg-bar-h: 56px; --mg-dock-w: 348px; --mg-read-w: 34rem; --mg-tap: 44px;
+  --mg-note-w: 37rem; /* a note's page: 66 characters of the reading face and its two margins */
   --mg-z-stage: 1; --mg-z-chrome: 10; --mg-z-sheet: 20; --mg-z-banner: 30;
 
   /* ---- Motion ---- */
@@ -64,7 +65,7 @@
   --mg-line: #E2DBCD; --mg-line-2: #C9BFAB;
   --mg-ink: #1C1B18; --mg-ink-2: #48453E; --mg-ink-3: #68645B;
   --mg-accent: #0B7A55; --mg-accent-ink: #086346; --mg-accent-soft: #D9F0E4; --mg-on-accent: #FFFFFF;
-  --mg-ok: #0A7450; --mg-warn: #8A5200; --mg-warn-soft: #FBEBD0; --mg-crit: #B32A2A; --mg-crit-soft: #FBE3E1;
+  --mg-ok: #0A7450; --mg-ok-soft: #DFEBE3; --mg-warn: #8A5200; --mg-warn-soft: #FBEBD0; --mg-crit: #B32A2A; --mg-crit-soft: #FBE3E1;
   --mg-focus: #1F6FD0;
   --mg-e-1: 0 1px 2px rgba(60, 50, 30, .06);
   --mg-e-2: 0 1px 2px rgba(60, 50, 30, .06), 0 10px 28px -14px rgba(60, 50, 30, .22);
@@ -72,6 +73,7 @@
   /* A theme colour is one value (--th); what is drawn with it is mixed against this theme's ink/paper. */
   --mg-th-ink-mix: 58%;  /* share of ink mixed into --th for text on paper */
   --mg-th-soft-mix: 16%; /* share of --th in a tinted surface */
+  --mg-th-wash-mix: 11%; /* a lighter wash: the tertiary ink and every theme's own ink stay AA on it */
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -83,7 +85,7 @@
     --mg-line: #252E3F; --mg-line-2: #3A4660;
     --mg-ink: #F1EDE4; --mg-ink-2: #BDB9B0; --mg-ink-3: #94918B;
     --mg-accent: #3BE8A0; --mg-accent-ink: #5CF0B4; --mg-accent-soft: #10342A; --mg-on-accent: #04140E;
-    --mg-ok: #4FE3A6; --mg-warn: #F0B050; --mg-warn-soft: #33260F; --mg-crit: #FF8B84; --mg-crit-soft: #3B1717;
+    --mg-ok: #4FE3A6; --mg-ok-soft: #1A3233; --mg-warn: #F0B050; --mg-warn-soft: #33260F; --mg-crit: #FF8B84; --mg-crit-soft: #3B1717;
     --mg-focus: #8DBBF5;
     --mg-e-1: 0 1px 0 rgba(255, 255, 255, .03) inset;
     --mg-e-2: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 12px 32px -12px rgba(0, 0, 0, .6);
@@ -100,7 +102,7 @@
   --mg-line: #252E3F; --mg-line-2: #3A4660;
   --mg-ink: #F1EDE4; --mg-ink-2: #BDB9B0; --mg-ink-3: #94918B;
   --mg-accent: #3BE8A0; --mg-accent-ink: #5CF0B4; --mg-accent-soft: #10342A; --mg-on-accent: #04140E;
-  --mg-ok: #4FE3A6; --mg-warn: #F0B050; --mg-warn-soft: #33260F; --mg-crit: #FF8B84; --mg-crit-soft: #3B1717;
+  --mg-ok: #4FE3A6; --mg-ok-soft: #1A3233; --mg-warn: #F0B050; --mg-warn-soft: #33260F; --mg-crit: #FF8B84; --mg-crit-soft: #3B1717;
   --mg-focus: #8DBBF5;
   --mg-e-1: 0 1px 0 rgba(255, 255, 255, .03) inset;
   --mg-e-2: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 12px 32px -12px rgba(0, 0, 0, .6);
@@ -112,6 +114,7 @@
 [class*="th--"] {
   --th-ink: color-mix(in oklab, var(--mg-ink) var(--mg-th-ink-mix), var(--th, var(--mg-accent)));
   --th-soft: color-mix(in oklab, var(--th, var(--mg-accent)) var(--mg-th-soft-mix), var(--mg-surface));
+  --th-wash: color-mix(in oklab, var(--th, var(--mg-accent)) var(--mg-th-wash-mix), var(--mg-surface));
   --th-line: color-mix(in oklab, var(--th, var(--mg-accent)) 45%, var(--mg-line));
 }
 /* Reduced motion: every duration token collapses; what breathes stands still. Components that

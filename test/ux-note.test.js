@@ -252,7 +252,8 @@ test("note: the stylesheet — a reading face at 17 px / 1.68, 44 px controls on
   assert.match(css, /\.note-body \{[^}]*font: var\(--mg-t-md\)\/var\(--mg-lh-read\) var\(--mg-f-read\)/);
   assert.match(css, /\.note-body \{[^}]*overflow-wrap: anywhere/, "a long path breaks instead of widening the page");
   assert.match(css, /\.note-code__pre \{[^}]*overflow-x: auto/); assert.match(css, /\.note-table \{[^}]*overflow-x: auto/);
-  assert.match(css, /--note-w: 37rem/, "66 characters of the reading face and two 32 px margins");
+  assert.match(css, /--note-w: var\(--mg-note-w\)/, "the page's width is the shared token");
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "public", "tokens.css"), "utf8"), /--mg-note-w: 37rem/, "66 characters of the reading face and two 32 px margins");
   const phone = css.split("@media " + note.NOTE_PHONE_QUERY + " {")[1].split("@media (prefers-reduced-motion")[0];
   assert.ok(phone, "the phone block uses the page's one phone query");
   assert.strictEqual(note.NOTE_PHONE_QUERY, require("../public/app.js").COMPACT_QUERY);

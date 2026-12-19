@@ -94,9 +94,10 @@
 .mg-toast__theme[hidden] { display: none; }
 /* While a note is read, the free part of the scene is 500 px and its top is the counters, the legend and
    the search: the toast goes to the foot of that part, against the page that came from the right, above
-   the hint. --live-note-w repeats the width note.css gives that page. */
+   the hint. --stage-page-w is the width of the stage that page covers, as the stage measures it
+   (public/app.js sets it on .mem-stage: on a wide screen the page lies over the dock first). */
 @media (min-width: 641px) {
-  .mg-live-layer { --live-note-w: clamp(min(380px, calc(100% - 24px)), calc(100% - 500px), var(--mg-read-w)); }
+  .mg-live-layer { --live-note-w: var(--stage-page-w, 0px); }
   .mg-note-open .mg-toast { top: auto; bottom: var(--mg-s-8); right: calc(var(--live-note-w) + var(--mg-s-4)); max-width: min(440px, calc(100% - var(--live-note-w) - 2 * var(--mg-s-4))); }
 }
 

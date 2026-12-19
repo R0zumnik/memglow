@@ -113,16 +113,39 @@ if (typeof module !== "undefined" && module.exports) module.exports = { mgCreate
     },
   };
 
+  /** The page takes the other material, in place: the attribute tokens.css reads, the browser bar's
+      colour, the button's state — then the "theme" event, sent synchronously so that the stage
+      (public/app.js) re-derives its colours in the same frame. Nothing reloads. */
+  function applyTheme(t) {
+    root.setAttribute("data-theme", t);
+    try {
+      var meta = document.querySelector('meta[name="theme-color"]');
+      var bg = getComputedStyle(root).getPropertyValue("--mg-bg").trim();
+      if (meta && bg) meta.setAttribute("content", bg);
+      var b = document.getElementById("mg-theme-toggle");
+      if (b) b.setAttribute("aria-pressed", t === "light" ? "true" : "false");
+    } catch (e) { /* the bar's colour and the button's state are a courtesy */ }
+    bus.emit("theme", { theme: t, live: true });
+  }
   var theme = {
     get: function () { return root.getAttribute("data-theme") === "light" ? "light" : "dark"; },
-    /** Saves the choice. The stage picks its colours once per load (public/app.js): the page fades and reloads. */
+    /** Saves the choice and switches at once. Where the browser can, the two materials cross-fade
+        (a view transition — never under reduced motion). */
     set: function (t) {
       t = t === "light" ? "light" : "dark";
       if (t === theme.get()) return;
       try { localStorage.setItem(THEME_KEY, t); } catch (e) { /* kept until the next load only */ }
-      bus.emit("theme", { theme: t });
-      root.classList.add("mg-leaving");
-      setTimeout(function () { window.location.reload(); }, ms("--mg-d-2"));
+      if (!reduced() && typeof document.startViewTransition === "function") {
+        try {
+          // The change is made inside the callback, at once: a slow renderer can never time the
+          // transition out half done. Its three promises may reject (skipped, aborted): the theme is
+          // already set, there is nothing to report.
+          var vt = document.startViewTransition(function () { applyTheme(t); });
+          [vt && vt.ready, vt && vt.finished, vt && vt.updateCallbackDone].forEach(function (p) { if (p && p.catch) p.catch(function () { /* skipped or aborted: the theme is already set */ }); });
+          return;
+        } catch (e) { /* no transition: the change is made at once, below */ }
+      }
+      applyTheme(t);
     },
     toggle: function () { theme.set(mgOtherTheme(theme.get())); },
   };

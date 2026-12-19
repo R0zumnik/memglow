@@ -167,7 +167,7 @@ a calm ledger, decisions as cards — see § 9.
 | A note's page | opens | slides 24 px from the right (desktop), from below (phone) | `--mg-d-3` 420 ms |
 | A sheet | opens | rises 24 px, fades in | `--mg-d-3` |
 | Buttons, chips | hover / press | colour 120 ms; press scales to 0.97 | `--mg-d-1` |
-| Theme switch | click | the page fades out, reloads in the other material | `--mg-d-2` |
+| Theme switch | click | the two materials cross-fade in place (a view transition, never under reduced motion); nothing reloads | browser |
 | The scene | activity | rings, comets, names — as built in rounds 1–6 | (app.js) |
 
 Easings: `--mg-e-out` (.2,.8,.2,1) for everything that arrives; `--mg-e-inout` for what breathes;
@@ -199,13 +199,14 @@ Values only — no element is styled there. Loaded first by the viewer and the p
 | `--mg-ink` `-2` `-3` | `#1C1B18` `#48453E` `#68645B` | `#F1EDE4` `#BDB9B0` `#94918B` | text, secondary, tertiary (all ≥ 4.5:1 on every surface) |
 | `--mg-accent` / `-ink` / `-soft` / `--mg-on-accent` | `#0B7A55` `#086346` `#D9F0E4` `#FFFFFF` | `#3BE8A0` `#5CF0B4` `#10342A` `#04140E` | alive; links; tinted ground; text on the accent |
 | `--mg-act-read` / `-search` / `-write` | `#1F62B8` `#7F5200` `#B03A08` | `#7DB4F5` `#F0B050` `#FF8E6B` | what an assistant does |
-| `--mg-ok` `--mg-warn` `--mg-crit` (+ `-soft`) | | | states |
+| `--mg-ok` `--mg-warn` `--mg-crit` (+ `-soft`) | | | states (`--mg-ok-soft`: the ground of an added line) |
 | `--mg-focus` | `#1F6FD0` | `#8DBBF5` | focus ring, 2 px, 2 px offset |
 
 **Per-theme colour.** The owner's themes keep their configured colour. The server writes
 `.th--<id>{--th:<colour>}`; any element with a `th--<id>` class gets `--th` (raw, for dots and
 edges), `--th-ink` (readable as text: mixed with 58 % ink on paper, raw on ink), `--th-soft`
-(16–18 % on the surface, for hover and tinted grounds) and `--th-line` (borders).
+(16–18 % on the surface, for hover and tinted grounds), `--th-wash` (11 %, `--mg-th-wash-mix`: a
+ground on which the tertiary ink and every theme's own ink stay AA) and `--th-line` (borders).
 
 **Type.** Display: *Bricolage Grotesque* (self-hosted, already shipped for the panel) — titles,
 big figures, the brand. Body: the system interface face. Reading: the device's serif
@@ -217,7 +218,8 @@ Line heights: 1.12 (display), 1.3, 1.5 (body), 1.68 (reading). Caps labels: 12 p
 **Space** `--mg-s-1…8`: 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64. **Radius** `--mg-r-sm/md/lg/pill`:
 8 · 14 · 22 · 999. **Elevation** `--mg-e-1/2/3`: resting card, floating control, sheet/page (a
 warm soft shadow on paper; an inner top light and a deep shadow on ink). **Layout**:
-`--mg-bar-h` 56 px, `--mg-dock-w` 348 px, `--mg-read-w` 34 rem, `--mg-tap` 44 px, z-levels
+`--mg-bar-h` 56 px, `--mg-dock-w` 348 px, `--mg-read-w` 34 rem, `--mg-note-w` 37 rem (a note's
+page), `--mg-tap` 44 px, z-levels
 `--mg-z-stage/chrome/sheet/banner`. **Motion**: § 5.
 
 `shell.css` re-points the old `--bn-*` tokens of `app.css` at these, so every existing tile and
@@ -257,6 +259,12 @@ memglow.last(name)
 memglow.stage                   // set by app.js before "graph:ready" (null until then):
   .open(id, aim = true, diffId?)  .close()  .node(id)  .nodes()
   .themeOf(node)  .themeName(themeId)  .themeColor(themeId)  .background()  .reduced
+  .search()                       // the command palette (wide) or the folded field (phone), focused
+  .settings(open = true)          // opens Settings; settings(false) closes them
+  .recenter()                     // the whole memory in view again
+  .screen(id) → { x, y, free } | null     // a note's place on the stage, CSS px from its top left;
+                                          // free = the width a note's page leaves uncovered
+  .locate(id) → { x, y, visible } | null  // the same place, and whether one can see it
 memglow.motion  .reduced()  .ms("--mg-d-3")  .play(el, "mg-enter")  .stagger(parent)
                 .countTo(el, n, format)  .flip(els, change)
 memglow.theme   .get()  .set("light" | "dark")  .toggle()
@@ -272,10 +280,12 @@ memglow.t(key, params, enFallback)    memglow.ago(then, now) → { key, n }
 | `change` | app.js, a note added / changed / removed on disk | `{ type, id, node }` |
 | `stream` | app.js | `{ open, closed? }` — the live connection |
 | `stage:background` | app.js, the Background setting | `{ mode, light }` |
-| `theme` | core.js, just before the reload | `{ theme }` |
+| `theme` | core.js, once `<html data-theme>` is set — the stage re-derives its colours in the same call | `{ theme, live: true }` |
 
 Body classes kept by core.js / phone.js: `mg-ready` (graph in), `mg-note-open`, `mg-phone`.
 Class on `<html>`: `data-theme="light|dark"` (always resolved on the viewer by `boot.js`).
+One CSS hook set by the stage on `.mem-stage`: `--stage-page-w`, the width of the stage an open
+note's page covers (0 px without one) — the palette and the live toast keep clear of it.
 
 An area that needs something new from another area **adds an event or a `memglow.stage`
 method in the owner's file through that owner** — it does not reach into the DOM of another area.
@@ -447,3 +457,23 @@ phone's dock is a card in the flow, not a sheet (phone); the dock is quiet when 
   the phone and reduced motion before closing a change (lessons of the six journals).
 - French says "tu". Product names are never translated. Eight languages or none.
 - Never kill by name; never push or deploy; no stars.
+
+## 12. Integration (0.7.8)
+
+The five areas were merged and walked as one product. What changed in the shared files, and why:
+
+- **`core.js`** — `memglow.theme.set` switches in place (attribute, browser bar, button, then the
+  `theme` event inside a view transition); `app.js` no longer replaces the method, it listens.
+  The `.mg-leaving` fade of `shell.css` is gone with the reload.
+- **`app.js`** — the camera's view offset is measured from what the note's page really covers of
+  the stage (`pageSurScene`: at ≥ 1100 px the page is fixed on the window's right edge, over the
+  dock first); `memglow.stage` gained `search`, `settings`, `recenter`, `locate`.
+- **`shell.css`** — while a note is read on a wide screen the dock, which lies under the page, is
+  taken out of the tab order and the accessibility tree; events still reach the reader through
+  the bar's sentence and the toast at the foot of the free scene. On a phone the bar's sentence
+  takes two lines instead of being cut.
+- **`tokens.css`** — `--mg-ok-soft`, `--mg-note-w`, `--mg-th-wash-mix` / `--th-wash`.
+- **`server.js` / `lib/memory.js`** — `GET /api/note/<id>` sends `part_of` (the declared hub, when it
+  names a note that exists); a description written over several lines is read whole;
+  `GET /api/titles` (`{ notes: [{ id, label, theme }] }`, same guard as the graph) is what the panel
+  asks instead of the whole graph.

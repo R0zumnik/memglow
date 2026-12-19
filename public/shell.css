@@ -24,10 +24,7 @@ body.mg-shell {
   background: var(--mg-bg); color: var(--mg-ink);
   font: var(--mg-t-sm)/var(--mg-lh-body) var(--mg-f-body);
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
-  transition: opacity var(--mg-d-2) var(--mg-e-out);
 }
-/* The theme is switched by a reload (the stage picks its colours once): the page breathes out first. */
-.mg-leaving body.mg-shell { opacity: 0; }
 .mg-shell ::selection { background: var(--mg-accent-soft); color: var(--mg-ink); }
 .mg-shell a { color: var(--mg-accent-ink); text-underline-offset: 3px; }
 .mg-shell .mg-wrap { max-width: none; margin: 0; padding: 0; }
@@ -139,6 +136,13 @@ body.mg-shell {
   .mg-sheets > * { scroll-margin-top: 100vh; }
   .mg-below { grid-area: below; padding: var(--mg-s-7) max(var(--mg-s-5), calc((100% - 1180px) / 2)); }
 }
+/* A note is read on a wide screen: its page is fixed on the window's right edge (note.css, same
+   query) and lies over the dock. What is under a page is not there for a keyboard or a screen
+   reader either; an event still reaches the reader by the bar's sentence and the toast. */
+@media (min-width: 1100px) and (min-height: 501px), (min-width: 1100px) and (orientation: portrait) {
+  .mg-dock { transition: opacity var(--mg-d-2) var(--mg-e-out); }
+  .mg-note-open .mg-dock { opacity: 0; visibility: hidden; transition: opacity var(--mg-d-2) var(--mg-e-out), visibility 0s linear var(--mg-d-3); }
+}
 @media (max-width: 1099.98px) {
   .mg-sheets { padding: var(--mg-s-4) var(--mg-s-4) 0; }
   .mg-sheets:not(:has(> :not([hidden]))) { display: none; }
@@ -159,6 +163,6 @@ body.mg-shell {
 .mg-page-in { animation: mg-page-in var(--mg-d-3) var(--mg-e-out) both; }
 .mg-sheet-in { animation: mg-sheet-in var(--mg-d-3) var(--mg-e-out) both; }
 @media (prefers-reduced-motion: reduce) {
-  body.mg-shell, .mg-shell .bn-btn { transition: none; }
+  body.mg-shell, .mg-shell .bn-btn, .mg-dock, .mg-note-open .mg-dock { transition: none; }
   .mg-brand__dot, .mg-enter, .mg-beat, .mg-flash, .mg-page-in, .mg-sheet-in { animation: none; }
 }

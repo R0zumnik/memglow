@@ -957,6 +957,15 @@ function decalageVue(largeurScene, largeurPage, compact) {
   if (largeurPage > largeurScene * 0.72) return 0;
   return Math.round(largeurPage / 2);
 }
+/** The width (px) of the stage that a note's page covers. `scene` = the stage's box ({ left,
+    right }); the page is `largeurPage` wide and sits against the stage's right edge — or, when it
+    is fixed to the window (`largeurFenetre` > 0), against the window's right edge, where a dock may
+    lie between the two. Never negative, never more than the page. Pure. */
+function pageSurScene(scene, largeurPage, largeurFenetre) {
+  if (!scene || !(largeurPage > 0)) return 0;
+  if (!(largeurFenetre > 0)) return largeurPage;
+  return Math.max(0, Math.min(largeurPage, Math.round(scene.right - (largeurFenetre - largeurPage))));
+}
 /** The row a key moves to in the palette's list: -1 = none yet. Wraps at both ends. Pure. */
 function rangPalette(actuel, touche, nb) {
   if (!(nb > 0)) return -1;
@@ -1498,7 +1507,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, basAstuce, distanceVisee, VISEE_DISTANCE, liensMontres, LIENS_PLIES, lignesNote, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
-  margeEffective, FONDS, fondValide, PLAQUE_NOM, ENCRE_NOM, fondPourTheme, decalageVue, rangPalette, touchePalette, notesRecentes, souffleLueur, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
+  margeEffective, FONDS, fondValide, PLAQUE_NOM, ENCRE_NOM, fondPourTheme, decalageVue, pageSurScene, rangPalette, touchePalette, notesRecentes, souffleLueur, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN, NOM_CIBLE_H, NOM_CIBLE_PX, echelleAnneau, ANNEAU_PX, ANNEAU_PX_PLUS,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
   JOURNAL_ACTION_KEYS, SOURCE_LABELS, SOURCE_TRANSLATED_KEYS, CHANNEL_LABELS, CHANNEL_TRANSLATED_KEYS, formatJournalLine, VIEW_SETTINGS, settingsToLocal, settingsFromLocal,
@@ -2286,7 +2295,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     decalage.pose = px;
   }
   function viserDecalage() {
-    var page = panneau && !panneau.hidden ? panneau.offsetWidth : 0;
+    // What the page covers OF THE STAGE: on a wide screen the page is fixed on the window's right
+    // edge, over the dock, so only part of its width lies on the scene (note.css). Measured from
+    // the layout (offsetWidth, the stage's box), never from a rectangle a transition is moving.
+    var page = panneau && !panneau.hidden ? pageSurScene(el.getBoundingClientRect(), panneau.offsetWidth, getComputedStyle(panneau).position === "fixed" ? window.innerWidth : 0) : 0;
     var vers = decalageVue(el.clientWidth || 0, page, compact());
     if (scene) scene.style.setProperty("--stage-page-w", (vers ? page : 0) + "px");
     if (vers === decalage.vers && decalage.pose === decalage.px) return;
@@ -3280,7 +3292,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     choixFond.value = modeFond;
     choixFond.addEventListener("change", function() {
       // "Light" is the paper theme, any other preset the ink one: core.js hears the event and sets
-      // the page's theme (memglow.theme.set — taken over below, so nothing reloads). Every colour
+      // the page's theme (memglow.theme.set, which switches in place — nothing reloads). Every colour
       // of the scene is then re-derived in place (changerMatiere).
       modeFond = fondValide(choixFond.value);
       garderReglage("fond", modeFond);
@@ -3317,42 +3329,16 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     }
     passeReduite();
   }
-  /* The theme switch without a reload. core.js (frozen foundation) saves the choice and reloads
-     the page because the stage used to pick its colours once; the stage now re-derives them, so it
-     takes `memglow.theme.set` over: same contract (the key, the "theme" event, the attribute on
-     <html>), no reload. Where the browser can, the two materials cross-fade (a view transition —
-     never under reduced motion). */
-  if (BUS && BUS.theme) {
-    var racine = document.documentElement;
-    var poserTheme = function(t) {
-      racine.setAttribute("data-theme", t);
-      modeFond = fondPourTheme(t, lireReglage("fond", "profond"));
+  /* The theme switch without a reload. core.js (memglow.theme.set) saves the choice, sets the
+     attribute on <html> and says "theme" on the bus — inside a view transition where the browser
+     can, so the two materials cross-fade; the stage answers in the same call by re-deriving its
+     colours for the page's new material. */
+  if (BUS && typeof BUS.on === "function") {
+    BUS.on("theme", function(d) {
+      if (!d || !d.live) return;
+      modeFond = fondPourTheme(d.theme, lireReglage("fond", "profond"));
       changerMatiere();
-      try {
-        var meta = document.querySelector('meta[name="theme-color"]');
-        var bg = getComputedStyle(racine).getPropertyValue("--mg-bg").trim();
-        if (meta && bg) meta.setAttribute("content", bg);
-        var bt = document.getElementById("mg-theme-toggle");
-        if (bt) bt.setAttribute("aria-pressed", t === "light" ? "true" : "false");
-      } catch (e) { /* the bar's colour and the button's state are a courtesy */ }
-    };
-    BUS.theme.set = function(t) {
-      t = t === "light" ? "light" : "dark";
-      if (t === BUS.theme.get()) return;
-      try { localStorage.setItem("memglow.panel.theme", t); } catch (e) { /* kept until the next load only */ }
-      emettre("theme", { theme: t, live: true });
-      if (!reduit && typeof document.startViewTransition === "function") {
-        try {
-          // The change is made inside the callback, at once: a slow renderer can never time the
-          // transition out half done. Its three promises may reject (skipped, aborted): the theme is
-          // already set, there is nothing to report.
-          var vt = document.startViewTransition(function() { poserTheme(t); });
-          [vt && vt.ready, vt && vt.finished, vt && vt.updateCallbackDone].forEach(function(p) { if (p && p.catch) p.catch(function() { /* skipped or aborted: the theme is already set */ }); });
-          return;
-        } catch (e) { /* no transition: the change is made at once, below */ }
-      }
-      poserTheme(t);
-    };
+    });
   }
   try {
     dessinerFond();
@@ -4041,12 +4027,33 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         themeColor: function(id) { return COULEUR[id] || COULEUR.other; },
         background: function() { return modeFond; },
         // Where a note is on the stage, in CSS px from the stage's top left corner (null when unknown).
+        // `free` = the width of the stage a note's page leaves uncovered.
         screen: function(id) {
           var n = parId[id];
           if (!n || typeof n.x !== "number" || !graphe.graph2ScreenCoords) return null;
           var p = graphe.graph2ScreenCoords(n.x, n.y, n.z);
           return { x: p.x, y: p.y, free: (el.clientWidth || 0) - (decalage.vers ? decalage.vers * 2 : 0) };
         },
+        // The same place, with whether one can see it: inside the stage and not under a note's page.
+        locate: function(id) {
+          var p = BUS.stage.screen(id);
+          if (!p) return null;
+          return { x: p.x, y: p.y, visible: p.x >= 0 && p.y >= 0 && p.x <= p.free && p.y <= (el.clientHeight || 0) };
+        },
+        // Opens the search: the command palette on a wide screen, the folded field on a phone.
+        search: function() {
+          if (!compact()) { ouvrirPalette(); return; }
+          if (plierCherche && !plierCherche.isOpen()) plierCherche.open();
+          else if (champCherche) champCherche.focus();
+        },
+        // Opens Settings; settings(false) closes them (and hands the focus back, as their own button does).
+        settings: function(open) {
+          if (!panneauOptions) return;
+          if (open !== false) { panneauOptions.open = true; return; }
+          if (feuille) feuille.close(); else panneauOptions.open = false;
+        },
+        // The whole memory in view again.
+        recenter: recentrer,
         reduced: !!reduit
       };
       emettre("graph:ready", { notes: g.nodes.length, links: g.links.length });

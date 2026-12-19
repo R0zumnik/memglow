@@ -399,7 +399,7 @@ function noteReadMinutes(body) {
 
 /**
  * Who a note belongs to, from what the server sends (links and text):
- *   hub         the summary note this one is a part of — said near its top ("Up: [[hub]]",
+ *   hub         the summary note this one is a part of — declared (`part_of`), or said near its top ("Up: [[hub]]",
  *               "Part of [[hub]]", "Summary: [[hub]]", "Split … from [[hub]]"), or, failing that,
  *               a note it links to, that links back, and whose name starts its own ("x" for "x-core");
  *   parts       the notes listed under a "Parts" title, and the linked notes named after this one;
@@ -415,6 +415,8 @@ function noteRelations(note) {
     for (var b = 0; b < all.length; b++) if (noteSlug(all[b]) === slug) return all[b];
     return null;
   }
+  // What the note declares itself (frontmatter `part_of`, resolved by the server) comes first.
+  if (note && note.part_of && String(note.part_of) !== id) hub = String(note.part_of);
   for (k = 0; k < lines.length && k < 12 && !hub; k++) {
     m = /^\s*(?:>\s*)?[*_]{0,2}(?:Up|Part of|Summary|Hub|Parent)\b[^\[\n]{0,48}\[\[([^\[\]|\n]+)/i.exec(lines[k]) ||
       /^\s*(?:>\s*)?[*_]{0,2}Split\b[^\[\n]{0,64}\bfrom\s+\[\[([^\[\]|\n]+)/i.exec(lines[k]);
