@@ -653,3 +653,25 @@ test("note panel: the note's titles, quotes and code blocks get their weight; th
   assert.match(css, /\.mem-corps__h \{ font-weight: 700; color: #FFFFFF; \}/);
   assert.match(css, /\.mem-corps__quote \{ color: var\(--bn-ink-dim\); \}/);
 });
+
+test("calm graph: a resting thread wears its theme, a thread across themes waits for its note, a hovered note's threads come forward", () => {
+  // ecrireNappe: the optional tint replaces the shared colour, thread by thread.
+  const pos = new Float32Array(12), col = new Float32Array(16);
+  const liens = [{ al: 0.5, t: [0.1, 0.2, 0.3] }, { al: 0.5, t: null }];
+  const bouts = () => [{ x: 0, y: 0, z: 0 }, { x: 1, y: 1, z: 1 }];
+  assert.strictEqual(M.ecrireNappe(pos, col, liens, bouts, (l) => l.al, 0.5, 0.6, 0.7, (l) => l.t), 2);
+  assert.deepStrictEqual(Array.from(col.slice(0, 3)).map((x) => +x.toFixed(2)), [0.1, 0.2, 0.3], "tinted");
+  assert.deepStrictEqual(Array.from(col.slice(8, 11)).map((x) => +x.toFixed(2)), [0.5, 0.6, 0.7], "no tint: the shared colour");
+  // filSurvol: a glance — raised, never dimmed, never shown when hidden.
+  assert.strictEqual(M.filSurvol(0.006, true), 0.4);
+  assert.strictEqual(M.filSurvol(0.07, false), 0.07);
+  assert.strictEqual(M.filSurvol(0, true), 0);
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "app.js"), "utf8");
+  const m = /discrets: \{ intra: ([\d.e-]+), inter: ([\d.e-]+), relais: ([\d.e-]+) \}/.exec(src);
+  assert.ok(m, "the subtle preset");
+  assert.ok(+m[2] > 4e-3 && +m[2] <= +m[1] / 8, "across themes: all but invisible at rest, yet still a thread (so its note can light it)");
+  assert.ok(+m[3] <= +m[1], "a sub-theme's fan is no louder than the threads between notes");
+  assert.ok(M.filNoteOuverte(+m[2], "a", true) === 0.4, "the open note's cross-theme threads are drawn clearly");
+  assert.match(src, /else if \(nappe\) fils = Math\.max\(LIENS_PART_CLAIR, densiteLiens\(nappeNb, rayonPx\)\);/, "Light thins with the density too, with a higher floor");
+  assert.match(src, /GRIS_LIEN\.b, teinteFil\);/);
+});

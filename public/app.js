@@ -775,6 +775,17 @@ function densiteLointaine(nb, rayonPx) {
    LIENS_PART_MIN, so the web still shows from afar. A lit link is not concerned; neither is the
    "Light" background (see vivre). Pure. */
 var LIENS_PAR_PX = 3.3, LIENS_PART_MIN = 0.3;
+/* On "Light" the threads are dark ink on a pale ground: thinned as far as on a dark ground they
+   vanish, and the web is what gives the picture its shape there — they keep LIENS_PART_CLAIR at least. */
+var LIENS_PART_CLAIR = 0.6;
+/* A thread between two notes of one theme wears that theme, toned down: TEINTE_FIL of the theme
+   colour over the neutral thread. The eye then reads families of threads, not a grey mat. */
+var TEINTE_FIL = 0.6, TEINTE_FIL_SOMBRE = 0.7;
+/* The thread of a hovered note is drawn clearly (as an open note’s, FIL_NOTE) — the others stay as
+   they are: hovering is a glance, it does not dim the rest. A hidden thread stays hidden. Pure. */
+function filSurvol(alpha, touche) {
+  return touche && alpha > 0 ? Math.max(alpha, FIL_NOTE) : alpha;
+}
 function densiteLiens(nbLiens, rayonPx) {
   if (!(nbLiens > 0) || !(rayonPx > 0)) return 1;
   return Math.max(LIENS_PART_MIN, Math.min(1, rayonPx * LIENS_PAR_PX / nbLiens));
@@ -817,17 +828,18 @@ function niveauLien(o) {
    every link that `alphaDe` gives an opacity (> 0) into two flat arrays — positions (2 points × xyz)
    and colours (2 points × rgba) — for a single line-segments object; a link with opacity 0 (lit,
    hidden, or without positions yet) takes no room. Returns the number of segments written.
-   Pure: `bouts(l)` gives the two ends as [a, b] ({ x, y, z } each) or null. */
-function ecrireNappe(pos, col, liens, bouts, alphaDe, r, g, b) {
+   Pure: `bouts(l)` gives the two ends as [a, b] ({ x, y, z } each) or null. `teinteDe(l)` (optional)
+   gives a thread its own colour as [r, g, b] — the tint of its theme — or nothing for the shared one. */
+function ecrireNappe(pos, col, liens, bouts, alphaDe, r, g, b, teinteDe) {
   var n = 0, max = Math.min(Math.floor(pos.length / 6), Math.floor(col.length / 8));
   for (var i = 0; i < liens.length && n < max; i++) {
     var l = liens[i], al = alphaDe(l);
     if (!(al > 0)) continue;
     var e = bouts(l), p = e && e[0], q = e && e[1];
     if (!p || !q || !isFinite(p.x + p.y + p.z + q.x + q.y + q.z)) continue;
-    var o = n * 6, c = n * 8;
+    var o = n * 6, c = n * 8, k = teinteDe ? teinteDe(l) : null, cr = k ? k[0] : r, cg = k ? k[1] : g, cb = k ? k[2] : b;
     pos[o] = p.x; pos[o + 1] = p.y; pos[o + 2] = p.z; pos[o + 3] = q.x; pos[o + 4] = q.y; pos[o + 5] = q.z;
-    col[c] = col[c + 4] = r; col[c + 1] = col[c + 5] = g; col[c + 2] = col[c + 6] = b; col[c + 3] = col[c + 7] = al;
+    col[c] = col[c + 4] = cr; col[c + 1] = col[c + 5] = cg; col[c + 2] = col[c + 6] = cb; col[c + 3] = col[c + 7] = al;
     n++;
   }
   return n;
@@ -1506,7 +1518,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
-  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, basAstuce, distanceVisee, VISEE_DISTANCE, liensMontres, LIENS_PLIES, lignesNote, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, dureeComete, niveauLien, ecrireNappe, creerCollision,
+  rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, basAstuce, distanceVisee, VISEE_DISTANCE, liensMontres, LIENS_PLIES, lignesNote, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, filSurvol, LIENS_PART_CLAIR, TEINTE_FIL, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, PLAQUE_NOM, ENCRE_NOM, fondPourTheme, decalageVue, pageSurScene, rangPalette, touchePalette, notesRecentes, souffleLueur, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN, NOM_CIBLE_H, NOM_CIBLE_PX, echelleAnneau, ANNEAU_PX, ANNEAU_PX_PLUS,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
@@ -2177,6 +2189,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
           // threads were given at load): dark threads on a pale ground do not pile up into a
           // white mat, and thinned they vanish — the web is what gives the picture its shape there.
           if (nappe && !estClair) fils = densiteLiens(nappeNb, rayonPx);
+          else if (nappe) fils = Math.max(LIENS_PART_CLAIR, densiteLiens(nappeNb, rayonPx));
         }
       }
       if (nappe && Math.abs(nappe.material.opacity - fils) > 0.01) nappe.material.opacity = fils;
@@ -2439,7 +2452,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   var REPOS_LIENS = {
     // Hidden = really nothing at rest (no stubs around the relay bubbles).
     masques: { intra: 0, inter: 0, relais: 0 },
-    discrets: { intra: 0.07, inter: 0.025, relais: 0.14 },
+    // Subtle (the default) is calm: the threads inside a theme, thin and tinted (teinteFil); a
+    // thread ACROSS themes all but invisible at rest — it shows when its note is hovered or open
+    // (filSurvol, filNoteOuverte) or when a signal runs on it; the fans of a sub-theme no louder
+    // than the threads between notes (0.14 made them the loudest lines of the picture).
+    discrets: { intra: 0.07, inter: 6e-3, relais: 0.06 },
     visibles: { intra: 0.3, inter: 0.15, relais: 0.2 }
   };
   var modeLiens = lireReglage("liens", "discrets");
@@ -2511,7 +2528,21 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (!(l.__nappe > 0) || !l.__lineObj || !l.__lineObj.parent) return 0;
     var a = noeudDe(l.source), b = noeudDe(l.target);
     if (!a || !b || !visible(themeDe(a)) || !visible(themeDe(b))) return 0;
-    return filNoteOuverte(l.__nappe, noteOuverte, a.id === noteOuverte || b.id === noteOuverte);
+    var al = filNoteOuverte(l.__nappe, noteOuverte, a.id === noteOuverte || b.id === noteOuverte);
+    return survol ? filSurvol(al, a === survol || b === survol) : al;
+  }
+  // The tint of a resting thread: its theme when both ends share it, the neutral thread otherwise.
+  var teintesFil = {};
+  function teinteFil(l) {
+    var a = noeudDe(l.source), b = noeudDe(l.target), th = a && b ? themeDe(a) : "";
+    if (!th || th === "index" || themeDe(b) !== th) return null;
+    if (!teintesFil[th]) {
+      var c = GRIS_LIEN.clone().lerp(new THREE.Color(COULEUR[th] || COULEUR.autre), TEINTE_FIL);
+      // On a dark ground a saturated thread glows more than the neutral one did: toned down, so the tint costs no extra ink.
+      if (!estClair) c.multiplyScalar(TEINTE_FIL_SOMBRE);
+      teintesFil[th] = [c.r, c.g, c.b];
+    }
+    return teintesFil[th];
   }
   function majNappe(liste, t) {
     if (!graphe) return;
@@ -2535,7 +2566,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         graphe.scene().add(nappe);
       }
     }
-    var n = ecrireNappe(nappePos.array, nappeCol.array, liste, boutsLien, alphaNappe, GRIS_LIEN.r, GRIS_LIEN.g, GRIS_LIEN.b);
+    var n = ecrireNappe(nappePos.array, nappeCol.array, liste, boutsLien, alphaNappe, GRIS_LIEN.r, GRIS_LIEN.g, GRIS_LIEN.b, teinteFil);
     nappe.geometry.setDrawRange(0, n * 2);
     nappeNb = n;
     nappe.visible = n > 0;
@@ -2944,6 +2975,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       }
       finSimulation();
     }).onNodeHover(function(n) {
+      if ((n || null) !== survol) nappeSale = true; // its threads come forward, the previous one’s step back (filSurvol)
       survol = n || null;
       // Over a bubble the library shows the pointing hand; elsewhere the stage shows the open
       // hand (app.css): the view can be taken and turned.
@@ -3322,6 +3354,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       GRIS_LIEN.set(teinteLisible("#A9C9BF", estClair));
       Object.keys(couleursCible).forEach(function(k) { couleursCible[k].set(CIBLE_COULEUR_ACTIVE[k]); });
       couleursComete = {};
+      teintesFil = {};
       if (donnees) donnees.links.concat(liensRelaisVue).forEach(function(l) {
         if (l.__mat) l.__mat.color.copy(GRIS_LIEN);
         l.__repos = -1;
