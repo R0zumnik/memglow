@@ -680,8 +680,7 @@ function costStructure(s, T) {
   if (c.missingHubLines) rows.push(T("struct.missingHubLines", { n: c.missingHubLines }));
   var list = '<ul class="mg-cost__list mg-cost__list--compact">' + rows.map(function (r) { return '<li>' + costEsc(r) + '</li>'; }).join("") + '</ul>';
   var btns = costAssistant
-    ? '<div class="mg-arch__btns"><button type="button" class="bn-btn mg-cost__copy" data-tidy="1">' + costEsc(T("struct.doIt")) + '</button>' +
-      costActions(T, "", 'data-tidy-ai="1"', costProviderName(T, costProvider)) + '</div>'
+    ? '<div class="mg-arch__btns"><button type="button" class="bn-btn mg-cost__copy" data-tidy="1">' + costEsc(T("struct.doIt")) + '</button></div>'
     : "";
   return list + btns;
 }
@@ -979,9 +978,9 @@ if (typeof module !== "undefined" && module.exports) module.exports.costOnEvent 
       try { document.dispatchEvent(new CustomEvent("memglow:archive", { detail: { sections: keys, ai: arch.hasAttribute("data-archive-ai") } })); } catch (e3) { /* old browser */ }
       return;
     }
-    var tidy = t.closest && t.closest("[data-tidy],[data-tidy-ai]");
+    var tidy = t.closest && t.closest("[data-tidy]");
     if (tidy) {
-      try { document.dispatchEvent(new CustomEvent("memglow:tidy", { detail: { ai: tidy.hasAttribute("data-tidy-ai") } })); } catch (e4) { /* old browser */ }
+      try { document.dispatchEvent(new CustomEvent("memglow:tidy", { detail: {} })); } catch (e4) { /* old browser */ }
       return;
     }
     var itrim = t.closest && t.closest("[data-index-trim]");

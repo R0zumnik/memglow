@@ -165,10 +165,12 @@ Undo as a split (Undo puts a moved note back in its old place).
 only when it says so (`part_of:` in its frontmatter — memglow's own splits write it — or a header
 line such as *Split on … from [[summary]]*, *Part of … [[summary]]*, *Up: [[summary]]*), or when
 the structure leaves no doubt (same folder, linked both ways, cited by nobody else). Notes that
-merely link to each other are never treated as parts. Index lines that point to a part, pure
-"Siblings:" lines and missing links back are fixed without the AI; only ambiguous links inside a
-sentence are sent to it, and it may only answer keep or remove for each — memglow then removes
-just that `[[link]]`, nothing else. Never deletes a note. Same diff, backup and Undo as a split.
+merely link to each other are never treated as parts. Tidy never calls the AI and never loses
+text: an index line that points to a part goes only once its description sits on the summary's
+line for that part; a line that is nothing but a list of links to sibling notes loses those
+links; missing links back are added. A link inside a sentence is never touched. Before showing
+the diff, memglow checks that every word of every changed line is still there, and refuses the
+proposal otherwise. Never deletes a note. Same diff, backup and Undo as a split.
 
 With **basic-memory**, memglow writes the Markdown files directly; basic-memory re-indexes changed
 files on its own (its sync watches the folder). New notes have no `permalink` until basic-memory

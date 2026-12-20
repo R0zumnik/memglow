@@ -109,7 +109,7 @@ test("tidy: deterministic fixes alone (ai: false) need no provider call", async 
     // (missing hub line added) and project-x-orphan.md (missing uplink added) — but NOT
     // project-x-infra.md, whose only finding is the ambiguous cross-link, untouched without AI.
     assert.deepStrictEqual(rels, ["index.md", "project-x-api.md", "project-x-orphan.md", "project-x.md"].sort());
-    assert.match(p.json.job.notes, /ambiguous cross-link/);
+    assert.match(p.json.job.notes, /cross-link\(s\) inside sentences left untouched/);
 
     const c = await post(s, "confirm", { job: p.json.job.id });
     assert.strictEqual(c.status, 200);
@@ -144,37 +144,25 @@ test("tidy: deterministic fixes alone (ai: false) need no provider call", async 
   } finally { s.server.close(); }
 });
 
-test("tidy: an ambiguous cross-link is only touched after AI review (fake claude, mode 'tidy')", async () => {
-  const s = await start({ fake: true, mode: "tidy" });
+test("tidy: no AI call, ever — a request with ai: true runs the same deterministic tidy and spends no tokens", async () => {
+  // A provider IS available (the fake claude, mode "tidy", would ask to remove a link from the
+  // prose line): it is not run. A job that asks an AI answers "running"; this one is done at once.
+  const fakeDir = makeFake("tidy");
+  const dir = hubSpokeMemory();
+  const config = loadConfig({ MEMORY_DIR: dir, MEMGLOW_DATA_DIR: tmp("memglow-tidy-data-"), MEMGLOW_ASSISTANT: "1" }, os.tmpdir());
+  const server = createServer(config, createMemory({ dir, config, pollMs: 500 }), { assistantEnv: { PATH: fakeDir, HOME: os.tmpdir() } });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const t = { port: server.address().port };
   try {
-    const p = await post(s, "propose", { kind: "tidy", ai: true, provider: "claude-code" });
+    const p = await post(t, "propose", { kind: "tidy", ai: true, provider: "claude-code" });
     assert.strictEqual(p.status, 200, p.body);
-    const st = await settle(s);
-    assert.strictEqual(st.job.state, "proposed", JSON.stringify(st));
-    const rels = st.job.files.map((f) => f.rel);
-    assert.ok(rels.includes("project-x-infra.md"), "the ambiguous line's note is now part of the proposal");
-
-    const c = await post(s, "confirm", { job: st.job.id });
-    const a = await post(s, "apply", { job: st.job.id, token: c.json.token });
-    assert.strictEqual(a.status, 200, a.body);
-
-    // fake-claude (mode "tidy") removes the FIRST candidate link of every ambiguous line.
-    const infra = read(s.dir, "project-x-infra");
-    assert.ok(!infra.includes("[[project-x-orphan]]"), "the link the AI chose to remove is gone");
-    assert.ok(infra.includes("[[project-x-unlisted]]"), "the link the AI chose to keep stays");
-    assert.ok(infra.includes("the deploy pipeline reuses the same cluster"), "the rest of the sentence is untouched");
-  } finally { s.server.close(); }
-});
-
-test("tidy: a bad AI answer (unknown id) is refused, nothing written", async () => {
-  const s = await start({ fake: true, mode: "tidy-bad" });
-  try {
-    const p = await post(s, "propose", { kind: "tidy", ai: true, provider: "claude-code" });
-    const st = await settle(s);
-    assert.strictEqual(st.job.state, "invalid", JSON.stringify(st));
-    assert.ok(st.job.errors.some((e) => /unknown id/.test(e)));
-    assert.ok(read(s.dir, "project-x-infra").includes("[[project-x-orphan]]"), "nothing was written");
-  } finally { s.server.close(); }
+    assert.strictEqual(p.json.job.state, "proposed", "finished in the same call: nothing was asked");
+    assert.strictEqual(p.json.job.provider, "");
+    assert.ok(!p.json.job.files.some((f) => f.rel === "project-x-infra.md"), "a prose line is never part of the proposal");
+    assert.match(p.json.job.notes, /1 cross-link\(s\) inside sentences left untouched/);
+    assert.strictEqual(p.json.job.chars, 0);
+    assert.strictEqual(read(dir, "project-x-infra"), fs.readFileSync(path.join(hubSpokeMemory(), "project-x-infra.md"), "utf8"));
+  } finally { server.close(); }
 });
 
 test("tidy: a memory that already follows hub and spoke has nothing to tidy", async () => {
@@ -242,7 +230,7 @@ test("costStructure: counts, pure-removal note, 'Tidy' buttons only when the ass
   assert.ok(!html.includes("data-tidy"), "no action buttons without the assistant");
   cost.setAssistant(true, "Claude Code");
   html = cost.costStructure({ counts }, undefined);
-  assert.ok(html.includes('data-tidy="1"') && html.includes('data-tidy-ai="1"') && html.includes("Do it with Claude Code"));
+  assert.ok(html.includes('data-tidy="1"') && !html.includes("data-tidy-ai") && !html.includes("Do it with Claude Code"), "one button, no AI variant");
   cost.setAssistant(false);
   // Nothing to tidy: the empty message, no list, no buttons.
   const clean = { hubs: 2, indexRedundant: 0, siblingLines: 0, pureSiblingLines: 0, missingUplinks: 0, missingHubLines: 0 };
@@ -257,4 +245,164 @@ test("aiRenderJob: a 'tidy' job gets its own title and checked-message, not the 
   assert.ok(proposed.includes("only the targeted lines changed"));
   const running = ai.aiRenderJob({ id: "j", kind: "tidy", state: "running", note: { label: "memory structure" }, chars: 0 }, "Claude Code");
   assert.ok(running.includes("Tidy <strong>memory structure"));
+});
+
+// ---- zero loss (2026-12-20 incident): a tidy approved in the viewer removed 12 index lines WITH
+// their hook text, and stripped sibling links out of sentences, leaving "Related:,,". ----
+
+const tidyLib = require("../lib/assistant/tidy");
+
+/** A memory shaped like the incident: an index with hooks on parts, a hub with "## Parts". */
+function incidentMemory(over = {}) {
+  const dir = tmp("memglow-tidy-loss-");
+  const files = {
+    MEMORY: ["# Memory index", "- [[proj]] — the project hub", "- [[proj-part-1]] — wiring diagram of the garage heater", "- [[proj-part-2]] — second half",
+      "- [[proj-part-3]] — quotes from the plumber, March", "- [[alone]] — a note on its own"].join("\n") + "\n",
+    proj: ["Hub summary.", "", "## Parts", "- [[proj-part-1]] — first half", "- [[proj-part-2]] — second half", "- [[proj-part-3]]", "", "## Notes", "Free text."].join("\n") + "\n",
+    "proj-part-1": "---\npart_of: proj\n---\nUp: [[proj]]\n\nRelated: [[proj-part-2]], [[proj-part-3]], [[proj-part-4]]\n\nBody one.\n",
+    "proj-part-2": "---\npart_of: proj\n---\nUp: [[proj]]\n\nThe valve from [[proj-part-1]] feeds the pump in [[proj-part-3]], which matters here.\n",
+    "proj-part-3": "---\npart_of: proj\n---\nUp: [[proj]]\n\nSee also: [[proj-part-1]], [[alone]], [[proj-part-2]] and [[proj-part-4]].\n",
+    "proj-part-4": "---\npart_of: proj\n---\nUp: [[proj]]\n\nRelated: [[proj-part-1]], [[proj-part-2]] (both superseded by the 2026 rewrite)\n",
+    alone: "A note on its own.\n",
+    ...over,
+  };
+  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name + ".md"), text);
+  const notes = Object.keys(files).map((id) => ({ id, label: id, rel: id + ".md" }));
+  return { dir, notes };
+}
+function runPlan(mem, decide) {
+  const built = tidyLib.plan({ memoryDir: mem.dir, notes: mem.notes, indexId: "MEMORY" });
+  const warnings = decide ? tidyLib.applyDecisions(built.edits, built.ambiguous, decide(built.ambiguous)) : [];
+  const files = tidyLib.filesFromEdits(built.edits);
+  const after = (id) => { const f = files.find((x) => x.rel === id + ".md"); return f ? f.after : null; };
+  return { built, files, after, warnings, lost: tidyLib.checkZeroLoss(files, built.edits) };
+}
+const NO_DANGLING = /,\s*,|:\s*,|,\s*$|:\s*$/m;
+
+test("tidy zero loss: an index line's hook moves to the hub's '## Parts' bullet, never dropped", () => {
+  const r = runPlan(incidentMemory());
+  const index = r.after("MEMORY"), hub = r.after("proj");
+  assert.ok(!/proj-part-[123]/.test(index), "the three redundant index lines are gone");
+  assert.ok(index.includes("- [[proj]] — the project hub") && index.includes("- [[alone]] — a note on its own"));
+  // a hook the bullet lacked is appended after the one it had
+  assert.ok(hub.includes("- [[proj-part-1]] — first half — wiring diagram of the garage heater"), hub);
+  // a hook the bullet already carries is not written twice
+  assert.ok(hub.includes("- [[proj-part-2]] — second half\n"), hub);
+  // a bare bullet receives the hook
+  assert.ok(hub.includes("- [[proj-part-3]] — quotes from the plumber, March"), hub);
+  assert.ok(hub.includes("## Notes\nFree text."), "the rest of the hub is untouched");
+  assert.deepStrictEqual(r.lost, []);
+});
+
+test("tidy zero loss: with no hub line to receive the hook, the index line is kept", () => {
+  const r = runPlan(incidentMemory({ proj: "Hub summary. It builds on [[proj-part-1]], [[proj-part-2]], [[proj-part-3]] and [[proj-part-4]].\n" }));
+  assert.strictEqual(r.after("MEMORY"), null, "the index is not touched at all");
+  assert.strictEqual(r.built.warnings.filter((w) => /was kept/.test(w)).length, 3);
+  assert.deepStrictEqual(r.lost, []);
+});
+
+test("tidy zero loss: a hub line added by tidy itself carries the index hook", () => {
+  const mem = incidentMemory({ proj: "Hub summary.\n\n## Parts\n- [[proj-part-2]] — second half\n- [[proj-part-3]]\n- [[proj-part-4]]\n" });
+  const r = runPlan(mem);
+  assert.ok(!r.after("MEMORY").includes("proj-part-1"));
+  assert.ok(r.after("proj").includes("- [[proj-part-1]]: proj-part-1 — wiring diagram of the garage heater"), r.after("proj"));
+  assert.deepStrictEqual(r.lost, []);
+});
+
+test("tidy zero loss: an index entry that is not a plain one-line bullet is left as is", () => {
+  const MEMORY = ["# Memory index", "- [[proj]] — the project hub", "- [[proj-part-1]] — wiring", "  - a detail kept under it", "The heater story is told in [[proj-part-2]] at length."].join("\n") + "\n";
+  const r = runPlan(incidentMemory({ MEMORY }));
+  assert.strictEqual(r.after("MEMORY"), null);
+});
+
+test("tidy zero loss: 'Related: [[a]], [[b]], [[c]]' with only siblings goes as a whole line", () => {
+  const r = runPlan(incidentMemory());
+  assert.strictEqual(r.after("proj-part-1"), "---\npart_of: proj\n---\nUp: [[proj]]\n\nBody one.\n");
+});
+
+test("tidy zero loss: a link list keeps its other links, cleanly re-joined", () => {
+  const r = runPlan(incidentMemory());
+  assert.ok(r.after("proj-part-3").includes("\nSee also: [[alone]].\n"), r.after("proj-part-3"));
+  assert.deepStrictEqual(tidyLib.removeListLinks("Related: [[a]], [[b]], [[c]]", ["a", "b", "c"]), { action: "remove" });
+  assert.deepStrictEqual(tidyLib.removeListLinks("Related: [[a]], [[b]], [[c]]", ["b"]), { action: "edit", text: "Related: [[a]], [[c]]" });
+  assert.deepStrictEqual(tidyLib.removeListLinks("Related: [[a]], [[b]], [[c]]", ["a", "c"]), { action: "edit", text: "Related: [[b]]" });
+  assert.deepStrictEqual(tidyLib.removeListLinks("- [[a]], [[b|B]] and [[c]].", ["c"]), { action: "edit", text: "- [[a]], [[b|B]]." });
+  for (const drop of [["a"], ["b"], ["c"], ["a", "b"], ["b", "c"], ["a", "c"]]) {
+    const out = tidyLib.removeListLinks("Related: [[a]], [[b]], [[c]]", drop);
+    assert.ok(!NO_DANGLING.test(out.text), out.text);
+  }
+});
+
+test("tidy zero loss: a line holding prose is never edited, with or without the AI's say", () => {
+  const removeAll = (ambiguous) => new Map(ambiguous.map((c) => [c.id, new Set(c.links)]));
+  for (const decide of [null, removeAll]) {
+    const r = runPlan(incidentMemory(), decide);
+    assert.strictEqual(r.after("proj-part-2"), null, "sibling links inside a sentence stay");
+    assert.strictEqual(r.after("proj-part-4"), null, "mixed prose ('Related: … (both superseded …)') stays");
+    for (const f of r.files) assert.ok(!NO_DANGLING.test(f.after.replace(/^---[\s\S]*?---\n/, "")), f.rel + ": " + f.after);
+    assert.deepStrictEqual(r.lost, []);
+    if (decide) assert.strictEqual(r.warnings.length, 2);
+  }
+  assert.deepStrictEqual(tidyLib.removeListLinks("The valve from [[a]] feeds [[b]].", ["a", "b"]), { action: "keep" });
+  assert.deepStrictEqual(tidyLib.removeListLinks("Related: [[a]], [[b]] (both superseded)", ["a", "b"]), { action: "keep" });
+});
+
+test("tidy zero loss: the hard check refuses a result that drops words, and names them", () => {
+  const before = "# Index\n- [[proj]] — hub\n- [[proj-part-1]] — wiring diagram of the garage heater\n";
+  const lost = tidyLib.checkZeroLoss([{ rel: "MEMORY.md", before, after: "# Index\n- [[proj]] — hub\n" }], new Map());
+  assert.strictEqual(lost.length, 1);
+  assert.strictEqual(lost[0].code, "tidyZeroLoss");
+  assert.strictEqual(lost[0].params.rel, "MEMORY.md");
+  assert.strictEqual(lost[0].params.n, 6);
+  assert.match(lost[0].params.words, /wiring, diagram/);
+  assert.match(lost[0].text, /zero-loss check failed: 6 word\(s\) of "MEMORY\.md" would be lost/);
+  // the same removal passes once the hook lives in another written file, or in a note left as is
+  const hub = { rel: "proj.md", before: "- [[proj-part-1]]\n", after: "- [[proj-part-1]] — wiring diagram of the garage heater\n" };
+  assert.deepStrictEqual(tidyLib.checkZeroLoss([{ rel: "MEMORY.md", before, after: "# Index\n- [[proj]] — hub\n" }, hub], new Map()), []);
+  const untouched = new Map([["proj", { rel: "proj.md", full: hub.after }]]);
+  assert.deepStrictEqual(tidyLib.checkZeroLoss([{ rel: "MEMORY.md", before, after: "# Index\n- [[proj]] — hub\n" }], untouched), []);
+  // a sentence losing its links to "Related:,," style debris is caught too
+  const prose = tidyLib.checkZeroLoss([{ rel: "n.md", before: "The valve feeds the pump in [[b]].\n", after: "The valve feeds.\n" }], new Map());
+  assert.match(prose[0].params.words, /pump/);
+});
+
+test("tidy zero loss: a hub too big to take the hooks makes the whole proposal refused (job 'invalid', coded reason)", async () => {
+  // The hub sits a few bytes under the 512 KiB cap: with the hooks added it would pass it, so its
+  // new text is not written — and the index lines, whose hooks it was to receive, must not go.
+  const head = "Hub summary.\n\n## Parts\n- [[proj-part-1]]\n- [[proj-part-2]]\n- [[proj-part-3]]\n- [[proj-part-4]]\n\n";
+  const filler = "pad ".repeat(Math.floor((512 * 1024 - 30 - head.length) / 4)) + "\n";
+  const mem = incidentMemory({ proj: head + filler });
+  assert.ok(fs.statSync(path.join(mem.dir, "proj.md")).size < 512 * 1024 && fs.statSync(path.join(mem.dir, "proj.md")).size > 512 * 1024 - 60);
+  fs.writeFileSync(path.join(mem.dir, "MEMORY.md"), "---\ntheme: index\n---\n" + fs.readFileSync(path.join(mem.dir, "MEMORY.md"), "utf8"));
+  const dataDir = tmp("memglow-tidy-loss-data-");
+  const config = loadConfig({ MEMORY_DIR: mem.dir, MEMGLOW_DATA_DIR: dataDir, MEMGLOW_ASSISTANT: "1" }, os.tmpdir());
+  const memory = createMemory({ dir: mem.dir, config, pollMs: 500 });
+  const server = createServer(config, memory, { assistantEnv: { PATH: tmp("memglow-tidy-loss-nofake-"), HOME: os.tmpdir() } });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const port = server.address().port;
+  try {
+    const p = await post({ port }, "propose", { kind: "tidy", ai: false });
+    assert.strictEqual(p.status, 200, p.body);
+    assert.strictEqual(p.json.job.state, "invalid", JSON.stringify(p.json.job).slice(0, 600));
+    assert.strictEqual(p.json.job.errorCodes[0].code, "tidyZeroLoss");
+    assert.strictEqual(p.json.job.errorCodes[0].params.rel, "MEMORY.md");
+    assert.match(p.json.job.errors[0], /zero-loss check failed/);
+    assert.ok(fs.readFileSync(path.join(mem.dir, "MEMORY.md"), "utf8").includes("wiring diagram of the garage heater"), "nothing was written");
+  } finally { server.close(); }
+});
+
+test("aiRenderJob: a coded refusal is shown in the page's language, the English text as fallback", () => {
+  const ai = require("../public/assistant.js");
+  const job = { id: "j", kind: "tidy", state: "invalid", note: { label: "memory structure" },
+    errors: ["zero-loss check failed: 2 word(s) of \"MEMORY.md\" would be lost (wiring, diagram). Nothing was written.", "some other reason"],
+    errorCodes: [{ code: "tidyZeroLoss", params: { rel: "MEMORY.md", n: 2, words: "wiring, diagram" } }] };
+  const en = ai.aiRenderJob(job, "Claude Code");
+  assert.ok(en.includes("2 words of MEMORY.md would be lost (wiring, diagram)"), en);
+  assert.ok(en.includes("some other reason"));
+  const fr = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "public", "i18n", "fr.json"), "utf8"));
+  const T = (k, p) => ai.resolveTextAi(fr, k, p);
+  assert.ok(ai.aiRenderJob(job, "Claude Code", T).includes("2 mots de MEMORY.md seraient perdus (wiring, diagram)"));
+  // an unknown code falls back to the English text the server sent
+  const unknown = ai.aiRenderJob({ ...job, errorCodes: [{ code: "somethingNew", params: {} }] }, "Claude Code");
+  assert.ok(unknown.includes("zero-loss check failed: 2 word(s)"));
 });

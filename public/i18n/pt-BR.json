@@ -337,6 +337,7 @@
   "ai.discard": "Descartar",
   "ai.retry": "Pedir novamente",
   "ai.refused": "O memglow recusou esta proposta — nada foi escrito:",
+  "ai.errTidyZeroLoss": { "one": "Verificação de perda zero: {n} palavra de {rel} seria perdida ({words}). Nada foi escrito.", "other": "Verificação de perda zero: {n} palavras de {rel} seriam perdidas ({words}). Nada foi escrito." },
   "ai.failedDefault": "Falhou.",
   "ai.aiNotes": "{who}: “{notes}”",
   "ai.checked": "O memglow a verificou: nada é perdido, mesma pasta e mesmo grupo, nenhuma nota substituída ou excluída, grupos protegidos respeitados. Alterações exatas:",

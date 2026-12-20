@@ -341,6 +341,7 @@
   "ai.discard": "Discard",
   "ai.retry": "Ask again",
   "ai.refused": "memglow refused this proposal — nothing was written:",
+  "ai.errTidyZeroLoss": { "one": "Zero-loss check: {n} word of {rel} would be lost ({words}). Nothing was written.", "other": "Zero-loss check: {n} words of {rel} would be lost ({words}). Nothing was written." },
   "ai.failedDefault": "Failed.",
   "ai.aiNotes": "{who}: “{notes}”",
   "ai.checked": "memglow checked it: nothing lost, same folder and group, no note replaced or deleted, protected groups respected. Exact changes:",

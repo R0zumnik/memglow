@@ -337,6 +337,7 @@
   "ai.discard": "Abandonner",
   "ai.retry": "Redemander",
   "ai.refused": "memglow a refusé cette proposition — rien n’a été écrit :",
+  "ai.errTidyZeroLoss": { "one": "Contrôle zéro perte : {n} mot de {rel} serait perdu ({words}). Rien n’a été écrit.", "other": "Contrôle zéro perte : {n} mots de {rel} seraient perdus ({words}). Rien n’a été écrit." },
   "ai.failedDefault": "Échec.",
   "ai.aiNotes": "{who} : « {notes} »",
   "ai.checked": "memglow l’a vérifiée : rien n’est perdu, même dossier et même groupe, aucune note remplacée ou supprimée, groupes protégés respectés. Changements exacts :",

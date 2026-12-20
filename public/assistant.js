@@ -48,7 +48,9 @@ var EN_AI = {
   "ai.asking": "Asking {who} for a proposal… {chars} characters received. It has no tool and writes nothing.",
   "ai.askingArchive": "Asking {who} which sections to archive… {chars} characters received. It has no tool and writes nothing.",
   "ai.cancel": "Cancel", "ai.discard": "Discard", "ai.retry": "Ask again",
-  "ai.refused": "memglow refused this proposal — nothing was written:", "ai.failedDefault": "Failed.",
+  "ai.refused": "memglow refused this proposal — nothing was written:",
+  "ai.errTidyZeroLoss": { one: "Zero-loss check: {n} word of {rel} would be lost ({words}). Nothing was written.", other: "Zero-loss check: {n} words of {rel} would be lost ({words}). Nothing was written." },
+  "ai.failedDefault": "Failed.",
   "ai.aiNotes": "{who}: “{notes}”",
   "ai.checked": "memglow checked it: nothing lost, same folder and group, no note replaced or deleted, protected groups respected. Exact changes:",
   "ai.checkedRegroup": "memglow checked it: same group, note texts unchanged (only the sub-theme line), no note replaced or deleted, protected groups respected. Exact changes:",
@@ -213,6 +215,20 @@ function aiJobLabel(j, T) {
 function aiList(items, cls) {
   if (!items || !items.length) return "";
   return '<ul class="' + cls + '">' + items.map(function (e) { return '<li>' + aiEsc(e) + '</li>'; }).join("") + '</ul>';
+}
+
+/** A refusal's reasons in the page's language: the server sends each one as English text
+ * (`errors`) and, when it has one, a code with its params (`errorCodes`, same order) —
+ * "tidyZeroLoss" → the "ai.errTidyZeroLoss" entry. No entry for a code: the English text. */
+function aiErrors(j, T) {
+  var codes = j.errorCodes || [];
+  return (j.errors || []).map(function (text, i) {
+    var c = codes[i];
+    if (!c || typeof c.code !== "string" || !/^[A-Za-z]\w*$/.test(c.code)) return text;
+    var key = "ai.err" + c.code.charAt(0).toUpperCase() + c.code.slice(1);
+    var out = T(key, c.params || {});
+    return out && out !== key ? out : text;
+  });
 }
 
 /** The current job, as HTML. `providerLabel` names the AI. `T` defaults to the page's language. */
@@ -445,18 +461,15 @@ if (typeof module !== "undefined" && module.exports) {
   });
 
   // Tidy into hub and spoke (Memory cost → Structure block, lib/hub-spoke.js / lib/assistant/tidy.js).
-  // Deterministic fixes need no AI; ambiguous cross-links are only reviewed when `ai` is true.
-  function tidy(req) {
+  // Deterministic, no AI call ever: a link inside a sentence is never edited (zero loss), so
+  // there is nothing for an AI to decide.
+  function tidy() {
     asking = null;
-    var body = { ai: !!req.ai };
-    if (req.ai && st && st.provider) body.provider = st.provider.id;
-    var dp = req.ai && st && st.provider ? providerOf(st.provider.id) : null;
-    if (dp && aiConsent(dp, T) && typeof window.confirm === "function" && !window.confirm(T("ai.consent", { dest: dp.destination || dp.label }))) return Promise.resolve();
     if (root.scrollIntoView) root.scrollIntoView({ behavior: "smooth", block: "start" });
-    return post("propose", { kind: "tidy", ai: body.ai, provider: body.provider }).then(function (o) { if (st) { st.job = o.job; render(); } else load(); }).catch(fail);
+    return post("propose", { kind: "tidy" }).then(function (o) { if (st) { st.job = o.job; render(); } else load(); }).catch(fail);
   }
   document.addEventListener("memglow:tidy", function (e) {
-    tidy({ ai: (e.detail || {}).ai === true });
+    tidy();
   });
 
   // Trim the index (Memory cost -> Always loaded block, lib/index-trim.js): fully deterministic,

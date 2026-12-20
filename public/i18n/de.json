@@ -337,6 +337,7 @@
   "ai.discard": "Verwerfen",
   "ai.retry": "Erneut fragen",
   "ai.refused": "memglow hat diesen Vorschlag abgelehnt — es wurde nichts geschrieben:",
+  "ai.errTidyZeroLoss": { "one": "Null-Verlust-Prüfung: {n} Wort aus {rel} ginge verloren ({words}). Es wurde nichts geschrieben.", "other": "Null-Verlust-Prüfung: {n} Wörter aus {rel} gingen verloren ({words}). Es wurde nichts geschrieben." },
   "ai.failedDefault": "Fehlgeschlagen.",
   "ai.aiNotes": "{who}: „{notes}“",
   "ai.checked": "memglow hat ihn geprüft: nichts geht verloren, gleicher Ordner und gleiche Gruppe, keine Notiz ersetzt oder gelöscht, geschützte Gruppen eingehalten. Genaue Änderungen:",

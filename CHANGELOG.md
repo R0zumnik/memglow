@@ -20,6 +20,22 @@
   the refusals that carry a code (`errorCodes` beside `errors`: regroup-nothing, tidy-nothing,
   trim-nothing — the English text stays as the fallback), in the 8 languages.
 
+**"Tidy into hub and spoke" can no longer lose text.** A tidy approved on 2026-12-20 removed twelve
+index lines together with their descriptions, and took links out of sentences, leaving "Related:,,".
+
+- **An index line's description moves to the hub** (`lib/assistant/tidy.js`): onto the hub's
+  `## Parts` line for that part, after the description already there. With no such line, the index
+  line stays.
+- **A sentence is never edited.** A link is removed only from a line that is purely a list of
+  links; the line goes whole when no other link is left, and the links that stay keep clean
+  separators.
+- **Tidy no longer calls the AI.** Its review only decided on links inside sentences, which are
+  now never edited: asking would spend tokens for nothing. The "Do it with …" button of the
+  Structure block is gone; "Tidy into hub and spoke" is the one, deterministic action.
+- **A hard zero-loss check before the proposal is shown** (`checkZeroLoss`): every word outside a
+  link of every changed line must still be in the result, or the proposal is refused, with the
+  file and the words named, in the page's language (`errorCodes`, `ai.errTidyZeroLoss`).
+
 **Settings have a door again.** Since the graph fills the first screen (0.7.8), the groups of the
 memory and the AI settings were two buttons at the very end of the gear’s menu, under its fold, and
 Memory cost and the assistant lay under the first screen with nothing pointing at them. Nothing was
