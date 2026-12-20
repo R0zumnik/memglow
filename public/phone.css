@@ -30,7 +30,7 @@
   .mg-shell .bn-btn { min-height: var(--mg-tap); font-size: var(--mg-t-sm); }
   .mg-iconbtn { width: var(--mg-tap); min-width: var(--mg-tap); }
   /* The bar's sentence is said whole: two lines when one is not enough ("Claude Code is writing …"). */
-  .mg-pulse { font-size: var(--mg-t-xs); line-height: 1.25; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+  .mg-pulse { font-size: var(--mg-t-xs); line-height: 1.25; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; text-wrap: balance; }
   .mg-shell .mem-canvas { height: calc(100vh - var(--mg-bar-h) - 88px); height: calc(100dvh - var(--mg-bar-h) - 88px); min-height: 320px; }
   .mg-shell .mem-stage { min-height: 320px; }
   .mg-dock { padding: var(--mg-s-5) var(--mg-s-4); }
@@ -215,6 +215,8 @@
     background: var(--mg-surface); color: var(--mg-ink); font-size: 16px; box-shadow: var(--mg-e-3);
   }
   .mg-phone.ph-search .mem-cherche input::placeholder { color: var(--mg-ink-3); }
+  /* One cross, not two: the round button beside the field is the way out. */
+  .mg-phone.ph-search .mem-cherche input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
   .mg-phone.ph-search .mem-cherche input:focus-visible { outline: 2px solid var(--mg-accent); outline-offset: 1px; }
   /* The magnifier, here, is the way out: a cross. */
   .mg-phone.ph-search .mem-icon-btn, .mg-phone.ph-search .mem-stage--clair .mem-icon-btn {

@@ -193,7 +193,7 @@ a.ev__open:hover .ev__note { text-decoration: underline; text-decoration-thickne
 .ev__times { font-weight: 600; color: var(--ink); white-space: nowrap; }
 .ev__theme { white-space: nowrap; color: var(--ink-3); font-size: var(--mg-t-xs); margin-left: 6px; }
 .ev__theme i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--th, var(--line-2)); margin-right: 6px; vertical-align: 1px; }
-.tag { font: 600 .74rem/1.5 var(--f-body); letter-spacing: .02em; padding: 1px 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
+.tag { font: 600 var(--mg-t-2xs)/1.5 var(--f-body); letter-spacing: .02em; padding: 1px 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
 .tag--ai { background: var(--night); border-color: transparent; color: var(--night-ink); }
 .ev__parts { list-style: none; margin: 4px 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .ev__part { display: inline-flex; align-items: center; min-height: 28px; padding: 3px 11px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface); font-size: var(--mg-t-xs); text-decoration: none; overflow-wrap: anywhere; transition: border-color var(--mg-d-1), background var(--mg-d-1); }
@@ -263,7 +263,7 @@ a.ev__open:hover .ev__note { text-decoration: underline; text-decoration-thickne
 .ledger__sub { display: block; color: var(--ink-3); font-size: var(--mg-t-xs); font-weight: 400; overflow-wrap: anywhere; }
 .ledger__rules { margin: 8px 0 0; display: grid; gap: 3px; font-size: var(--mg-t-xs); font-weight: 400; color: var(--ink-2); }
 .ledger__rules b { color: var(--ink); font-weight: 600; margin-right: 2px; }
-.ledger__rules .tag { font-size: .68rem; padding: 0 5px; }
+.ledger__rules .tag { font-size: var(--mg-t-2xs); padding: 0 5px; }
 .mini { display: block; max-width: 100%; height: auto; }
 .ledger__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px; border-top: 1px solid var(--line); padding-top: 18px; }
 .ledger__facts li { display: grid; grid-template-columns: 4.6rem minmax(0, 1fr); gap: 8px 20px; align-items: baseline; font-size: var(--mg-t-sm); font-weight: 600; min-width: 0; }
@@ -481,6 +481,9 @@ a.ev__open:hover .ev__note { text-decoration: underline; text-decoration-thickne
   .top__in { padding: 0 12px 0 16px; gap: 9px; }
   .top__here { font-size: 1rem; gap: 8px; }
   .top__tools { gap: 5px; }
+  /* 360 px: the brand, "Night Shift" and three 44 px tools — the brand's name gives way first, never the page's width. */
+  .brand { flex: 0 1 auto; min-width: 0; max-width: none; }
+  .top__here { flex: none; }
   .server:not(:has(.pulse--bad)) { display: none; }
   /* The language is a globe, the door an icon: three 44 px targets, the brand keeps the room. */
   .select { width: 44px; padding: 0; color: transparent; text-indent: -999px; border-radius: 50%;
