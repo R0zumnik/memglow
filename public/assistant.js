@@ -439,18 +439,15 @@ if (typeof module !== "undefined" && module.exports) {
   });
 
   // Tidy into hub and spoke (Memory cost → Structure block, lib/hub-spoke.js / lib/assistant/tidy.js).
-  // Deterministic fixes need no AI; ambiguous cross-links are only reviewed when `ai` is true.
-  function tidy(req) {
+  // Deterministic, no AI call ever: a link inside a sentence is never edited (zero loss), so
+  // there is nothing for an AI to decide.
+  function tidy() {
     asking = null;
-    var body = { ai: !!req.ai };
-    if (req.ai && st && st.provider) body.provider = st.provider.id;
-    var dp = req.ai && st && st.provider ? providerOf(st.provider.id) : null;
-    if (dp && aiConsent(dp, T) && typeof window.confirm === "function" && !window.confirm(T("ai.consent", { dest: dp.destination || dp.label }))) return Promise.resolve();
     if (root.scrollIntoView) root.scrollIntoView({ behavior: "smooth", block: "start" });
-    return post("propose", { kind: "tidy", ai: body.ai, provider: body.provider }).then(function (o) { if (st) { st.job = o.job; render(); } else load(); }).catch(fail);
+    return post("propose", { kind: "tidy" }).then(function (o) { if (st) { st.job = o.job; render(); } else load(); }).catch(fail);
   }
   document.addEventListener("memglow:tidy", function (e) {
-    tidy({ ai: (e.detail || {}).ai === true });
+    tidy();
   });
 
   // Trim the index (Memory cost -> Always loaded block, lib/index-trim.js): fully deterministic,

@@ -10,7 +10,10 @@ index lines together with their descriptions, and took links out of sentences, l
   line stays.
 - **A sentence is never edited.** A link is removed only from a line that is purely a list of
   links; the line goes whole when no other link is left, and the links that stay keep clean
-  separators. The AI review can no longer take a link out of a sentence.
+  separators.
+- **Tidy no longer calls the AI.** Its review only decided on links inside sentences, which are
+  now never edited: asking would spend tokens for nothing. The "Do it with …" button of the
+  Structure block is gone; "Tidy into hub and spoke" is the one, deterministic action.
 - **A hard zero-loss check before the proposal is shown** (`checkZeroLoss`): every word outside a
   link of every changed line must still be in the result, or the proposal is refused, with the
   file and the words named, in the page's language (`errorCodes`, `ai.errTidyZeroLoss`).

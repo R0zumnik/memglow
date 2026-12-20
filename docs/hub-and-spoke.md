@@ -64,7 +64,8 @@ any note in at most two hops:
   only once its description ("hook") sits on the hub's own line for that part (appended there, or
   the index line stays); a link is only ever removed from a line that is purely a list of links
   (the whole line goes when no other link is left, the others stay cleanly re-joined); a line that
-  holds a sentence is never edited, whatever the AI review answers; and a hard check
+  holds a sentence is never edited — so the job no longer calls an AI at all (its review only
+  ever decided on such links: tokens for nothing); and a hard check
   (`checkZeroLoss`) refuses the whole proposal if any word outside a [[link]] of a changed line is
   missing from the result. memglow never deletes a note.
 - The "**Tidy into hub and spoke**" job (`lib/assistant/index.js`'s `proposeTidy`) runs this through

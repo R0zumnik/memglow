@@ -109,7 +109,7 @@ test("tidy: deterministic fixes alone (ai: false) need no provider call", async 
     // (missing hub line added) and project-x-orphan.md (missing uplink added) — but NOT
     // project-x-infra.md, whose only finding is the ambiguous cross-link, untouched without AI.
     assert.deepStrictEqual(rels, ["index.md", "project-x-api.md", "project-x-orphan.md", "project-x.md"].sort());
-    assert.match(p.json.job.notes, /ambiguous cross-link/);
+    assert.match(p.json.job.notes, /cross-link\(s\) inside sentences left untouched/);
 
     const c = await post(s, "confirm", { job: p.json.job.id });
     assert.strictEqual(c.status, 200);
@@ -144,36 +144,25 @@ test("tidy: deterministic fixes alone (ai: false) need no provider call", async 
   } finally { s.server.close(); }
 });
 
-test("tidy: a link inside a sentence is never stripped, even when the AI review says to (fake claude, mode 'tidy')", async () => {
-  const s = await start({ fake: true, mode: "tidy" });
+test("tidy: no AI call, ever — a request with ai: true runs the same deterministic tidy and spends no tokens", async () => {
+  // A provider IS available (the fake claude, mode "tidy", would ask to remove a link from the
+  // prose line): it is not run. A job that asks an AI answers "running"; this one is done at once.
+  const fakeDir = makeFake("tidy");
+  const dir = hubSpokeMemory();
+  const config = loadConfig({ MEMORY_DIR: dir, MEMGLOW_DATA_DIR: tmp("memglow-tidy-data-"), MEMGLOW_ASSISTANT: "1" }, os.tmpdir());
+  const server = createServer(config, createMemory({ dir, config, pollMs: 500 }), { assistantEnv: { PATH: fakeDir, HOME: os.tmpdir() } });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const t = { port: server.address().port };
   try {
-    const p = await post(s, "propose", { kind: "tidy", ai: true, provider: "claude-code" });
+    const p = await post(t, "propose", { kind: "tidy", ai: true, provider: "claude-code" });
     assert.strictEqual(p.status, 200, p.body);
-    const st = await settle(s);
-    assert.strictEqual(st.job.state, "proposed", JSON.stringify(st));
-    const rels = st.job.files.map((f) => f.rel);
-    // fake-claude (mode "tidy") asks to remove the FIRST candidate link of every ambiguous line:
-    // the line is prose, so memglow leaves it exactly as it is and says so.
-    assert.ok(!rels.includes("project-x-infra.md"), "a prose line is never part of the proposal");
-    assert.ok(st.job.warnings.some((w) => /inside a sentence/.test(w)), JSON.stringify(st.job.warnings));
-
-    const before = read(s.dir, "project-x-infra");
-    const c = await post(s, "confirm", { job: st.job.id });
-    const a = await post(s, "apply", { job: st.job.id, token: c.json.token });
-    assert.strictEqual(a.status, 200, a.body);
-    assert.strictEqual(read(s.dir, "project-x-infra"), before, "the note with the prose line is byte-identical");
-  } finally { s.server.close(); }
-});
-
-test("tidy: a bad AI answer (unknown id) is refused, nothing written", async () => {
-  const s = await start({ fake: true, mode: "tidy-bad" });
-  try {
-    const p = await post(s, "propose", { kind: "tidy", ai: true, provider: "claude-code" });
-    const st = await settle(s);
-    assert.strictEqual(st.job.state, "invalid", JSON.stringify(st));
-    assert.ok(st.job.errors.some((e) => /unknown id/.test(e)));
-    assert.ok(read(s.dir, "project-x-infra").includes("[[project-x-orphan]]"), "nothing was written");
-  } finally { s.server.close(); }
+    assert.strictEqual(p.json.job.state, "proposed", "finished in the same call: nothing was asked");
+    assert.strictEqual(p.json.job.provider, "");
+    assert.ok(!p.json.job.files.some((f) => f.rel === "project-x-infra.md"), "a prose line is never part of the proposal");
+    assert.match(p.json.job.notes, /1 cross-link\(s\) inside sentences left untouched/);
+    assert.strictEqual(p.json.job.chars, 0);
+    assert.strictEqual(read(dir, "project-x-infra"), fs.readFileSync(path.join(hubSpokeMemory(), "project-x-infra.md"), "utf8"));
+  } finally { server.close(); }
 });
 
 test("tidy: a memory that already follows hub and spoke has nothing to tidy", async () => {
@@ -241,7 +230,7 @@ test("costStructure: counts, pure-removal note, 'Tidy' buttons only when the ass
   assert.ok(!html.includes("data-tidy"), "no action buttons without the assistant");
   cost.setAssistant(true, "Claude Code");
   html = cost.costStructure({ counts }, undefined);
-  assert.ok(html.includes('data-tidy="1"') && html.includes('data-tidy-ai="1"') && html.includes("Do it with Claude Code"));
+  assert.ok(html.includes('data-tidy="1"') && !html.includes("data-tidy-ai") && !html.includes("Do it with Claude Code"), "one button, no AI variant");
   cost.setAssistant(false);
   // Nothing to tidy: the empty message, no list, no buttons.
   const clean = { hubs: 2, indexRedundant: 0, siblingLines: 0, pureSiblingLines: 0, missingUplinks: 0, missingHubLines: 0 };
