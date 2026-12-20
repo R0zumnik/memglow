@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+**A calmer picture.** The viewer read as messy: a mat of lines on the graph, and two wide buttons under every note of Memory cost.
+
+- **Graph, links at rest (Subtle, the default)**: a thread between two notes of one theme wears that
+  theme, toned down; a thread ACROSS themes is all but invisible at rest and shows when its note is
+  hovered or open, or when a signal runs on it; the fans of a sub-theme are no louder than the
+  threads between notes (0.14 → 0.06). On Light the threads now thin with the density too (floor 0.6).
+- **Memory cost, compact actions**: one line per note — “Sections (n)”, ONE primary button
+  (“Do it with AI”) and the prompt to copy as an icon. The provider is named once at the top of the
+  tile, by its short translated name (“Abonnement Claude Code”), and in the button’s tooltip. Same
+  for Organisation, Archive and Structure. 44 px targets on a phone.
+- **Fix — a void regroup is never offered**: Organisation suggestions are checked against the files
+  at every call (the cached graph could lag): a note already in the target sub-theme is not “to
+  move”, a suggestion with nothing left to move is dropped; one refused as “nothing to change” is
+  remembered (`organisation-refused.json` in the data folder) and not offered again.
+- **Translated**: the regroup label (“12 notes about …”), the provider’s name in the assistant, and
+  the refusals that carry a code (`errorCodes` beside `errors`: regroup-nothing, tidy-nothing,
+  trim-nothing — the English text stays as the fallback), in the 8 languages.
+
 **Settings have a door again.** Since the graph fills the first screen (0.7.8), the groups of the
 memory and the AI settings were two buttons at the very end of the gear’s menu, under its fold, and
 Memory cost and the assistant lay under the first screen with nothing pointing at them. Nothing was

@@ -1263,3 +1263,36 @@ a.bn-btn { text-decoration: none; }
   .mg-shell .mg-below > .bn-tile { padding: var(--mg-s-4); }
   .mg-shell .mg-below .mg-cost__copy { min-height: 44px; }
 }
+
+/* ==========================================================================
+   Memory cost — compact actions (0.7.10). A note used to carry two full-width buttons, one of
+   them naming the provider on two lines. Now: one line per note — "Sections (n)" on the left,
+   ONE primary action and the prompt to copy as an icon on the right. The provider is named once,
+   at the top of the tile (.mg-cost__via), and in the primary button's tooltip.
+   ========================================================================== */
+.mg-cost .mg-cost__via { display: flex; width: fit-content; align-items: center; gap: 8px; margin: 0 0 var(--bn-space-3); padding: 3px 12px; border: 1px solid var(--bn-line); border-radius: 999px; font-size: 12px; color: var(--bn-ink-dim); }
+.mg-cost__via-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--bn-accent-teal); }
+.mg-cost .mg-cost__acts { position: relative; margin: 0 8px 6px; min-height: 32px; }
+.mg-cost .mg-cost__acts--solo { display: flex; justify-content: flex-end; }
+.mg-cost .mg-cost__btns { position: absolute; top: 0; right: 0; display: inline-flex; align-items: center; gap: 6px; }
+.mg-cost .mg-cost__acts--solo .mg-cost__btns { position: static; }
+.mg-cost .mg-cost__acts .mg-cost__copy, .mg-cost .mg-arch__btns .mg-cost__copy { margin: 0; white-space: nowrap; }
+.mg-cost .mg-arch__btns { margin-left: 0; gap: 6px; align-items: center; }
+.mg-cost .mg-cost__ai { font-weight: 600; color: var(--bn-accent-teal); }
+.mg-cost .mg-cost__btns .mg-cost__icon, .mg-cost .mg-arch__btns .mg-cost__icon { flex: none; width: 32px; min-width: 32px; padding: 0; color: var(--mg-ink-3); }
+.mg-cost .mg-cost__icon svg { flex: none; }
+.mg-cost .mg-cost__icon:hover { color: var(--bn-ink); }
+.mg-cost .mg-cost__icon.mg-cost__copy--done { color: var(--bn-accent-teal); }
+.mg-cost .mg-cost__acts .mg-cost__sections { margin: 0; padding: 0; background: none; }
+.mg-cost .mg-cost__acts .mg-cost__sections[open] { padding: 0 var(--bn-space-3) 8px; background: var(--mg-surface-2); }
+.mg-cost .mg-cost__acts .mg-cost__sections > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 8px 0 0; list-style: none; font-weight: 600; }
+.mg-cost .mg-cost__acts .mg-cost__sections > summary::-webkit-details-marker { display: none; }
+.mg-cost .mg-cost__acts .mg-cost__sections > summary::before { content: ""; flex: none; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+.mg-cost .mg-cost__acts .mg-cost__sections[open] > summary::before { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { .mg-cost .mg-cost__acts .mg-cost__sections > summary::before { transition: none; } }
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .mg-cost .mg-cost__acts { min-height: 44px; margin-bottom: 4px; }
+  .mg-cost .mg-cost__acts .mg-cost__sections > summary { min-width: 44px; min-height: 44px; padding-block: 0; }
+  .mg-cost .mg-cost__btns .mg-cost__icon, .mg-cost .mg-arch__btns .mg-cost__icon { width: 44px; min-width: 44px; }
+  .mg-cost .mg-cost__via { font-size: 14px; }
+}

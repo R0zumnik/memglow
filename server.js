@@ -22,6 +22,7 @@ const { createAssistant } = require("./lib/assistant");
 const zonesLib = require("./lib/zones");
 const setupLib = require("./lib/setup");
 const organise = require("./lib/organise");
+const regroupLib = require("./lib/assistant/regroup");
 const { measureFiles, alwaysLoadedCost, prefixStatus } = require("./lib/always-loaded");
 const indexTrimLib = require("./lib/index-trim");
 const archive = require("./lib/archive");
@@ -169,11 +170,13 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
     if (!assistantInstance) assistantInstance = buildAssistant();
     return assistantInstance;
   };
+  const organisationRefused = organise.createRefusedStore({ dir: dataDir });
   const buildAssistant = () => createAssistant({
       config, memory, dataDir, env: runEnv, groupName, usage, fetchImpl,
       protectedIds: () => zones.protectedIds(),
       // Only the regroupings Memory cost currently suggests (by id).
       suggestion(id) { return (cost().organisation || []).find((x) => x.id === id) || null; },
+      onRefused(id) { organisationRefused.add(id); },
       // Only the notes Memory cost offers to split (the ones with a "Do it with Claude" button).
       costItem(id) {
         const c = cost();
@@ -328,6 +331,7 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
       assistant: !!assistant,
       // Label of the default AI ("Do it with <provider>"): a name, never a setting or a key.
       assistantLabel: assistant ? assistant.label : "",
+      assistantId: assistant ? String(assistant.id || "") : "",
       assistantProvider: assistant ? (assistant.label || "your AI") : "",
       // First-run set-up (public/setup.js): shown by itself until finished or skipped.
       setupPending: setupStore.read().wizardDone !== true,
@@ -364,10 +368,29 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
     const notes = memory.costNotes(); // rescans when due: the key below sees the result
     const z = zones.read();
     const key = [counters.version(), memory.version(), dayOf(Date.now()), config.showBodies, JSON.stringify(z), config.largeNoteTokens, config.splitChunkTokens].join(":");
-    if (costCache && key === costKey) return costCache;
-    costCache = computeCostNow(notes);
-    costKey = key;
-    return costCache;
+    if (!costCache || key !== costKey) {
+      costCache = computeCostNow(notes);
+      costKey = key;
+    }
+    return liveOrganisation(costCache);
+  }
+  /**
+   * The suggestions really worth offering, checked at every call (the report above is cached on the
+   * graph, which may lag behind the files): a note that already carries the target sub-theme in its
+   * file is not "to move", a suggestion with nothing left to move is dropped, and so is one the
+   * validator already refused as "nothing to change" (lib/organise.js prune, createRefusedStore).
+   */
+  function liveOrganisation(c) {
+    const list = c.organisation || [];
+    if (!list.length) return c;
+    const alreadyThere = (id, target) => {
+      const rel = memory.fileOf(id);
+      if (!rel) return false;
+      const text = fs.readFileSync(path.join(config.memoryDir, rel), "utf8");
+      return regroupLib.setSubtheme(text, target) === text;
+    };
+    const kept = list.filter((x) => !organisationRefused.has(x.id)).map((x) => organise.prune(x, alreadyThere)).filter(Boolean);
+    return kept.length === list.length && kept.every((x, i) => x === list[i]) ? c : { ...c, organisation: kept };
   }
   function computeCostNow(notes) {
     const opts = { since: counters.since(), largeNoteTokens: config.largeNoteTokens, chunkTokens: config.splitChunkTokens };

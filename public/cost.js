@@ -38,7 +38,7 @@ var EN_COST = {
   "cost.mostExpensive": "Most expensive to read · 7 days", "cost.tooLarge": "Too large (&gt; {tokens} tokens)",
   "cost.neverRead30": "Never read in 30 days", "cost.loadFailed": "Could not load Memory cost.",
   "cost.copied": "Copied ✓", "cost.selectManually": "Select and copy the text below",
-  "cost.promptToCopy": "Prompt to copy", "cost.doWith": "Do it with {name}", "cost.organisation": "Organisation",
+  "cost.promptToCopy": "Prompt to copy", "cost.doWith": "Do it with {name}", "cost.doAi": "Do it with AI", "cost.aiVia": "AI: {name}", "cost.organisation": "Organisation",
   "cost.alwaysLoaded": "Always loaded · every session", "cost.archive": "Archive · sections unused for {n} days",
   "cost.findTime": "Time to find a note · 7 days",
   "cost.engineSpeed": "Memory engine speed · 7 days",
@@ -315,9 +315,28 @@ function costName(n, colors) {
 // the name of its default provider.
 var costAssistant = false;
 var costAssistantLabel = "Claude";
-function costCopyButton(n, T) {
-  return '<button type="button" class="bn-btn mg-cost__copy" data-copy="' + costEsc(n.id) + '">' + costEsc(T("cost.copyPrompt")) + '</button>' +
-    (costAssistant ? '<button type="button" class="bn-btn mg-cost__copy mg-cost__ai" data-assist="' + costEsc(n.id) + '">' + costEsc(T("cost.doWith", { name: costAssistantLabel })) + '</button>' : "");
+var costProviderId = ""; // the default provider's id ("claude-code"…): its short name is translated (panel.prov.<id>, shared with the control panel)
+/** The provider's short name in the page language ("Abonnement Claude Code"), else the server's own label. */
+function costProviderName(T, fallback) {
+  var k = "panel.prov." + costProviderId, v = costProviderId ? T(k) : k;
+  return v && v !== k ? v : (fallback || T("arch.yourAi"));
+}
+var COST_ICON_COPY = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15V6a2 2 0 0 1 2-2h9"></path></svg>';
+/**
+ * The two actions of a row, compact: ONE primary button ("Do it with AI" — the provider is named
+ * once, at the top of the tile, and in the button's tooltip) when the assistant is on, and the
+ * prompt to copy as a small icon button (its name is its aria-label and tooltip). `copyAttr` and
+ * `aiAttr` are ready-made, escaped attributes; `name` is the provider's name for the tooltip.
+ */
+function costActions(T, copyAttr, aiAttr, name) {
+  var copy = T("cost.copyPrompt");
+  return (costAssistant && aiAttr ? '<button type="button" class="bn-btn mg-cost__copy mg-cost__ai" ' + aiAttr + ' title="' + costEsc(T("cost.doWith", { name: name })) + '">' + costEsc(T("cost.doAi")) + '</button>' : "") +
+    (copyAttr ? '<button type="button" class="bn-btn mg-cost__copy mg-cost__icon" ' + copyAttr + ' title="' + costEsc(copy) + '" aria-label="' + costEsc(copy) + '">' + COST_ICON_COPY + '</button>' : "");
+}
+/** A note's row of actions: its "Sections (n)" disclosure (`details`, may be empty) on the left, its buttons on the right. */
+function costCopyButton(n, T, details) {
+  return '<div class="mg-cost__acts' + (details ? '' : ' mg-cost__acts--solo') + '">' + (details || "") + '<span class="mg-cost__btns">' +
+    costActions(T, 'data-copy="' + costEsc(n.id) + '"', 'data-assist="' + costEsc(n.id) + '"', costProviderName(T, costAssistantLabel)) + '</span></div>';
 }
 
 /**
@@ -372,9 +391,8 @@ function costOrganisation(list, colors, T) {
     }).join("");
     return '<li class="mg-cost__item mg-cost__org-item"><p class="mg-cost__org-msg">' + costEsc(costOrgMessage(s, T)) + '</p>' +
       '<ul class="mg-cost__list mg-cost__list--compact">' + notes + '</ul>' +
-      '<details class="mg-cost__sections"><summary>' + costEsc(T("org.why")) + '</summary><ul>' + costOrgReasons(s, T).map(function (r) { return '<li>' + costEsc(r) + '</li>'; }).join("") + '</ul></details>' +
-      '<button type="button" class="bn-btn mg-cost__copy" data-copy-org="' + costEsc(s.id) + '">' + costEsc(T("cost.copyPrompt")) + '</button>' +
-      (costAssistant ? '<button type="button" class="bn-btn mg-cost__copy mg-cost__ai" data-assist-org="' + costEsc(s.id) + '">' + costEsc(T("cost.doWith", { name: costAssistantLabel })) + '</button>' : "") +
+      '<div class="mg-cost__acts"><details class="mg-cost__sections"><summary>' + costEsc(T("org.why")) + '</summary><ul>' + costOrgReasons(s, T).map(function (r) { return '<li>' + costEsc(r) + '</li>'; }).join("") + '</ul></details>' +
+      '<span class="mg-cost__btns">' + costActions(T, 'data-copy-org="' + costEsc(s.id) + '"', 'data-assist-org="' + costEsc(s.id) + '"', costProviderName(T, costAssistantLabel)) + '</span></div>' +
       '</li>';
   }).join("") + '</ul>';
 }
@@ -447,7 +465,7 @@ function costLarge(list, colors, c, T) {
   return '<ul class="mg-cost__list">' + list.map(function (n) {
     return '<li class="mg-cost__item"><div class="mg-cost__row mg-cost__row--simple" data-note="' + costEsc(n.id) + '" tabindex="0" role="button">' +
       costName(n, colors) + '<strong class="mg-cost__num">' + costTokens(n.tokens) + '</strong></div>' +
-      costSplit(n, T) + costCopyButton(n, T) + '</li>';
+      costCopyButton(n, T, costSplit(n, T)) + '</li>';
   }).join("") + '</ul>';
 }
 
@@ -624,9 +642,9 @@ function costArchive(a, colors, T) {
       '<strong class="mg-cost__num">' + costTokens(s.tokens) + '</strong>' +
       '<span class="mg-cost__det">' + costEsc(s.lastRead ? T("arch.lastRead", { date: costDay(s.lastRead) }) : T("arch.notReadSince")) + '</span></label></li>';
   }).join("") + '</ul>' + (more > 0 ? '<p class="mg-cost__empty">' + costEsc(T("arch.more", { n: more })) + '</p>' : '');
-  var btns = '<div class="mg-arch__btns"><button type="button" class="bn-btn mg-cost__copy" data-archive-copy="1">' + costEsc(T("cost.copyPrompt")) + '</button>' +
-    (costAssistant ? '<button type="button" class="bn-btn mg-cost__copy mg-cost__ai" data-archive-ai="1">' + costEsc(T("cost.doWith", { name: costProvider || T("arch.yourAi") })) + '</button>' +
-      '<button type="button" class="bn-btn mg-cost__copy" data-archive-plain="1">' + costEsc(T("arch.prepare")) + '</button>' : '') + '</div>';
+  var btns = '<div class="mg-arch__btns">' + costActions(T, "", 'data-archive-ai="1"', costProviderName(T, costProvider)) +
+    (costAssistant ? '<button type="button" class="bn-btn mg-cost__copy" data-archive-plain="1">' + costEsc(T("arch.prepare")) + '</button>' : '') +
+    costActions(T, 'data-archive-copy="1"', "", "") + '</div>';
   return hint + list + '<p class="mg-arch__gain" id="mg-arch-gain">' + costArchiveGain(a.sections, T) + '</p>' + btns;
 }
 
@@ -663,7 +681,7 @@ function costStructure(s, T) {
   var list = '<ul class="mg-cost__list mg-cost__list--compact">' + rows.map(function (r) { return '<li>' + costEsc(r) + '</li>'; }).join("") + '</ul>';
   var btns = costAssistant
     ? '<div class="mg-arch__btns"><button type="button" class="bn-btn mg-cost__copy" data-tidy="1">' + costEsc(T("struct.doIt")) + '</button>' +
-      '<button type="button" class="bn-btn mg-cost__copy mg-cost__ai" data-tidy-ai="1">' + costEsc(T("cost.doWith", { name: costProvider || T("arch.yourAi") })) + '</button></div>'
+      costActions(T, "", 'data-tidy-ai="1"', costProviderName(T, costProvider)) + '</div>'
     : "";
   return list + btns;
 }
@@ -714,7 +732,10 @@ function costFold(root, T, shown, doc) {
 function costRender(c, colors, T) {
   T = T || defaultCostT;
   if (!c || !c.read) return '<p class="mg-cost__empty">' + costEsc(T("cost.notAvailable")) + '</p>';
-  var html = '<div class="mg-cost__figs">' + costFigures(c, T) + '</div>';
+  // The AI the buttons below use, named once (not in every button).
+  var html = "";
+  if (costAssistant) html += '<p class="mg-cost__via"><span class="mg-cost__via-dot" aria-hidden="true"></span>' + costEsc(T("cost.aiVia", { name: costProviderName(T, costProvider || costAssistantLabel) })) + '</p>';
+  html += '<div class="mg-cost__figs">' + costFigures(c, T) + '</div>';
   html += costShare(c.share, T);
   html += '<div class="mg-cost__grid">';
   html += '<figure class="mg-cost__block"><figcaption>' + costEsc(T("cost.mostExpensive")) + '</figcaption>' + costTop(c.top, colors, c, T) + '</figure>';
@@ -736,7 +757,7 @@ function costRender(c, colors, T) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { setAssistant: function (v, label) { costAssistant = !!v; costAssistantLabel = label || "Claude"; costProvider = label || ""; }, costFold: costFold, COST_FOLD: COST_FOLD, costOrganisation: costOrganisation, costAlwaysLoaded: costAlwaysLoaded, costArchive: costArchive, costArchivePrompt: costArchivePrompt, costArchiveGain: costArchiveGain, costStructure: costStructure, costMaintenance: costMaintenance, costEsc: costEsc, costNumber: costNumber, costTokens: costTokens, costDay: costDay, costPercent: costPercent, costSplitPrompt: costSplitPrompt, costRender: costRender, costPartName: costPartName, costGroupName: costGroupName, costDuration: costDuration, costFindTime: costFindTime, costEngineSpeed: costEngineSpeed, costClientTokens: costClientTokens, costClientLabel: costClientLabel, EN_COST: EN_COST, resolveTextCost: resolveTextCost, defaultCostT: defaultCostT, mgBannerKind: mgBannerKind, mgErrorBanner: mgErrorBanner, mgClearBanner: mgClearBanner };
+  module.exports = { setAssistant: function (v, label, id) { costAssistant = !!v; costAssistantLabel = label || "Claude"; costProvider = label || ""; costProviderId = id || ""; }, costActions: costActions, costProviderName: costProviderName, costFold: costFold, COST_FOLD: COST_FOLD, costOrganisation: costOrganisation, costAlwaysLoaded: costAlwaysLoaded, costArchive: costArchive, costArchivePrompt: costArchivePrompt, costArchiveGain: costArchiveGain, costStructure: costStructure, costMaintenance: costMaintenance, costEsc: costEsc, costNumber: costNumber, costTokens: costTokens, costDay: costDay, costPercent: costPercent, costSplitPrompt: costSplitPrompt, costRender: costRender, costPartName: costPartName, costGroupName: costGroupName, costDuration: costDuration, costFindTime: costFindTime, costEngineSpeed: costEngineSpeed, costClientTokens: costClientTokens, costClientLabel: costClientLabel, EN_COST: EN_COST, resolveTextCost: resolveTextCost, defaultCostT: defaultCostT, mgBannerKind: mgBannerKind, mgErrorBanner: mgErrorBanner, mgClearBanner: mgClearBanner };
 }
 
 /** What the Memory cost tile does when the graph is ready or the language changes: redraw the
@@ -764,6 +785,7 @@ if (typeof module !== "undefined" && module.exports) module.exports.costOnEvent 
     costAssistant = cfg.assistant === true;
     if (typeof cfg.assistantLabel === "string" && cfg.assistantLabel) costAssistantLabel = cfg.assistantLabel;
     costProvider = typeof cfg.assistantProvider === "string" ? cfg.assistantProvider : "";
+    costProviderId = typeof cfg.assistantId === "string" ? cfg.assistantId : "";
   } catch (e) { /* default colours */ }
   var last = null, pending = null, loading = false, again = false;
   var archOff = {}; // archive sections the user unticked (kept across refreshes)
@@ -875,9 +897,7 @@ if (typeof module !== "undefined" && module.exports) module.exports.costOnEvent 
   }
   function copyInto(btn, text) {
     copyText(text).then(function () {
-      btn.textContent = T("cost.copied");
-      btn.classList.add("mg-cost__copy--done");
-      setTimeout(function () { btn.textContent = T("cost.copyPrompt"); btn.classList.remove("mg-cost__copy--done"); }, 2000);
+      copied(btn);
     }).catch(function () {
       // Last resort: show the text, selected, for a manual copy.
       var ta = btn.parentNode.querySelector("textarea.mg-cost__manual");
@@ -905,10 +925,15 @@ if (typeof module !== "undefined" && module.exports) module.exports.costOnEvent 
     for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
     return null;
   }
-  function copied(btn, label) {
-    btn.textContent = T("cost.copied");
+  // Copied: the button says so for two seconds (a tick in place of the icon; the words go to the
+  // screen reader through its aria-label), then is itself again.
+  function copied(btn) {
+    if (btn.classList.contains("mg-cost__copy--done")) return;
+    var html = btn.innerHTML, label = btn.getAttribute("aria-label");
+    btn.textContent = "✓";
+    btn.setAttribute("aria-label", T("cost.copied"));
     btn.classList.add("mg-cost__copy--done");
-    setTimeout(function () { btn.textContent = label; btn.classList.remove("mg-cost__copy--done"); }, 2000);
+    setTimeout(function () { btn.innerHTML = html; if (label) btn.setAttribute("aria-label", label); btn.classList.remove("mg-cost__copy--done"); }, 2000);
   }
   body.addEventListener("change", function (e) {
     var cb = e.target;
@@ -938,7 +963,7 @@ if (typeof module !== "undefined" && module.exports) module.exports.costOnEvent 
     var aiOrg = t.closest && t.closest("[data-assist-org]");
     if (aiOrg) {
       var so = orgOf(aiOrg.getAttribute("data-assist-org"));
-      try { document.dispatchEvent(new CustomEvent("memglow:assistant", { detail: { kind: "regroup", id: aiOrg.getAttribute("data-assist-org"), label: so ? so.message : "" } })); } catch (e3) { /* old browser */ }
+      try { document.dispatchEvent(new CustomEvent("memglow:assistant", { detail: { kind: "regroup", id: aiOrg.getAttribute("data-assist-org"), label: so ? costOrgMessage(so, T) : "" } })); } catch (e3) { /* old browser */ }
       return;
     }
     var arch = t.closest && t.closest("[data-archive-copy],[data-archive-ai],[data-archive-plain]");
@@ -947,7 +972,7 @@ if (typeof module !== "undefined" && module.exports) module.exports.costOnEvent 
       if (!chosen.length) return;
       if (arch.hasAttribute("data-archive-copy")) {
         var text = costArchivePrompt(last.archive, chosen, names, undefined, last.protectedGroups);
-        copyText(text).then(function () { copied(arch, T("cost.copyPrompt")); }).catch(function () { arch.textContent = T("arch.copyFailed"); });
+        copyText(text).then(function () { copied(arch); }).catch(function () { arch.textContent = T("arch.copyFailed"); });
         return;
       }
       var keys = chosen.map(function (s) { return s.key; });

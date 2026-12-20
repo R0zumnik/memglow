@@ -75,7 +75,9 @@ var EN_AI = {
   "ai.askMsg": "The note is sent to the AI, which answers with a proposal. Nothing is written until you approve the exact changes. Lines that look like secrets are replaced by placeholders first.",
   "ai.regroupAskMsg": "Only the titles, descriptions, sub-themes and folders of these notes are sent to the AI — never their text. It answers with a proposal; memglow only changes sub-theme lines (or moves a file inside the same group), and nothing is written until you approve the exact changes.",
   "ai.extraLabel": "Extra instructions (optional)", "ai.propose": "Propose", "ai.notNow": "Not now",
-  "ai.unavailable": "The assistant is not available.", "ai.readyProvider": "Ready — provider: {label}.",
+  "ai.unavailable": "The assistant is not available.", "ai.readyProvider": "Ready — provider: {label}.", "ai.regroupLabel": "{n} notes about “{topic}”",
+  "ai.err.regroup-nothing": "nothing to change: every note is already in the sub-theme “{subtheme}”", "ai.err.tidy-nothing": "Nothing to tidy: the memory already follows hub and spoke.",
+  "ai.err.trim-nothing": "Nothing to trim: every index line is already short enough, or its dropped detail is not (yet) in the linked note.",
   "ai.unreachable": "Could not reach memglow: reload the page.",
   "common.reload": "Reload", "common.retry": "Retry",
   "error.connectionLost": "Connection lost. Check your network and retry.",
@@ -188,6 +190,26 @@ function aiGain(g, T) {
   return '<p class="mg-ai__gain">' + aiEsc(T("ai.gain", { before: aiNum(g.before), after: aiNum(g.summary), saved: saved, parts: parts })) + '</p>';
 }
 
+/** A provider's short name in the page language (panel.prov.<id>, shared with the control panel), else the server's label. */
+function aiProvLabel(p, T) {
+  if (!p) return "";
+  var k = "panel.prov." + p.id, v = p.id ? T(k) : k;
+  return v && v !== k ? v : p.label;
+}
+/** The server's refusals, worded in the page language when they come with a code (ai.err.<code>), else as sent (English). */
+function aiErrors(j, T) {
+  var codes = j.errorCodes || [];
+  return (j.errors || []).map(function (e, i) {
+    var c = codes[i], k = c && c.code ? "ai.err." + c.code : "", v = k ? T(k, c.params || {}) : k;
+    return v && v !== k ? v : e;
+  });
+}
+/** What a job is about: a regroup's "12 notes about X" is worded here, from its figures. */
+function aiJobLabel(j, T) {
+  var n = j.note || {};
+  if (j.kind === "regroup" && typeof n.count === "number" && n.topic) { var v = T("ai.regroupLabel", { n: n.count, topic: n.topic }); if (v && v !== "ai.regroupLabel") return v; }
+  return n.label;
+}
 function aiList(items, cls) {
   if (!items || !items.length) return "";
   return '<ul class="' + cls + '">' + items.map(function (e) { return '<li>' + aiEsc(e) + '</li>'; }).join("") + '</ul>';
@@ -203,13 +225,13 @@ function aiRenderJob(j, providerLabel, T) {
   var tidy = j.kind === "tidy";
   var itrim = j.kind === "indexTrim";
   var titleParts = aiSplitAround(T, arch ? "ai.archiveTitle" : regroup ? "ai.regroupTitle" : tidy ? "ai.tidyTitle" : itrim ? "ai.indexTrimTitle" : "ai.splitTitle", "label");
-  var title = '<p class="mg-ai__title">' + aiEsc(titleParts[0]) + '<strong>' + aiEsc(j.note && j.note.label) + '</strong>' + aiEsc(titleParts[1]) + '</p>';
+  var title = '<p class="mg-ai__title">' + aiEsc(titleParts[0]) + '<strong>' + aiEsc(aiJobLabel(j, T)) + '</strong>' + aiEsc(titleParts[1]) + '</p>';
   if (j.state === "running") {
     return title + '<p class="mg-ai__msg">' + T(arch ? "ai.askingArchive" : "ai.asking", { who: who, chars: '<span class="mg-ai__chars" id="mg-ai-chars">' + aiNum(j.chars) + '</span>' }) + '</p>' +
       '<div class="mg-ai__btns"><button type="button" class="bn-btn" data-ai="cancel">' + aiEsc(T("ai.cancel")) + '</button></div>';
   }
   if (j.state === "invalid") {
-    return title + '<p class="mg-ai__msg mg-ai__msg--bad">' + aiEsc(T("ai.refused")) + '</p>' + aiList(j.errors, "mg-ai__errors") + (arch ? aiKeep(j.keep, T) : "") +
+    return title + '<p class="mg-ai__msg mg-ai__msg--bad">' + aiEsc(T("ai.refused")) + '</p>' + aiList(aiErrors(j, T), "mg-ai__errors") + (arch ? aiKeep(j.keep, T) : "") +
       '<div class="mg-ai__btns"><button type="button" class="bn-btn" data-ai="retry">' + aiEsc(T("ai.retry")) + '</button><button type="button" class="bn-btn" data-ai="cancel">' + aiEsc(T("ai.discard")) + '</button></div>';
   }
   if (j.state === "failed" || j.state === "cancelled") {
@@ -245,7 +267,7 @@ function aiRenderHistory(h, currentId, T) {
   var rows = (h || []).filter(function (j) { return j.id !== currentId && j.state === "applied"; });
   if (!rows.length) return "";
   return '<p class="mg-ai__sub">' + aiEsc(T("ai.recentChanges")) + '</p><ul class="mg-ai__recent">' + rows.map(function (j) {
-    return '<li><span>' + aiEsc(j.note && j.note.label) + ' — ' + aiEsc(T("ai.fileCount", { n: (j.files || []).length })) + '</span> <button type="button" class="bn-btn" data-ai="undo" data-job="' + aiEsc(j.id) + '">' + aiEsc(T("ai.undo")) + '</button></li>';
+    return '<li><span>' + aiEsc(aiJobLabel(j, T)) + ' — ' + aiEsc(T("ai.fileCount", { n: (j.files || []).length })) + '</span> <button type="button" class="bn-btn" data-ai="undo" data-job="' + aiEsc(j.id) + '">' + aiEsc(T("ai.undo")) + '</button></li>';
   }).join("") + '</ul>';
 }
 
@@ -259,7 +281,7 @@ function aiRenderProviders(list, current, T) {
         (p.model ? aiEsc(T("ai.modelSuffix", { model: p.model })) : "") + aiEsc(T("ai.keySuffix", { key: p.key || T("ai.keyNotSet") })) + '</span>';
     }
     var why = p.implemented && !p.available && p.reason ? '<br><span class="mg-ai__meta">' + aiEsc(p.reason) + '</span>' : "";
-    return '<li' + (p.id === current ? ' class="mg-ai__current"' : '') + '><code>' + aiEsc(p.id) + '</code> ' + aiEsc(p.label) + ' — ' + aiEsc(state) + (p.id === current ? aiEsc(T("ai.defaultTag")) : "") + extra + why + '</li>';
+    return '<li' + (p.id === current ? ' class="mg-ai__current"' : '') + '><code>' + aiEsc(p.id) + '</code> ' + aiEsc(aiProvLabel(p, T)) + ' — ' + aiEsc(state) + (p.id === current ? aiEsc(T("ai.defaultTag")) : "") + extra + why + '</li>';
   }).join("");
 }
 
@@ -273,7 +295,7 @@ function aiDestination(p, T) {
     var destParts = aiSplitAround(T, "ai.destRemote", "dest", { model: model });
     return '<p class="mg-ai__dest" id="mg-ai-dest">' + aiEsc(destParts[0]) + '<strong>' + aiEsc(p.destination || "?") + '</strong>' + aiEsc(destParts[1]) + '</p>';
   }
-  return '<p class="mg-ai__dest" id="mg-ai-dest">' + aiEsc(T("ai.destCli", { label: p.label })) + '</p>';
+  return '<p class="mg-ai__dest" id="mg-ai-dest">' + aiEsc(T("ai.destCli", { label: aiProvLabel(p, T) })) + '</p>';
 }
 
 /**
@@ -295,7 +317,7 @@ function aiAskForm(noteId, label, providers, current, kind, T) {
   var sel = ready.filter(function (p) { return p.id === current; })[0] || ready[0] || null;
   var picker = ready.length > 1
     ? '<label class="mg-ai__extra">' + aiEsc(T("ai.providerLabel")) + '<select id="mg-ai-provider">' + ready.map(function (p) {
-      return '<option value="' + aiEsc(p.id) + '"' + (p === sel ? " selected" : "") + '>' + aiEsc(p.label) + '</option>';
+      return '<option value="' + aiEsc(p.id) + '"' + (p === sel ? " selected" : "") + '>' + aiEsc(aiProvLabel(p, T)) + '</option>';
     }).join("") + '</select></label>'
     : "";
   var titleParts = aiSplitAround(T, regroup ? "ai.regroupTitleQuestion" : "ai.splitTitleQuestion", "label");
@@ -307,7 +329,7 @@ function aiAskForm(noteId, label, providers, current, kind, T) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = {
+  module.exports = { aiProvLabel: aiProvLabel, aiErrors: aiErrors, aiJobLabel: aiJobLabel,
     aiArchiveGain: aiArchiveGain, aiEsc: aiEsc, aiRenderJob: aiRenderJob, aiRenderHistory: aiRenderHistory, aiRenderProviders: aiRenderProviders,
     aiAskForm: aiAskForm, aiConsent: aiConsent, aiDiff: aiDiff, aiDestination: aiDestination, aiNum: aiNum,
     EN_AI: EN_AI, resolveTextAi: resolveTextAi, defaultAiT: defaultAiT,
@@ -350,7 +372,7 @@ if (typeof module !== "undefined" && module.exports) {
   function render() {
     if (!st) return;
     if (!st.available) say(st.reason || T("ai.unavailable"), true);
-    else say(T("ai.readyProvider", { label: st.provider.label }), false);
+    else say(T("ai.readyProvider", { label: aiProvLabel(st.provider, T) }), false);
     if (asking && !(st.job && (st.job.state === "running" || st.job.state === "applying"))) elJob.innerHTML = aiAskForm(asking.id, asking.label, st.providers, st.provider && st.provider.id, asking.kind, T);
     else elJob.innerHTML = aiRenderJob(st.job, labelOfProvider(st.job && st.job.provider), T);
     elHist.innerHTML = aiRenderHistory(st.history, st.job && st.job.id, T);
@@ -380,7 +402,7 @@ if (typeof module !== "undefined" && module.exports) {
   }
   function labelOfProvider(id) {
     var p = providerOf(id);
-    return p ? p.label : st && st.provider && st.provider.label;
+    return aiProvLabel(p || (st && st.provider), T);
   }
   // Another AI picked in the form: say where the note will go before the click on Propose.
   root.addEventListener("change", function (e) {

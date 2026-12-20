@@ -579,3 +579,61 @@ test("zones screen come up by itself is one line (groups by name, two buttons); 
     assert.ok(line.includes("{n}") && line.includes("{list}") && d["zones.choose"], l);
   }
 });
+
+// ------------------------------------------------------------------ a void regroup is never offered
+
+test("organisation: a suggestion whose notes already carry the target sub-theme is not offered, and one refused as 'nothing to change' does not come back", async () => {
+  const s = { id: "rg-0123456789ab", target: "ops", move: ["a", "b"], notes: [{ id: "a" }, { id: "b" }, { id: "c" }] };
+  // prune: checked against the files, with the validator's own setSubtheme.
+  const texts = { a: "---\nsous_theme: ops\n---\nA\n", b: "---\nsubtheme: web\n---\nB\n" };
+  const there = (id, target) => regroup.setSubtheme(texts[id], target) === texts[id];
+  assert.deepStrictEqual(organise.prune(s, there).move, ["b"], "the note already there is not 'to move'");
+  texts.b = "---\nsubtheme: ops\n---\nB\n";
+  assert.strictEqual(organise.prune(s, there), null, "nothing left to move: no suggestion");
+  assert.strictEqual(organise.prune(s, () => false), s, "untouched when every note still has to move");
+  assert.deepStrictEqual(organise.prune(s, () => { throw new Error("unreadable"); }).move, ["a", "b"], "an unreadable file never hides a suggestion");
+  // The store: by id, kept on disk, only well-formed ids.
+  const dir = tmp("memglow-org-refused-");
+  const store = organise.createRefusedStore({ dir });
+  assert.strictEqual(store.has(s.id), false);
+  assert.strictEqual(store.add("../x"), false);
+  assert.strictEqual(store.add(s.id), true);
+  assert.strictEqual(organise.createRefusedStore({ dir }).has(s.id), true, "survives a restart");
+  // The validator's refusal carries a code for the page.
+  const mem = orgMemory();
+  const config = loadConfig({ MEMORY_DIR: mem }, os.tmpdir());
+  const r = regroup.buildRequest({ memoryDir: mem, suggestion: { theme: "knowledge", topic: "kafka", target: "ops", reasons: [] }, notes: [{ id: "kafka-basics", rel: "k1/kafka-basics.md", label: "Kafka basics", subtheme: "ops" }] });
+  const v = regroup.validate({ subtheme: "ops", moves: [{ note: "kafka-basics" }] }, r.ctx, { resolver: themeResolver(config) });
+  assert.strictEqual(v.ok, false);
+  assert.deepStrictEqual(v.codes, [{ code: "regroup-nothing", params: { subtheme: "ops" } }]);
+  assert.match(v.errors[0], /nothing to change/, "the English text stays, as a fallback");
+  // The server: /api/cost offers the kafka regroup, not once its notes are in the target on disk.
+  const srv = await start({ dir: mem });
+  try {
+    let org = (await req(srv.port, "/api/cost")).json.organisation;
+    assert.strictEqual(org.length, 1);
+    const target = org[0].target;
+    for (const id of org[0].move) {
+      const rel = Object.keys(snapshot(mem)).find((k) => path.basename(k) === id + ".md");
+      const f = path.join(mem, rel), before = fs.readFileSync(f, "utf8"), st = fs.statSync(f);
+      fs.writeFileSync(f, regroup.setSubtheme(before, target));
+      fs.utimesSync(f, st.atime, st.mtime); // the graph has not seen it yet
+    }
+    org = (await req(srv.port, "/api/cost")).json.organisation;
+    assert.deepStrictEqual(org, [], "the files say there is nothing to move");
+  } finally { await new Promise((ok) => srv.server.close(ok)); }
+});
+
+test("assistant page: a refusal with a code, the regroup label and the provider name are worded in the page language", () => {
+  const ai = require("../public/assistant.js");
+  const fr = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "public", "i18n", "fr.json"), "utf8"));
+  const T = (k, p) => (fr[k] == null ? k : String(fr[k]).replace(/\{(\w+)\}/g, (m, x) => (p && p[x] != null ? p[x] : m)));
+  const job = { id: "j", kind: "regroup", state: "invalid", note: { id: "rg-1", label: "12 notes about silvæ", count: 12, topic: "silvæ" },
+    errors: ["nothing to change: every note is already in this sub-theme", "some other reason"], errorCodes: [{ code: "regroup-nothing", params: { subtheme: "lumen" } }, null] };
+  const html = ai.aiRenderJob(job, "x", T);
+  assert.ok(html.includes("12 notes sur « silvæ »") && !html.includes("notes about"));
+  assert.ok(html.includes("rien à changer : toutes les notes sont déjà dans le sous-thème « lumen »") && !html.includes("nothing to change"));
+  assert.ok(html.includes("some other reason"), "no code: the English text");
+  assert.strictEqual(ai.aiProvLabel({ id: "claude-code", label: "Claude Code subscription (no API key)" }, T), "Abonnement Claude Code");
+  assert.strictEqual(ai.aiProvLabel({ id: "custom", label: "My model" }, T), "My model");
+});
