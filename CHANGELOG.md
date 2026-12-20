@@ -18,6 +18,10 @@ removed; one could not find it.
   the centre of the graph, not a group. It is always shown (a mask saved by an older version is dropped).
 - On the bus: `memglow.hub.open(section?)`, `.close()`, `.section()`.
 
+## 0.7.9 — 2026-12-20
+
+- Souffle : un tiroir « Réglages » redonne accès aux groupes et dossiers, aux réglages de l’IA et à l’assistant (perdus de vue en 0.7.8) ; la légende ne montre que les groupes (plus l’index).
+
 ## 0.7.8 — 2026-12-20
 
 **"Souffle" — the viewer is redesigned.** The page was a dashboard that contained a graph; the
