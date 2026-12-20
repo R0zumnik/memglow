@@ -2789,6 +2789,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     masques = {};
   }
   masques = masquesValides(masques, ORDRE_THEMES);
+  // The index is not a group: it has no legend entry (0.7.9), so a mask saved by an older version
+  // would hide the hub of the graph with nothing left to bring it back.
+  delete masques.index;
   function visible(theme) {
     return !masques[theme || "other"];
   }

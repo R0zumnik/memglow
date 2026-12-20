@@ -243,6 +243,7 @@ control changed material without one of its rules being edited.
 | Buttons (`.bn-btn`, primary `.mg-zones__save`, `.mg-iconbtn`), labels, titles | `shell.css` | built |
 | Phone: dock card, 44 px bar | `phone.css` | first version |
 | Phone mount (`#mg-phone`: thumb bar / bottom sheet) | `phone.js` | mount only |
+| Settings drawer (`#mg-hub`: groups and folders, AI, assistant, display) | `hub.js`, `hub.css` | tokens only |
 | Night Shift panel | `panel.css`, `control.js` | tokens mapped |
 | Error banner | `app.css` | as 0.7.7 |
 
@@ -267,6 +268,8 @@ memglow.stage                   // set by app.js before "graph:ready" (null unti
   .locate(id) → { x, y, visible } | null  // the same place, and whether one can see it
 memglow.motion  .reduced()  .ms("--mg-d-3")  .play(el, "mg-enter")  .stagger(parent)
                 .countTo(el, n, format)  .flip(els, change)
+memglow.hub     .open(section?)  .close()  .section()   // the Settings drawer (hub.js):
+                                // "groups" | "ai" | "assistant" | "display"
 memglow.theme   .get()  .set("light" | "dark")  .toggle()
 memglow.t(key, params, enFallback)    memglow.ago(then, now) → { key, n }
 ```

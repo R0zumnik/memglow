@@ -888,5 +888,9 @@
   "panel.evAi": "Mit der KI entschieden",
   "panel.evParts": "Ihre Teile",
   "panel.evArchive": "Ihr Archiv",
-  "panel.foldChanged": { "one": "{n} Hebel hier geändert", "other": "{n} Hebel hier geändert" }
+  "panel.foldChanged": { "one": "{n} Hebel hier geändert", "other": "{n} Hebel hier geändert" },
+  "hub.groups": "Gruppen und Ordner",
+  "hub.ai": "KI",
+  "hub.open": "Öffnen",
+  "hub.assistantOff": "Der Assistent ist aus. Schalte ihn in den KI-Einstellungen ein."
 }

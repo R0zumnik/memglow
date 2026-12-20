@@ -888,5 +888,9 @@
   "panel.evAi": "AI と判断",
   "panel.evParts": "そのパート",
   "panel.evArchive": "そのアーカイブ",
-  "panel.foldChanged": { "one": "ここで変更したレバー: {n} 個", "other": "ここで変更したレバー: {n} 個" }
+  "panel.foldChanged": { "one": "ここで変更したレバー: {n} 個", "other": "ここで変更したレバー: {n} 個" },
+  "hub.groups": "グループとフォルダ",
+  "hub.ai": "AI",
+  "hub.open": "開く",
+  "hub.assistantOff": "アシスタントはオフです。AI 設定でオンにできます。"
 }

@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="/shell.css?v={{v:shell.css}}">
 <link rel="stylesheet" href="/note.css?v={{v:note.css}}">
 <link rel="stylesheet" href="/live.css?v={{v:live.css}}">
+<link rel="stylesheet" href="/hub.css?v={{v:hub.css}}">
 <link rel="stylesheet" href="/phone.css?v={{v:phone.css}}">
 <style>{{dots}}</style>
 <script src="/boot.js?v={{v:boot.js}}"></script>
@@ -30,13 +31,16 @@
     <!-- One sentence on the state of the memory (public/live.js): calm, or who is writing what. -->
     <span class="mg-pulse" id="mg-pulse" role="status"></span>
     <button type="button" class="bn-btn mg-iconbtn" id="mg-theme-toggle" data-i18n-attr="aria-label:shell.themeToggle" aria-label="Light or dark"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"></path></svg></button>
+    <!-- The drawer (public/hub.js): groups and folders, the AI, the assistant, the display. -->
+    <button type="button" class="bn-btn mg-head__hub" id="mg-hub-open" aria-haspopup="dialog" aria-controls="mg-hub"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"></path><circle cx="15" cy="7" r="2"></circle><circle cx="9" cy="17" r="2"></circle></svg><span data-i18n="settings.summary">Settings</span></button>
     <!-- The door to the control panel (what maintenance did): until 0.7.6 it was only behind the gear, among the sliders. -->
     <a class="bn-btn mg-head__panneau" href="/panel"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg><span data-i18n="panel.nightShift">Night Shift</span></a>
   </header>
   <div class="bn-grid mg-main">
-    <!-- The set-up and the two settings forms: sheets laid over the stage's corner on a wide screen (shell.css), in the flow under 1100 px. -->
+    <!-- The first-run set-up: a sheet laid over the stage's corner on a wide screen (shell.css), in the flow under 1100 px.
+         The groups and the AI forms live in the drawer (#mg-hub, public/hub.js), at the end of the page. -->
     <div class="mg-sheets" id="mg-sheets">
-    <!-- First-run set-up (public/setup.js): steps 1-2 here, step 3 = the zones screen below. -->
+    <!-- First-run set-up (public/setup.js): steps 1-2 here, step 3 = the groups screen of the drawer (#mg-hub). -->
     <section class="bn-tile mg-setup" id="mg-setup" data-api="/api/setup" hidden aria-labelledby="mg-setup-title">
       <div class="mg-cost__head">
         <h2 class="bn-label" id="mg-setup-title"><span data-i18n="setup.title">Set up memglow</span> · <span id="mg-setup-step"></span></h2>
@@ -51,37 +55,6 @@
         <button type="button" class="bn-btn" id="mg-setup-skipall" data-i18n="setup.skipAll">Skip set-up</button>
       </div>
       <p class="mg-setup__status" id="mg-setup-status" role="status"></p>
-    </section>
-    <!-- LLM settings tile (public/setup.js). -->
-    <section class="bn-tile mg-setup mg-llmset" id="mg-llmset" hidden aria-labelledby="mg-llmset-title">
-      <div class="mg-cost__head">
-        <h2 class="bn-label" id="mg-llmset-title" data-i18n="aiset.title">AI settings</h2>
-        <p class="mg-cost__sub" data-i18n="aiset.intro">Which AI the assistant uses, and how. Saved on this memglow instance; an environment variable always wins over this page, and this page over memglow.config.json.</p>
-      </div>
-      <form id="mg-llmset-form">
-        <div id="mg-llmset-body" class="mg-setup__body"><p class="mg-cost__empty" data-i18n="common.loading">Loading…</p></div>
-        <div class="mg-setup__btns mg-setup__nav">
-          <button type="submit" class="bn-btn mg-zones__save" data-i18n="aiset.save">Save</button>
-          <button type="button" class="bn-btn" id="mg-llmset-close" data-i18n="aiset.close">Close</button>
-        </div>
-        <p class="mg-setup__status" id="mg-llmset-status" role="status"></p>
-      </form>
-    </section>
-    <section class="bn-tile mg-zones" id="mg-zones" data-api="/api/zones" hidden aria-labelledby="mg-zones-title">
-      <div class="mg-cost__head">
-        <h2 class="bn-label" id="mg-zones-title" data-i18n="zones.title">What are your big themes?</h2>
-        <p class="mg-cost__sub" data-i18n="zones.intro">These are the big groups of your memory, found in your folders and in the “theme:” key of your notes. Tick the ones to protect: memglow's assistant will never move a note into or out of a protected group, never create a note in another group and never change their “theme” line. You can also rename how a group is shown — your notes are not changed. Change this later in Settings → Protected groups.</p>
-      </div>
-      <!-- Shown by itself at a first visit, the screen is one line (public/zones.js): the graph keeps the page. -->
-      <div class="mg-zones__pli" id="mg-zones-pli" hidden>
-        <p class="mg-zones__pli-texte" id="mg-zones-pli-texte"></p>
-        <div class="mg-zones__btns"><button type="button" class="bn-btn mg-zones__save" id="mg-zones-choisir" data-i18n="zones.choose">Choose what to protect</button><button type="button" class="bn-btn" id="mg-zones-pli-later" data-i18n="zones.later">Not now</button></div>
-      </div>
-      <form id="mg-zones-form">
-        <div id="mg-zones-body"><p class="mg-cost__empty" data-i18n="common.loading">Loading…</p></div>
-        <div class="mg-zones__btns"><button type="submit" class="bn-btn mg-zones__save" data-i18n="zones.save">Save</button><button type="button" class="bn-btn" id="mg-zones-later" data-i18n="zones.later">Not now</button></div>
-        <p class="mg-zones__status" id="mg-zones-status" role="status"></p>
-      </form>
     </section>
     </div>
     <section class="bn-tile bn-tile--deep mem-stage" data-i18n-attr="aria-label:graph.ariaLabel" aria-label="Memory graph">
@@ -118,6 +91,12 @@
                  close button, besides Escape and a tap on the dimmed background. -->
             <div class="mem-options__poignee" id="mem-options-poignee" aria-hidden="true"></div>
             <button type="button" class="bn-btn mem-options__fermer" id="mem-options-fermer" data-i18n="settings.close">Close settings</button>
+            <!-- The memory's own settings, first: each row opens its section of the drawer (public/hub.js). -->
+            <div class="mem-options__memoire" role="group" data-i18n-attr="aria-label:phone.memory" aria-label="Memory">
+              <button type="button" class="mem-options__lien" id="mem-zones" data-i18n="hub.groups">Groups and folders</button>
+              <button type="button" class="mem-options__lien" id="mem-llmset" data-i18n="settings.aiSettings">AI settings</button>
+              <button type="button" class="mem-options__lien" id="mem-assist" data-i18n="ai.title">Assistant</button>
+            </div>
             <fieldset class="mem-options__section">
               <legend data-i18n="settings.display">Display</legend>
               <label class="mem-reglage"><span data-i18n="settings.glow">Glow</span>
@@ -216,8 +195,6 @@
               <button type="button" class="bn-btn" id="mem-liberer" data-i18n="settings.releaseAll">Release all bubbles</button>
               <button type="button" class="bn-btn" id="mem-recentrer" data-i18n="settings.recenter">Recenter</button>
               <button type="button" class="bn-btn" id="mem-reorganiser" data-i18n="settings.rearrange">Rearrange</button>
-              <button type="button" class="bn-btn" id="mem-zones" data-i18n="settings.protectedGroups">Protected groups</button>
-              <button type="button" class="bn-btn" id="mem-llmset" data-i18n="settings.aiSettings">AI settings</button>
               <a class="bn-btn" id="mem-control" href="/panel" data-i18n="settings.control">Control</a>
               <button type="button" class="bn-btn" id="mem-setup-again" data-i18n="setup.again">First-run setup</button>
             </div>
@@ -269,6 +246,87 @@
   </div>
   <p class="mg-foot">memglow · <span data-i18n="footer.openSource">open source (MIT)</span> · <a href="https://github.com/R0zumnik/memglow" rel="noopener noreferrer">GitHub</a></p>
 </div>
+<!-- The drawer (public/hub.js, hub.css): one place for what belongs to the memory — its groups and folders, the AI
+     it may use, the assistant — and the door to the display. A page on a wide screen's right edge, a sheet on a phone. -->
+<div class="mg-hub" id="mg-hub" hidden>
+  <div class="mg-hub__scrim" id="mg-hub-scrim"></div>
+  <section class="mg-hub__panel" id="mg-hub-panel" role="dialog" aria-modal="true" aria-labelledby="mg-hub-title" tabindex="-1">
+    <header class="mg-hub__head">
+      <h2 class="mg-hub__title" id="mg-hub-title" data-i18n="settings.summary">Settings</h2>
+      <button type="button" class="bn-btn mg-iconbtn mg-hub__close" id="mg-hub-close" data-i18n-attr="aria-label:settings.close" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+    </header>
+    <div class="mg-hub__tabs" role="tablist" data-i18n-attr="aria-label:settings.summary" aria-label="Settings">
+      <button type="button" class="mg-hub__tab" role="tab" id="mg-hub-tab-groups" data-hub="groups" aria-controls="mg-hub-groups" aria-selected="false" tabindex="-1" data-i18n="hub.groups">Groups and folders</button>
+      <button type="button" class="mg-hub__tab" role="tab" id="mg-hub-tab-ai" data-hub="ai" aria-controls="mg-hub-ai" aria-selected="false" tabindex="-1" data-i18n="hub.ai">AI</button>
+      <button type="button" class="mg-hub__tab" role="tab" id="mg-hub-tab-assistant" data-hub="assistant" aria-controls="mg-hub-assistant" aria-selected="false" tabindex="-1" data-i18n="ai.title">Assistant</button>
+      <button type="button" class="mg-hub__tab" role="tab" id="mg-hub-tab-display" data-hub="display" aria-controls="mg-hub-display" aria-selected="false" tabindex="-1" data-i18n="settings.display">Display</button>
+    </div>
+    <div class="mg-hub__body" id="mg-hub-body">
+    <div class="mg-hub__pane" id="mg-hub-groups" role="tabpanel" aria-labelledby="mg-hub-tab-groups" hidden>
+    <section class="bn-tile mg-zones" id="mg-zones" data-api="/api/zones" hidden aria-labelledby="mg-zones-title">
+      <div class="mg-cost__head">
+        <h2 class="bn-label" id="mg-zones-title" data-i18n="zones.title">What are your big themes?</h2>
+        <p class="mg-cost__sub" data-i18n="zones.intro">These are the big groups of your memory, found in your folders and in the “theme:” key of your notes. Tick the ones to protect: memglow's assistant will never move a note into or out of a protected group, never create a note in another group and never change their “theme” line. You can also rename how a group is shown — your notes are not changed. Change this later in Settings → Protected groups.</p>
+      </div>
+      <!-- Shown by itself at a first visit, the screen is one line (public/zones.js): the graph keeps the page. -->
+      <div class="mg-zones__pli" id="mg-zones-pli" hidden>
+        <p class="mg-zones__pli-texte" id="mg-zones-pli-texte"></p>
+        <div class="mg-zones__btns"><button type="button" class="bn-btn mg-zones__save" id="mg-zones-choisir" data-i18n="zones.choose">Choose what to protect</button><button type="button" class="bn-btn" id="mg-zones-pli-later" data-i18n="zones.later">Not now</button></div>
+      </div>
+      <form id="mg-zones-form">
+        <div id="mg-zones-body"><p class="mg-cost__empty" data-i18n="common.loading">Loading…</p></div>
+        <div class="mg-zones__btns"><button type="submit" class="bn-btn mg-zones__save" data-i18n="zones.save">Save</button><button type="button" class="bn-btn" id="mg-zones-later" data-i18n="zones.later">Not now</button></div>
+        <p class="mg-zones__status" id="mg-zones-status" role="status"></p>
+      </form>
+    </section>
+    </div>
+    <div class="mg-hub__pane" id="mg-hub-ai" role="tabpanel" aria-labelledby="mg-hub-tab-ai" hidden>
+    <!-- LLM settings tile (public/setup.js). -->
+    <section class="bn-tile mg-setup mg-llmset" id="mg-llmset" hidden aria-labelledby="mg-llmset-title">
+      <div class="mg-cost__head">
+        <h2 class="bn-label" id="mg-llmset-title" data-i18n="aiset.title">AI settings</h2>
+        <p class="mg-cost__sub" data-i18n="aiset.intro">Which AI the assistant uses, and how. Saved on this memglow instance; an environment variable always wins over this page, and this page over memglow.config.json.</p>
+      </div>
+      <form id="mg-llmset-form">
+        <div id="mg-llmset-body" class="mg-setup__body"><p class="mg-cost__empty" data-i18n="common.loading">Loading…</p></div>
+        <div class="mg-setup__btns mg-setup__nav">
+          <button type="submit" class="bn-btn mg-zones__save" data-i18n="aiset.save">Save</button>
+          <button type="button" class="bn-btn" id="mg-llmset-close" data-i18n="aiset.close">Close</button>
+        </div>
+        <p class="mg-setup__status" id="mg-llmset-status" role="status"></p>
+      </form>
+    </section>
+    </div>
+    <div class="mg-hub__pane" id="mg-hub-assistant" role="tabpanel" aria-labelledby="mg-hub-tab-assistant" hidden>
+      <article class="mg-hub__card">
+        <h3 class="mg-hub__card-title" data-i18n="cost.title">Memory cost</h3>
+        <p class="mg-hub__card-text" data-i18n="cost.subtitle">Estimate: ≈ bytes ÷ 4, roughly what an assistant receives when it reads a note. Not a promise of savings — a map of where the reading goes, and which notes to split.</p>
+        <div class="mg-hub__card-btns"><button type="button" class="bn-btn mg-zones__save" data-hub-goto="cost" data-i18n="hub.open">Open</button></div>
+      </article>
+      <article class="mg-hub__card">
+        <h3 class="mg-hub__card-title" data-i18n="ai.title">Assistant</h3>
+        <p class="mg-hub__card-text" data-i18n="ai.description">The AI only proposes. memglow checks the proposal (nothing lost, same folder and group, no note replaced or deleted), shows you every change, and writes only what you approve — after a backup, with Undo. Pick a note to split or an Organisation suggestion to regroup with “Do it with …” in Memory cost, or dormant sections in its Archive block. Protected groups (Settings) are never crossed.</p>
+        <p class="mg-hub__card-state" id="mg-hub-ai-state" role="status" hidden></p>
+        <div class="mg-hub__card-btns">
+          <button type="button" class="bn-btn mg-zones__save" id="mg-hub-ai-open" data-hub-goto="assistant" data-i18n="hub.open" hidden>Open</button>
+          <button type="button" class="bn-btn mg-zones__save" id="mg-hub-ai-enable" data-hub-tab="ai" data-i18n="settings.aiSettings" hidden>AI settings</button>
+        </div>
+      </article>
+      <div class="mg-hub__card-btns mg-hub__more">
+        <a class="bn-btn" href="/panel" data-i18n="panel.nightShift">Night Shift</a>
+        <button type="button" class="bn-btn" data-hub-click="mem-setup-again" data-i18n="setup.again">First-run setup</button>
+      </div>
+    </div>
+    <div class="mg-hub__pane" id="mg-hub-display" role="tabpanel" aria-labelledby="mg-hub-tab-display" hidden>
+      <article class="mg-hub__card">
+        <h3 class="mg-hub__card-title" data-i18n="settings.display">Display</h3>
+        <p class="mg-hub__card-text" data-i18n="settings.help">Drag a bubble to move it; double-click it to release it, double-click the background to recenter. The view (settings, layout, camera) is saved on this memglow instance: every browser and device that opens it gets the same view. “Rearrange” starts again from a fresh layout and keeps the settings.</p>
+        <div class="mg-hub__card-btns"><button type="button" class="bn-btn mg-zones__save" id="mg-hub-display-open" data-i18n="hub.open">Open</button></div>
+      </article>
+    </div>
+    </div>
+  </section>
+</div>
 <!-- The phone's own mount (public/phone.js): empty and hidden until the phone area fills it. -->
 <div class="mg-phone-mount" id="mg-phone" hidden></div>
 <script type="application/json" id="memglow-config">{{config}}</script>
@@ -282,6 +340,7 @@
 <script src="/note.js?v={{v:note.js}}"></script>
 <script src="/live.js?v={{v:live.js}}"></script>
 <script src="/phone.js?v={{v:phone.js}}"></script>
+<script src="/hub.js?v={{v:hub.js}}"></script>
 {{assistantScript}}
 </body>
 </html>

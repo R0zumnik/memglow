@@ -888,5 +888,9 @@
   "panel.evAi": "由 AI 协助判断",
   "panel.evParts": "它的各个部分",
   "panel.evArchive": "它的归档",
-  "panel.foldChanged": { "one": "在此更改了 {n} 个开关", "other": "在此更改了 {n} 个开关" }
+  "panel.foldChanged": { "one": "在此更改了 {n} 个开关", "other": "在此更改了 {n} 个开关" },
+  "hub.groups": "分组与文件夹",
+  "hub.ai": "AI",
+  "hub.open": "打开",
+  "hub.assistantOff": "助手已关闭。请在 AI 设置中开启。"
 }

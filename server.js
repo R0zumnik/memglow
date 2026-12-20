@@ -51,6 +51,9 @@ const STATIC = {
   "/note.js": ["note.js", "text/javascript; charset=utf-8"],
   "/live.js": ["live.js", "text/javascript; charset=utf-8"],
   "/phone.js": ["phone.js", "text/javascript; charset=utf-8"],
+  // The Settings drawer (groups and folders, AI settings, the assistant, the display).
+  "/hub.js": ["hub.js", "text/javascript; charset=utf-8"],
+  "/hub.css": ["hub.css", "text/css; charset=utf-8"],
   "/cost.js": ["cost.js", "text/javascript; charset=utf-8"],
   "/zones.js": ["zones.js", "text/javascript; charset=utf-8"],
   "/setup.js": ["setup.js", "text/javascript; charset=utf-8"],
@@ -331,11 +334,11 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
     };
     // Theme colours: legend dots, and the group tag of the activity journal (tinted by --c).
     const dots = themes.map((t) => `.mem-dot--${t.id}{background:${t.color};box-shadow:0 0 6px ${t.color}}.mem-grp--${t.id}{--c:${t.color}}.th--${t.id}{--th:${t.color}}`).join("");
-    // The index entry's label is translated client-side (data-i18n="theme.index"); every other
-    // label is the instance owner's own theme name (config.themes, or its display name from
-    // Protected groups), never translated.
-    const legend = themes.concat([{ id: "index", label: "Index", i18n: "theme.index" }])
-      .map((t) => `<li><button type="button" class="mem-filtre" data-theme="${esc(t.id)}" aria-pressed="true"><span class="mem-dot mem-dot--${esc(t.id)}"></span><span${t.i18n ? ` data-i18n="${esc(t.i18n)}"` : ""}>${esc(t.label)}</span></button></li>`)
+    // One entry per group, under the instance owner's own name for it (config.themes, or its display
+    // name from Settings → Groups and folders), never translated. The index is not a group: it is the
+    // hub at the centre of the graph, always shown, so it has no entry here (0.7.9).
+    const legend = themes
+      .map((t) => `<li><button type="button" class="mem-filtre" data-theme="${esc(t.id)}" aria-pressed="true"><span class="mem-dot mem-dot--${esc(t.id)}"></span><span>${esc(t.label)}</span></button></li>`)
       .join("");
     return template
       .replace(/{{title}}/g, esc(config.title))

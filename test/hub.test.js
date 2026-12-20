@@ -1,0 +1,101 @@
+"use strict";
+// The Settings drawer (public/hub.js, 0.7.9): every capability of 0.7.7 that the full-screen graph
+// left without a visible door has one — groups and folders, AI settings, the assistant, the display.
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const path = require("path");
+
+const PUBLIC = path.join(__dirname, "..", "public");
+const html = fs.readFileSync(path.join(PUBLIC, "index.html"), "utf8");
+const hub = require("../public/hub.js");
+
+test("hub: the section shown is the asked one, else the last one, else the first", () => {
+  assert.deepStrictEqual(hub.HUB_SECTIONS, ["groups", "ai", "assistant", "display"]);
+  assert.strictEqual(hub.hubSection("ai", "groups"), "ai");
+  assert.strictEqual(hub.hubSection(undefined, "assistant"), "assistant");
+  assert.strictEqual(hub.hubSection("nope", null), "groups");
+});
+
+test("hub: arrow keys walk the tabs and wrap", () => {
+  assert.strictEqual(hub.hubArrow("groups", "ArrowRight"), "ai");
+  assert.strictEqual(hub.hubArrow("groups", "ArrowLeft"), "display");
+  assert.strictEqual(hub.hubArrow("display", "ArrowRight"), "groups");
+  assert.strictEqual(hub.hubArrow("ai", "Home"), "groups");
+  assert.strictEqual(hub.hubArrow("ai", "End"), "display");
+  assert.strictEqual(hub.hubArrow("ai", "a"), null);
+});
+
+test("hub: the page holds the drawer, its four sections and the two forms of 0.7.7 inside it", () => {
+  const start = html.indexOf('<div class="mg-hub" id="mg-hub" hidden>');
+  assert.ok(start > 0, "the drawer is in the page, closed");
+  const inside = html.slice(start, html.indexOf('id="mg-phone"'));
+  hub.HUB_SECTIONS.forEach((s) => {
+    assert.ok(inside.includes(`id="mg-hub-tab-${s}"`), "tab " + s);
+    assert.ok(inside.includes(`id="mg-hub-${s}" role="tabpanel"`), "pane " + s);
+  });
+  // Same forms, same ids, same API as 0.7.7 (public/zones.js, public/setup.js): only their place changed.
+  assert.match(inside, /id="mg-zones" data-api="\/api\/zones"/);
+  assert.match(inside, /id="mg-zones-form"/);
+  assert.match(inside, /id="mg-llmset"/);
+  assert.match(inside, /id="mg-llmset-form"/);
+  // The assistant: a door to Memory cost, one to the assistant's tile, Night Shift and the set-up.
+  assert.match(inside, /data-hub-goto="cost"/);
+  assert.match(inside, /data-hub-goto="assistant"/);
+  assert.match(inside, /<a class="bn-btn" href="\/panel"/);
+  assert.match(inside, /data-hub-click="mem-setup-again"/);
+  assert.strictEqual((html.match(/id="mg-zones"/g) || []).length, 1);
+  assert.strictEqual((html.match(/id="mg-llmset"/g) || []).length, 1);
+});
+
+test("hub: three doors — the bar's button, and the memory's rows first in the stage's Settings", () => {
+  assert.match(html, /<button type="button" class="bn-btn mg-head__hub" id="mg-hub-open" aria-haspopup="dialog" aria-controls="mg-hub">/);
+  const corps = html.slice(html.indexOf('id="mem-options-corps"'));
+  const rows = corps.indexOf('class="mem-options__memoire"'), first = corps.indexOf('<fieldset class="mem-options__section">');
+  assert.ok(rows > 0 && rows < first, "the memory's rows come before the display sliders");
+  ["mem-zones", "mem-llmset", "mem-assist"].forEach((id) => assert.ok(corps.slice(rows, first).includes(`id="${id}"`), id));
+});
+
+test("hub: no address is built in the script — the forms keep their owners' requests (relayed viewers)", () => {
+  const js = fs.readFileSync(path.join(PUBLIC, "hub.js"), "utf8");
+  assert.ok(!/fetch\(|XMLHttpRequest|EventSource|["'`]\/api\//.test(js.replace(/\/\*[\s\S]*?\*\//g, "")), "hub.js calls no API");
+  const css = fs.readFileSync(path.join(PUBLIC, "hub.css"), "utf8");
+  assert.ok(!/url\(/.test(css), "hub.css loads nothing");
+});
+
+test("hub: its texts exist in the eight languages", () => {
+  const keys = ["hub.groups", "hub.ai", "hub.open", "hub.assistantOff"];
+  ["en", "fr", "de", "es", "pt-BR", "ja", "ko", "zh-CN"].forEach((l) => {
+    const d = JSON.parse(fs.readFileSync(path.join(PUBLIC, "i18n", l + ".json"), "utf8"));
+    keys.forEach((k) => assert.ok(typeof d[k] === "string" && d[k].trim(), l + " " + k));
+  });
+});
+
+test("hub: served by the viewer, and the legend lists the groups only (the index is the hub of the graph, not a group)", async () => {
+  const os = require("os");
+  const { createServer } = require("../server.js");
+  const { createMemory } = require("../lib/memory");
+  const { loadConfig } = require("../lib/config");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "memglow-hub-"));
+  fs.mkdirSync(path.join(dir, "kb"));
+  fs.writeFileSync(path.join(dir, "kb", "MEMORY.md"), "# Memory\n\n- [[a]]\n");
+  fs.writeFileSync(path.join(dir, "kb", "a.md"), "---\ntheme: tech\n---\n# A\n");
+  const env = { PATH: process.env.PATH, MEMORY_DIR: path.join(dir, "kb"), MEMGLOW_DATA_DIR: path.join(dir, "data"), MEMGLOW_HOME: path.join(dir, "home") };
+  const config = loadConfig(env, dir);
+  const server = createServer(config, createMemory({ dir: config.memoryDir, config }), { assistantEnv: env });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  try {
+    const base = "http://127.0.0.1:" + server.address().port;
+    for (const f of ["/hub.js", "/hub.css"]) assert.strictEqual((await fetch(base + f)).status, 200, f);
+    const page = await (await fetch(base + "/")).text();
+    assert.match(page, /<script src="\/hub\.js\?v=[0-9a-f]{10}"><\/script>/);
+    assert.match(page, /<link rel="stylesheet" href="\/hub\.css\?v=[0-9a-f]{10}">/);
+    const legend = page.slice(page.indexOf('<ul class="mem-legende"'), page.indexOf("</ul>", page.indexOf('<ul class="mem-legende"')));
+    assert.ok((legend.match(/class="mem-filtre"/g) || []).length >= 1);
+    assert.ok(!/data-theme="index"/.test(legend), "no Index entry in the legend");
+  } finally {
+    server.close();
+    if (server.closeAllConnections) server.closeAllConnections();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

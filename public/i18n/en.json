@@ -889,5 +889,9 @@
   "panel.evAi": "Decided with the AI",
   "panel.evParts": "Its parts",
   "panel.evArchive": "Its archive",
-  "panel.foldChanged": { "one": "{n} lever changed here", "other": "{n} levers changed here" }
+  "panel.foldChanged": { "one": "{n} lever changed here", "other": "{n} levers changed here" },
+  "hub.groups": "Groups and folders",
+  "hub.ai": "AI",
+  "hub.open": "Open",
+  "hub.assistantOff": "The assistant is off. Turn it on in AI settings."
 }

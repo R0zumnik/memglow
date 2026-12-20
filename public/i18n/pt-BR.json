@@ -888,5 +888,9 @@
   "panel.evAi": "Decidido com a IA",
   "panel.evParts": "Suas partes",
   "panel.evArchive": "Seu arquivo",
-  "panel.foldChanged": { "one": "{n} chave alterada aqui", "other": "{n} chaves alteradas aqui" }
+  "panel.foldChanged": { "one": "{n} chave alterada aqui", "other": "{n} chaves alteradas aqui" },
+  "hub.groups": "Grupos e pastas",
+  "hub.ai": "IA",
+  "hub.open": "Abrir",
+  "hub.assistantOff": "O assistente está desativado. Ative-o nas configurações de IA."
 }

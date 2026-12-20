@@ -888,5 +888,9 @@
   "panel.evAi": "Décidé avec l’IA",
   "panel.evParts": "Ses parties",
   "panel.evArchive": "Son archive",
-  "panel.foldChanged": { "one": "{n} levier modifié ici", "other": "{n} leviers modifiés ici" }
+  "panel.foldChanged": { "one": "{n} levier modifié ici", "other": "{n} leviers modifiés ici" },
+  "hub.groups": "Groupes et dossiers",
+  "hub.ai": "IA",
+  "hub.open": "Ouvrir",
+  "hub.assistantOff": "L’assistant est désactivé. Active-le dans les réglages de l’IA."
 }

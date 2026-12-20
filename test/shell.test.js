@@ -58,9 +58,9 @@ test("shell: every ink of the tokens reads at 4.5:1 on every surface it is put o
 test("shell: the viewer loads its sheets and scripts in the order the cascade needs, each one served", () => {
   const html = read("public/index.html"), server = read("server.js");
   const css = [...html.matchAll(/<link rel="stylesheet" href="\/([a-z]+\.css)\?v=\{\{v:\1\}\}">/g)].map((m) => m[1]);
-  assert.deepStrictEqual(css, ["tokens.css", "app.css", "shell.css", "note.css", "live.css", "phone.css"]);
+  assert.deepStrictEqual(css, ["tokens.css", "app.css", "shell.css", "note.css", "live.css", "hub.css", "phone.css"]);
   const js = [...html.matchAll(/<script src="\/([a-z0-9/-]+\.js)\?v=/g)].map((m) => m[1]);
-  assert.deepStrictEqual(js, ["boot.js", "i18n.js", "core.js", "vendor/memglow-graph.js", "app.js", "cost.js", "zones.js", "setup.js", "note.js", "live.js", "phone.js"]);
+  assert.deepStrictEqual(js, ["boot.js", "i18n.js", "core.js", "vendor/memglow-graph.js", "app.js", "cost.js", "zones.js", "setup.js", "note.js", "live.js", "phone.js", "hub.js"]);
   for (const f of css.concat(js)) assert.ok(server.includes(`"/${f}": ["${f}"`), f + " is not in server.js STATIC");
   assert.ok(html.indexOf("/boot.js") < html.indexOf("<body"), "the theme is resolved before the first paint");
   assert.match(read("public/panel.html"), /<link rel="stylesheet" href="\/tokens\.css\?v=\{\{v:tokens\.css\}\}">\n<link rel="stylesheet" href="\/panel\.css/);
@@ -76,7 +76,9 @@ test("shell: the shell's parts are in the page — bar, sheets, stage, dock, wha
   }
   const order = ['id="mg-sheets"', 'class="bn-tile bn-tile--deep mem-stage"', 'id="mg-dock"', 'id="mem-journal"', 'id="mg-below"', 'id="mg-cost"'].map((s) => html.indexOf(s));
   assert.ok(order.every((v, i) => v > 0 && (i === 0 || v > order[i - 1])), "order: " + order);
-  assert.ok(html.indexOf('id="mg-setup"') > order[0] && html.indexOf('id="mg-zones"') < order[1], "the set-up tiles are the sheets");
+  assert.ok(html.indexOf('id="mg-setup"') > order[0] && html.indexOf('id="mg-setup"') < order[1], "the first-run set-up is the sheet");
+  // Since 0.7.9 the groups and the AI settings are sections of the Settings drawer (test/hub.test.js), after the page.
+  assert.ok(html.indexOf('id="mg-hub"') > order[5] && html.indexOf('id="mg-zones"') > html.indexOf('id="mg-hub"') && html.indexOf('id="mg-llmset"') > html.indexOf('id="mg-hub"'), "the two forms are in the drawer");
   assert.match(html, /id="mg-theme-toggle" data-i18n-attr="aria-label:shell\.themeToggle" aria-label="Light or dark"/);
 });
 

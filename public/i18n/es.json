@@ -888,5 +888,9 @@
   "panel.evAi": "Decidido con la IA",
   "panel.evParts": "Sus partes",
   "panel.evArchive": "Su archivo",
-  "panel.foldChanged": { "one": "{n} interruptor cambiado aquí", "other": "{n} interruptores cambiados aquí" }
+  "panel.foldChanged": { "one": "{n} interruptor cambiado aquí", "other": "{n} interruptores cambiados aquí" },
+  "hub.groups": "Grupos y carpetas",
+  "hub.ai": "IA",
+  "hub.open": "Abrir",
+  "hub.assistantOff": "El asistente está desactivado. Actívalo en los ajustes de IA."
 }

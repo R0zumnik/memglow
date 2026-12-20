@@ -888,5 +888,9 @@
   "panel.evAi": "AI와 함께 결정",
   "panel.evParts": "이 노트의 파트",
   "panel.evArchive": "이 노트의 보관본",
-  "panel.foldChanged": { "one": "여기서 바꾼 레버 {n}개", "other": "여기서 바꾼 레버 {n}개" }
+  "panel.foldChanged": { "one": "여기서 바꾼 레버 {n}개", "other": "여기서 바꾼 레버 {n}개" },
+  "hub.groups": "그룹과 폴더",
+  "hub.ai": "AI",
+  "hub.open": "열기",
+  "hub.assistantOff": "어시스턴트가 꺼져 있습니다. AI 설정에서 켜세요."
 }

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+**Settings have a door again.** Since the graph fills the first screen (0.7.8), the groups of the
+memory and the AI settings were two buttons at the very end of the gear’s menu, under its fold, and
+Memory cost and the assistant lay under the first screen with nothing pointing at them. Nothing was
+removed; one could not find it.
+
+- **A Settings drawer** (`public/hub.js`, `hub.css`): **Groups and folders** (rename a group, protect
+  it, see its folders), **AI** (providers, the default one, keys shown as set or not set, tuning,
+  memory rules), **Assistant** (Memory cost, the assistant’s proposals, Night Shift, the first-run
+  set-up) and **Display**. A page on the right edge of a wide screen, a sheet on a phone. Opened by
+  the new **Settings** button of the bar, and by three rows that now come first in the stage’s
+  gear menu and in the phone’s Settings tab. The forms are the ones of 0.7.7 (same ids, same
+  requests): the drawer calls no API of its own, so a relayed viewer needs nothing new.
+- **The legend lists your groups, and only them.** “Index” was a sixth chip; the index is the hub at
+  the centre of the graph, not a group. It is always shown (a mask saved by an older version is dropped).
+- On the bus: `memglow.hub.open(section?)`, `.close()`, `.section()`.
+
 ## 0.7.8 — 2026-12-20
 
 **"Souffle" — the viewer is redesigned.** The page was a dashboard that contained a graph; the

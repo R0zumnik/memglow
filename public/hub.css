@@ -1,0 +1,102 @@
+/*!
+ * memglow — Settings drawer ("Souffle" shell, 0.7.9). MIT License.
+ *
+ * One place for what belongs to the memory: its groups and folders, the AI it may use, the
+ * assistant, and the door to the display settings. A page on the right edge of a wide screen (the
+ * memory stays in view beside it), a sheet from the bottom on a phone. Tokens only (tokens.css).
+ */
+.mg-hub { position: fixed; inset: 0; z-index: 200; }
+.mg-hub[hidden] { display: none; }
+.mg-hub__scrim { position: absolute; inset: 0; background: var(--mg-scrim); animation: mg-hub-veil var(--mg-d-2) var(--mg-e-out) both; }
+.mg-hub__panel {
+  position: absolute; top: 0; right: 0; bottom: 0; width: min(620px, 100%);
+  display: flex; flex-direction: column; min-height: 0;
+  background: var(--mg-surface); color: var(--mg-ink); border-left: 1px solid var(--mg-line); box-shadow: var(--mg-e-3);
+  font-family: var(--mg-f-body); animation: mg-page-in var(--mg-d-3) var(--mg-e-out) both; outline: 0;
+}
+@keyframes mg-hub-veil { from { opacity: 0; } to { opacity: 1; } }
+.mg-hub__head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--mg-s-4); padding: var(--mg-s-5) var(--mg-s-5) var(--mg-s-3); }
+.mg-hub__title { margin: 0; color: var(--mg-ink); font: 700 var(--mg-t-xl)/var(--mg-lh-tight) var(--mg-f-display); letter-spacing: var(--mg-track-display); }
+.mg-shell .mg-hub__close { border-radius: var(--mg-r-pill); }
+
+/* The four sections: ink on paper for the one that is open. */
+.mg-hub__tabs {
+  flex: none; display: flex; gap: var(--mg-s-2); padding: 0 var(--mg-s-5) var(--mg-s-4); border-bottom: 1px solid var(--mg-line);
+  overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+}
+.mg-hub__tabs::-webkit-scrollbar { display: none; }
+.mg-hub__tab {
+  flex: none; min-height: 36px; padding: 0 var(--mg-s-4); border: 1px solid var(--mg-line-2); border-radius: var(--mg-r-pill);
+  background: transparent; color: var(--mg-ink-2); font: 600 var(--mg-t-xs)/1 var(--mg-f-body); white-space: nowrap; cursor: pointer;
+  transition: background-color var(--mg-d-1) var(--mg-e-out), color var(--mg-d-1) var(--mg-e-out), border-color var(--mg-d-1) var(--mg-e-out), transform var(--mg-d-1) var(--mg-e-out);
+}
+.mg-hub__tab:hover { border-color: var(--mg-ink); color: var(--mg-ink); }
+.mg-hub__tab:active { transform: scale(.97); }
+.mg-hub__tab[aria-selected="true"] { background: var(--mg-ink); border-color: var(--mg-ink); color: var(--mg-surface); }
+.mg-hub__tab:focus-visible, .mg-hub__panel :focus-visible { outline: 2px solid var(--mg-focus); outline-offset: 2px; }
+
+.mg-hub__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: var(--mg-s-5); }
+.mg-hub__pane { display: grid; gap: var(--mg-s-4); min-width: 0; }
+.mg-hub__pane[hidden] { display: none; }
+.mg-hub__pane--in { animation: mg-enter var(--mg-d-2) var(--mg-e-out) both; }
+
+/* The two forms that were tiles: here they are the page itself, no frame of their own. */
+.mg-shell .mg-hub .bn-tile { scroll-margin-top: var(--mg-s-5); margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; min-width: 0; }
+.mg-shell .mg-hub .mg-cost__head { margin: 0 0 var(--mg-s-5); }
+.mg-shell .mg-hub .mg-cost__head > .bn-label { margin: 0 0 var(--mg-s-2); color: var(--mg-ink); font: 700 var(--mg-t-lg)/var(--mg-lh-snug) var(--mg-f-display); letter-spacing: var(--mg-track-display); text-transform: none; }
+.mg-shell .mg-hub .mg-cost__sub { max-width: 62ch; margin: 0; color: var(--mg-ink-2); font-size: var(--mg-t-xs); line-height: 1.55; }
+.mg-shell .mg-hub .mg-zones__row { padding: var(--mg-s-3) 0; border-color: var(--mg-line); }
+.mg-shell .mg-hub .mg-zones__label { min-height: 40px; border-color: var(--mg-line-2); border-radius: var(--mg-r-sm); background: var(--mg-surface-2); color: var(--mg-ink); font-size: var(--mg-t-sm); font-weight: 600; }
+.mg-shell .mg-hub .mg-zones__row .mg-cost__det { flex-basis: 100%; color: var(--mg-ink-3); font-size: var(--mg-t-2xs); }
+.mg-shell .mg-hub .mg-zones__btns, .mg-shell .mg-hub .mg-setup__nav { margin-top: var(--mg-s-5); }
+.mg-shell .mg-hub .mg-zones__status, .mg-shell .mg-hub .mg-setup__status { color: var(--mg-ink-2); font-size: var(--mg-t-xs); }
+.mg-shell .mg-hub .mg-zones--plie:not([hidden]) { display: grid; gap: var(--mg-s-4); }
+
+/* The assistant and the display: a card says what lies there, a button goes to it. */
+.mg-hub__card { display: grid; gap: var(--mg-s-3); padding: var(--mg-s-5); border: 1px solid var(--mg-line); border-radius: var(--mg-r-md); background: var(--mg-surface-2); }
+.mg-hub__card-title { margin: 0; color: var(--mg-ink); font: 700 var(--mg-t-lg)/var(--mg-lh-snug) var(--mg-f-display); letter-spacing: var(--mg-track-display); }
+.mg-hub__card-text { margin: 0; max-width: 62ch; color: var(--mg-ink-2); font-size: var(--mg-t-xs); line-height: 1.55; }
+.mg-hub__card-state { margin: 0; padding-left: var(--mg-s-3); border-left: 2px solid var(--mg-accent); color: var(--mg-ink); font-size: var(--mg-t-xs); font-weight: 600; line-height: 1.5; }
+.mg-hub__card-state[hidden] { display: none; }
+.mg-hub__card-btns { display: flex; flex-wrap: wrap; gap: var(--mg-s-2); }
+.mg-hub__card-btns [hidden] { display: none; }
+.mg-hub__more { padding-top: var(--mg-s-2); }
+
+/* The bar's door to the drawer. */
+.mg-shell .mg-head__hub { gap: var(--mg-s-2); }
+.mg-shell .mg-head__hub svg { width: 16px; height: 16px; flex: none; color: var(--mg-accent-ink); }
+
+/* Settings (the stage's gear, the phone's Settings tab): the memory's own settings come first. */
+.mem-options__memoire { flex: none; display: grid; margin: 0 0 var(--mg-s-3); border: 1px solid var(--mg-line); border-radius: var(--mg-r-md); background: var(--mg-surface-2); overflow: hidden; }
+.mem-options__lien {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--mg-s-3); width: 100%; min-height: 44px; padding: 0 var(--mg-s-4);
+  border: 0; border-top: 1px solid var(--mg-line); background: none; color: var(--mg-ink); font: 600 var(--mg-t-xs)/1.3 var(--mg-f-body); text-align: left; cursor: pointer;
+  transition: background-color var(--mg-d-1) var(--mg-e-out);
+}
+.mem-options__lien:first-child { border-top: 0; }
+.mem-options__lien::after { content: ""; flex: none; width: 7px; height: 7px; border-right: 2px solid var(--mg-ink-3); border-top: 2px solid var(--mg-ink-3); transform: rotate(45deg); }
+.mem-options__lien:hover { background: var(--mg-surface-3); }
+.mem-options__lien:focus-visible { outline: 2px solid var(--mg-focus); outline-offset: -2px; }
+
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .mg-shell .mg-head__hub { display: none; } /* the thumb bar's Settings tab is the door on a phone */
+  .mg-hub__panel {
+    top: auto; left: 0; right: 0; width: auto; height: 92vh; height: 92dvh; border-left: 0; border-top: 1px solid var(--mg-line);
+    border-radius: var(--mg-r-lg) var(--mg-r-lg) 0 0; animation-name: mg-sheet-in;
+  }
+  .mg-hub__head { padding: var(--mg-s-4) var(--mg-s-4) var(--mg-s-3); }
+  .mg-hub__tabs { padding: 0 var(--mg-s-4) var(--mg-s-3); }
+  .mg-hub__tab { min-height: var(--mg-tap); font-size: var(--mg-t-sm); }
+  .mg-hub__body { padding: var(--mg-s-4) var(--mg-s-4) calc(var(--mg-s-6) + env(safe-area-inset-bottom, 0px)); }
+  .mg-hub__card { padding: var(--mg-s-4); }
+  .mg-hub__card-text, .mg-shell .mg-hub .mg-cost__sub { font-size: var(--mg-t-sm); }
+  .mg-shell .mg-hub .bn-btn { min-height: var(--mg-tap); }
+  .mg-shell .mg-hub .mg-iconbtn { width: var(--mg-tap); min-width: var(--mg-tap); }
+  .mem-options__memoire { order: -1; }
+  .mem-options__lien { min-height: 52px; font-size: var(--mg-t-sm); }
+}
+@media (max-height: 500px) and (orientation: landscape) { .mg-hub__panel { height: 100vh; height: 100dvh; border-radius: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .mg-hub__scrim, .mg-hub__panel, .mg-hub__pane--in { animation: none; }
+  .mg-hub__tab, .mem-options__lien { transition: none; }
+}
