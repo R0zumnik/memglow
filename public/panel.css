@@ -90,8 +90,11 @@ button, select, input { font: inherit; color: inherit; }
 .top__in { max-width: 1240px; margin: 0 auto; padding: 0 28px; min-height: var(--mg-bar-h); display: flex; align-items: center; gap: 12px; }
 .brand { display: flex; align-items: center; gap: 11px; font-family: var(--f-display); font-weight: 700; font-size: 1.15rem; letter-spacing: -.02em; text-decoration: none; flex: none; max-width: 40%; }
 .brand__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.brand__dot { width: 10px; height: 10px; border-radius: 50%; background: var(--glow); flex: none; box-shadow: 0 0 0 4px var(--glow-soft); animation: ns-breath var(--mg-d-breath) var(--mg-e-inout) infinite; }
-@keyframes ns-breath { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 4px var(--glow-soft); } 50% { transform: scale(1.12); box-shadow: 0 0 0 7px var(--glow-soft); } }
+.brand__dot { position: relative; width: 10px; height: 10px; border-radius: 50%; background: var(--glow); flex: none; animation: ns-breath var(--mg-d-breath) var(--mg-e-inout) infinite; }
+/* The halo only scales (as the viewer's dot, shell.css): the breath never repaints. */
+.brand__dot::after { content: ""; position: absolute; inset: -4px; z-index: -1; border-radius: 50%; background: color-mix(in srgb, var(--glow) 18%, transparent); animation: ns-halo var(--mg-d-breath) var(--mg-e-inout) infinite; }
+@keyframes ns-breath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+@keyframes ns-halo { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.2); } }
 .top__here { display: flex; gap: 11px; align-items: center; font-family: var(--f-display); font-weight: 500; font-size: 1.05rem; letter-spacing: -.01em; color: var(--ink-2); white-space: nowrap; }
 .top__here > span:first-child { color: var(--line-2); }
 .server { display: flex; align-items: center; gap: 8px; font-size: var(--mg-t-xs); color: var(--ink-2); min-width: 0; flex: 0 1 auto; margin-left: 10px; padding-left: 20px; border-left: 1px solid var(--line); }

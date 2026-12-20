@@ -63,8 +63,15 @@ body.mg-shell {
 /* The brand's dot breathes — the one thing that always moves, slowly. It beats when an assistant acts. */
 .mg-brand__dot {
   position: relative; flex: none; width: 12px; height: 12px; margin-right: 2px; border-radius: 50%;
-  background: var(--mg-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--mg-accent) 18%, transparent);
+  background: var(--mg-accent);
   animation: mg-breathe var(--mg-d-breath) var(--mg-e-inout) infinite;
+}
+/* The halo is a disc of its own that only scales and fades: the breath never repaints (a
+   box-shadow that changes is painted on the main thread at every frame, for as long as the page is open). */
+.mg-brand__dot::after {
+  content: ""; position: absolute; inset: -4px; z-index: -1; border-radius: 50%;
+  background: color-mix(in srgb, var(--mg-accent) 18%, transparent);
+  animation: mg-halo var(--mg-d-breath) var(--mg-e-inout) infinite;
 }
 .mg-pulse {
   flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -151,7 +158,8 @@ body.mg-shell {
 }
 
 /* ---- Motion: the classes every area plays (memglow.motion.play / .stagger) ---- */
-@keyframes mg-breathe { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 4px color-mix(in srgb, var(--mg-accent) 18%, transparent); } 50% { transform: scale(1.12); box-shadow: 0 0 0 7px color-mix(in srgb, var(--mg-accent) 8%, transparent); } }
+@keyframes mg-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+@keyframes mg-halo { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.16); opacity: .45; } }
 @keyframes mg-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes mg-beat { 0% { transform: scale(1); } 30% { transform: scale(1.7); box-shadow: 0 0 0 12px color-mix(in srgb, var(--mg-accent) 0%, transparent); } 100% { transform: scale(1); } }
 @keyframes mg-flash { from { background-color: var(--mg-accent-soft); } to { background-color: transparent; } }
@@ -164,5 +172,5 @@ body.mg-shell {
 .mg-sheet-in { animation: mg-sheet-in var(--mg-d-3) var(--mg-e-out) both; }
 @media (prefers-reduced-motion: reduce) {
   body.mg-shell, .mg-shell .bn-btn, .mg-dock, .mg-note-open .mg-dock { transition: none; }
-  .mg-brand__dot, .mg-enter, .mg-beat, .mg-flash, .mg-page-in, .mg-sheet-in { animation: none; }
+  .mg-brand__dot, .mg-brand__dot::after, .mg-enter, .mg-beat, .mg-flash, .mg-page-in, .mg-sheet-in { animation: none; }
 }
