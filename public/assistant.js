@@ -198,14 +198,6 @@ function aiProvLabel(p, T) {
   var k = "panel.prov." + p.id, v = p.id ? T(k) : k;
   return v && v !== k ? v : p.label;
 }
-/** The server's refusals, worded in the page language when they come with a code (ai.err.<code>), else as sent (English). */
-function aiErrors(j, T) {
-  var codes = j.errorCodes || [];
-  return (j.errors || []).map(function (e, i) {
-    var c = codes[i], k = c && c.code ? "ai.err." + c.code : "", v = k ? T(k, c.params || {}) : k;
-    return v && v !== k ? v : e;
-  });
-}
 /** What a job is about: a regroup's "12 notes about X" is worded here, from its figures. */
 function aiJobLabel(j, T) {
   var n = j.note || {};
@@ -224,10 +216,11 @@ function aiErrors(j, T) {
   var codes = j.errorCodes || [];
   return (j.errors || []).map(function (text, i) {
     var c = codes[i];
-    if (!c || typeof c.code !== "string" || !/^[A-Za-z]\w*$/.test(c.code)) return text;
-    var key = "ai.err" + c.code.charAt(0).toUpperCase() + c.code.slice(1);
-    var out = T(key, c.params || {});
-    return out && out !== key ? out : text;
+    if (!c || typeof c.code !== "string" || !/^[A-Za-z][\w-]*$/.test(c.code)) return text;
+    // Two key styles: "ai.err.<code>" (regroup-nothing…) and "ai.err<Code>" (tidyZeroLoss).
+    var keys = ["ai.err." + c.code, "ai.err" + c.code.charAt(0).toUpperCase() + c.code.slice(1)];
+    for (var k = 0; k < keys.length; k++) { var out = T(keys[k], c.params || {}); if (out && out !== keys[k]) return out; }
+    return text;
   });
 }
 
