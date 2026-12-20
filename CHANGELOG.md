@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.7.8 (unreleased)
+## 0.7.8 — 2026-12-20
 
 **"Souffle" — the viewer is redesigned.** The page was a dashboard that contained a graph; the
 first screen is now the memory itself, edge to edge, with a dock beside it that answers "what
