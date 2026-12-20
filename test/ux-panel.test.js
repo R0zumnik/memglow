@@ -234,7 +234,12 @@ test("the shell and the stylesheet: the viewer's bar, the shared tokens, one bre
   assert.doesNotMatch(own, /--(bg|surface|ink|line)\b/);
   // Motion: one loop (the brand's dot, on the shared breath), everything else arrives once; a still version.
   const loops = css.match(/animation:[^;}]*infinite/g) || [];
-  assert.strictEqual(loops.length, 1);
+  // The dot and its halo are the one thing that breathes: two declarations on the same breath, and
+  // only transforms in their keyframes (nothing repainted at every frame while the page is open).
+  assert.strictEqual(loops.length, 2);
+  assert.match(css, /\.brand__dot::after \{[^}]*animation: ns-halo var\(--mg-d-breath\) var\(--mg-e-inout\) infinite;/);
+  assert.match(css, /@keyframes ns-breath \{ 0%, 100% \{ transform: scale\(1\); \} 50% \{ transform: scale\(1\.12\); \} \}/);
+  assert.match(css, /@keyframes ns-halo \{ 0%, 100% \{ transform: scale\(1\); \} 50% \{ transform: scale\(1\.2\); \} \}/);
   assert.match(css, /\.brand__dot \{[^}]*animation: ns-breath var\(--mg-d-breath\) var\(--mg-e-inout\) infinite;/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*html \{ scroll-behavior: auto; \}\s*\*, \*::before, \*::after \{ transition: none !important; animation: none !important; \}/);
   assert.match(js, /if \(!drawn\) \{ drawn = true; body\.classList\.add\("is-fresh"\)/, "only the first drawing moves");

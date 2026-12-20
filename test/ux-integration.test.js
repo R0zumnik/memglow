@@ -63,6 +63,11 @@ test("integration: the tokens the areas asked for — an added line's ground, th
   assert.match(read("public/shell.css"), /\.mg-note-open \.mg-dock \{ opacity: 0; visibility: hidden;/);
   assert.match(read("public/phone.css"), /\.mg-pulse \{[^}]*-webkit-line-clamp: 2;/);
   assert.ok(!/mg-leaving/.test(read("public/shell.css") + read("public/core.js")), "the reload's fade is gone");
+  // At rest the one loop of the chrome (the brand's breath) is transform and opacity only: no repaint per frame.
+  const shell = read("public/shell.css");
+  assert.match(shell, /@keyframes mg-breathe \{ 0%, 100% \{ transform: scale\(1\); \} 50% \{ transform: scale\(1\.12\); \} \}/);
+  assert.match(shell, /@keyframes mg-halo \{ 0%, 100% \{ transform: scale\(1\); opacity: 1; \} 50% \{ transform: scale\(1\.16\); opacity: \.45; \} \}/);
+  assert.match(shell, /\.mg-brand__dot, \.mg-brand__dot::after, \.mg-enter/, "both still under reduced motion");
 });
 
 test("integration: a description written over several lines is read whole; part_of and parent are read", () => {
