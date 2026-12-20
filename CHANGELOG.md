@@ -1,5 +1,82 @@
 # Changelog
 
+## 0.7.8 (unreleased)
+
+**"Souffle" — the viewer is redesigned.** The page was a dashboard that contained a graph; the
+first screen is now the memory itself, edge to edge, with a dock beside it that answers "what
+changed?". Two materials — paper by day, ink by night — and one light, memglow's green, kept for
+what is alive. Direction, tokens, motion and the bus the areas talk through:
+`docs/DESIGN-DIRECTION.md`; one journal per area: `docs/LOOP-JOURNAL-UX-{STAGE,NOTE,PANEL,PHONE,LIVE}.md`.
+Built by a design director and five area owners, then merged, integrated and reviewed as one
+product (§ 12 of the direction). Search, the memory server and the workers are unchanged. No stars.
+
+### The shell
+
+- **Design tokens** (`public/tokens.css`, shared by the viewer and the panel): paper and ink
+  neutrals, the accent, the three colours of an act (read / search / write), one type scale
+  (Bricolage Grotesque for titles, the system face for the interface, the device's serif for
+  reading), space, radii, elevation, motion. Every ink reads at 4.5:1 on every surface in both
+  themes (`test/shell.test.js`). Each of your themes keeps its colour, everywhere it appears.
+- **A 56 px bar** with the brand's dot, which breathes (the one thing that moves at rest), a
+  sentence that says what is happening ("At rest · last change 20 minutes ago", "Claude Code is
+  writing *Trip to Japan*"), the light / dark switch and the door to Night Shift.
+- **Light or dark without a reload**: the page and the scene change material in place, with a
+  cross-fade where the browser can. One choice for the viewer and the panel.
+- Reduced motion: every duration collapses, nothing loops, every state is complete without its
+  animation.
+
+### The stage (the graph)
+
+- The scene is cut from the page's material: an ink preset (no more green-black) and a paper one.
+- **A command palette** — `/` or `⌘K` / `Ctrl K`: type, arrow, Enter opens the note; with nothing
+  typed it offers the notes changed last.
+- A quiet HUD: counters that count up, the legend as theme chips, Settings behind one icon, its
+  controls folded in four groups.
+- With a note open the camera keeps the scene's centre, and the open note, in the part of the
+  stage the page leaves free. A slow resting breath in the glow.
+
+### A note is a page
+
+- **Markdown is rendered** — titles, lists, tasks, quotes, code with a Copy button, tables,
+  `[[wiki links]]` that open their note — with DOM nodes only: a note's text is never parsed as
+  HTML, and a link may only be http, https, mailto or another note.
+- A reading face, 17 px / 1.68, a 66-character measure; where the note sits (theme ▸ hub ▸
+  part), "written 3 days ago", minutes to read, "On this page", how far one has read.
+- Linked notes grouped (part of / parts / related / mentioned by) instead of a cloud of chips;
+  a way back to the note one came from; **what changed** as a first-class view when the note was
+  opened from a write.
+- `GET /api/note/<id>` now sends `part_of` (the declared hub, when that note exists), and a
+  description written over several lines is read whole.
+
+### Alive
+
+- **"Last 24 hours" is the day's story**: a sentence, a 24-hour ribbon (one tick per change, in
+  its theme's colour), who is here, rows that glide when one arrives, "since your last visit".
+- When an assistant reads, searches or writes: the dot beats once, the bar says who does what,
+  a toast on the scene names the note (click = open), the row enters at the top. Six seconds
+  later the bar is back at rest. Screen readers get one announcement per event.
+
+### The phone
+
+- **A thumb bar** (Memory · Today · Search · Night Shift · Settings) and the dock as **a bottom
+  sheet with two stops**; the search above the keyboard; a note as a reading sheet that a pull
+  closes; a pinch that starts on a bubble zooms. Every control is at least 44 px; the back
+  gesture closes what was opened last; safe areas respected (`viewport-fit=cover`).
+
+### Night Shift (`/panel`)
+
+- **Last night told as a story**: one sentence, the sky of the last 24 hours, a timeline whose
+  lines open their note, decisions as cards (what, why, what to do), the week as a ledger, the
+  settings folded. Same tokens, same bar language as the viewer.
+- `GET /api/titles` (ids, names, themes — a strict subset of the graph, behind the same guard):
+  the panel no longer downloads the whole graph to name a note.
+
+### For integrators
+
+- `window.memglow` (`public/core.js`): `on / emit / last`, `motion`, `theme`, and
+  `memglow.stage` — `open, close, node, nodes, search, settings, recenter, screen, locate…`.
+  Events: `graph:ready`, `note:open`, `note:close`, `activity`, `change`, `stream`, `theme`.
+
 ## 0.7.7 — 2026-12-11
 
 Two improvement loops on 0.7.6 (search engine and workers; viewer on desktop and phone), then an

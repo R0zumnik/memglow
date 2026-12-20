@@ -75,8 +75,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = { mgCreate
       el.classList.remove(cls);
       void el.offsetWidth; // restart
       el.classList.add(cls);
-      var done = function () { el.classList.remove(cls); el.removeEventListener("animationend", done); };
+      // Ended, or cut short (the element was hidden mid-way): either way the listener goes with it.
+      var done = function (e) {
+        if (e && e.target !== el) return;
+        el.classList.remove(cls); el.removeEventListener("animationend", done); el.removeEventListener("animationcancel", done);
+      };
       el.addEventListener("animationend", done);
+      el.addEventListener("animationcancel", done);
     },
     /** Children enter one after the other (CSS reads --i). */
     stagger: function (parent, cls) {
