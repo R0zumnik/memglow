@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.10 — 2026-12-20
 
 **A calmer picture.** The viewer read as messy: a mat of lines on the graph, and two wide buttons under every note of Memory cost.
 
