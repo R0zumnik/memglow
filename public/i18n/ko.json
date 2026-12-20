@@ -335,6 +335,7 @@
   "ai.discard": "폐기",
   "ai.retry": "다시 요청",
   "ai.refused": "memglow가 이 제안을 거부했습니다 — 아무것도 쓰지 않았습니다:",
+  "ai.errTidyZeroLoss": "무손실 검사: {rel}의 단어 {n}개가 사라집니다 ({words}). 아무것도 쓰지 않았습니다.",
   "ai.failedDefault": "실패했습니다.",
   "ai.aiNotes": "{who}: “{notes}”",
   "ai.checked": "memglow가 검증했습니다: 누락 없음, 같은 폴더·같은 그룹, 노트 교체·삭제 없음, 보호된 그룹 준수. 정확한 변경 내용:",

@@ -335,6 +335,7 @@
   "ai.discard": "Descartar",
   "ai.retry": "Volver a pedir",
   "ai.refused": "memglow rechazó esta propuesta — no se escribió nada:",
+  "ai.errTidyZeroLoss": { "one": "Control de cero pérdidas: se perdería {n} palabra de {rel} ({words}). No se escribió nada.", "other": "Control de cero pérdidas: se perderían {n} palabras de {rel} ({words}). No se escribió nada." },
   "ai.failedDefault": "Fallo.",
   "ai.aiNotes": "{who}: «{notes}»",
   "ai.checked": "memglow la comprobó: nada se pierde, misma carpeta y mismo grupo, ninguna nota reemplazada o eliminada, grupos protegidos respetados. Cambios exactos:",

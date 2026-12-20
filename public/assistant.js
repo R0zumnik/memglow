@@ -48,7 +48,9 @@ var EN_AI = {
   "ai.asking": "Asking {who} for a proposal… {chars} characters received. It has no tool and writes nothing.",
   "ai.askingArchive": "Asking {who} which sections to archive… {chars} characters received. It has no tool and writes nothing.",
   "ai.cancel": "Cancel", "ai.discard": "Discard", "ai.retry": "Ask again",
-  "ai.refused": "memglow refused this proposal — nothing was written:", "ai.failedDefault": "Failed.",
+  "ai.refused": "memglow refused this proposal — nothing was written:",
+  "ai.errTidyZeroLoss": { one: "Zero-loss check: {n} word of {rel} would be lost ({words}). Nothing was written.", other: "Zero-loss check: {n} words of {rel} would be lost ({words}). Nothing was written." },
+  "ai.failedDefault": "Failed.",
   "ai.aiNotes": "{who}: “{notes}”",
   "ai.checked": "memglow checked it: nothing lost, same folder and group, no note replaced or deleted, protected groups respected. Exact changes:",
   "ai.checkedRegroup": "memglow checked it: same group, note texts unchanged (only the sub-theme line), no note replaced or deleted, protected groups respected. Exact changes:",
@@ -193,6 +195,20 @@ function aiList(items, cls) {
   return '<ul class="' + cls + '">' + items.map(function (e) { return '<li>' + aiEsc(e) + '</li>'; }).join("") + '</ul>';
 }
 
+/** A refusal's reasons in the page's language: the server sends each one as English text
+ * (`errors`) and, when it has one, a code with its params (`errorCodes`, same order) —
+ * "tidyZeroLoss" → the "ai.errTidyZeroLoss" entry. No entry for a code: the English text. */
+function aiErrors(j, T) {
+  var codes = j.errorCodes || [];
+  return (j.errors || []).map(function (text, i) {
+    var c = codes[i];
+    if (!c || typeof c.code !== "string" || !/^[A-Za-z]\w*$/.test(c.code)) return text;
+    var key = "ai.err" + c.code.charAt(0).toUpperCase() + c.code.slice(1);
+    var out = T(key, c.params || {});
+    return out && out !== key ? out : text;
+  });
+}
+
 /** The current job, as HTML. `providerLabel` names the AI. `T` defaults to the page's language. */
 function aiRenderJob(j, providerLabel, T) {
   T = T || defaultAiT;
@@ -209,7 +225,7 @@ function aiRenderJob(j, providerLabel, T) {
       '<div class="mg-ai__btns"><button type="button" class="bn-btn" data-ai="cancel">' + aiEsc(T("ai.cancel")) + '</button></div>';
   }
   if (j.state === "invalid") {
-    return title + '<p class="mg-ai__msg mg-ai__msg--bad">' + aiEsc(T("ai.refused")) + '</p>' + aiList(j.errors, "mg-ai__errors") + (arch ? aiKeep(j.keep, T) : "") +
+    return title + '<p class="mg-ai__msg mg-ai__msg--bad">' + aiEsc(T("ai.refused")) + '</p>' + aiList(aiErrors(j, T), "mg-ai__errors") + (arch ? aiKeep(j.keep, T) : "") +
       '<div class="mg-ai__btns"><button type="button" class="bn-btn" data-ai="retry">' + aiEsc(T("ai.retry")) + '</button><button type="button" class="bn-btn" data-ai="cancel">' + aiEsc(T("ai.discard")) + '</button></div>';
   }
   if (j.state === "failed" || j.state === "cancelled") {

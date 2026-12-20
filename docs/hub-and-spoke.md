@@ -60,9 +60,13 @@ any note in at most two hops:
   now writes `part_of:` into every new part's frontmatter) can be detected exactly, never guessed.
 - `lib/assistant/tidy.js` turns those findings into exact file edits: the deterministic ones
   (redundant index lines, pure sibling-listing lines, missing uplinks, missing hub lines) need no
-  AI and spend no tokens; an ambiguous cross-link is only ever touched after the user's own AI
-  reviews it and says, per link, keep or remove — it may never rewrite anything else on the line,
-  and memglow never deletes a note.
+  AI and spend no tokens. Zero loss, since the 2026-12-20 incident: a redundant index line goes
+  only once its description ("hook") sits on the hub's own line for that part (appended there, or
+  the index line stays); a link is only ever removed from a line that is purely a list of links
+  (the whole line goes when no other link is left, the others stay cleanly re-joined); a line that
+  holds a sentence is never edited, whatever the AI review answers; and a hard check
+  (`checkZeroLoss`) refuses the whole proposal if any word outside a [[link]] of a changed line is
+  missing from the result. memglow never deletes a note.
 - The "**Tidy into hub and spoke**" job (`lib/assistant/index.js`'s `proposeTidy`) runs this through
   the same proposal → diff → confirm → backup → apply → Undo machinery as every other assistant
   job, and is surfaced as a "Structure" block in the Memory cost dashboard (`public/cost.js`) and as

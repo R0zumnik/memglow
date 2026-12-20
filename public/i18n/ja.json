@@ -335,6 +335,7 @@
   "ai.discard": "破棄",
   "ai.retry": "再依頼",
   "ai.refused": "memglow はこの提案を拒否しました — 何も書き込まれていません:",
+  "ai.errTidyZeroLoss": "損失ゼロの検証: {rel} の {n} 語が失われます ({words})。何も書き込まれていません。",
   "ai.failedDefault": "失敗しました。",
   "ai.aiNotes": "{who}: 「{notes}」",
   "ai.checked": "memglow が検証しました: 内容の欠落なし、同じフォルダ・同じグループ、ノートの置き換えや削除なし、保護されたグループを遵守。正確な変更内容:",

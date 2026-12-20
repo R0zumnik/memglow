@@ -335,6 +335,7 @@
   "ai.discard": "放弃",
   "ai.retry": "重新请求",
   "ai.refused": "memglow 拒绝了此建议 — 未写入任何内容：",
+  "ai.errTidyZeroLoss": "零丢失校验：{rel} 中有 {n} 个词会丢失（{words}）。未写入任何内容。",
   "ai.failedDefault": "失败。",
   "ai.aiNotes": "{who}：“{notes}”",
   "ai.checked": "memglow 已完成校验：不丢失任何内容、文件夹和分组保持不变、不替换或删除任何笔记、遵守受保护的分组。具体改动如下：",
