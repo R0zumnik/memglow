@@ -1014,5 +1014,7 @@
   "cause.split-write": "Writing the parts failed, nothing was kept: {detail}",
   "cause.split-refused": "memglow refused the AI's plan {n} scans in a row on this unchanged note: {detail}",
   "cause.ai-failed": "The AI failed: {detail}",
-  "cause.repeat-failure": "This request already failed {n} times in a row for the same reason; try again in a few hours, or when the note changes."
+  "cause.repeat-failure": "This request already failed {n} times in a row for the same reason; try again in a few hours, or when the note changes.",
+  "panel.issueKeep": "Keep as is",
+  "panel.issueKeepTitle": "You looked at it and it is fine as written. memglow will not list it again until this note changes; you can bring it back below."
 }

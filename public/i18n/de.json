@@ -1013,5 +1013,7 @@
   "cause.split-write": "Das Schreiben der Teile ist fehlgeschlagen, nichts wurde behalten: {detail}",
   "cause.split-refused": "memglow hat den Plan der KI bei dieser unveränderten Notiz {n} Durchläufe in Folge abgelehnt: {detail}",
   "cause.ai-failed": "Die KI ist fehlgeschlagen: {detail}",
-  "cause.repeat-failure": "Diese Anfrage ist schon {n}-mal in Folge aus demselben Grund fehlgeschlagen; versuchen Sie es in ein paar Stunden erneut oder wenn sich die Notiz ändert."
+  "cause.repeat-failure": "Diese Anfrage ist schon {n}-mal in Folge aus demselben Grund fehlgeschlagen; versuchen Sie es in ein paar Stunden erneut oder wenn sich die Notiz ändert.",
+  "panel.issueKeep": "So lassen",
+  "panel.issueKeepTitle": "Sie haben es angesehen und es ist so in Ordnung. memglow listet es nicht mehr auf, bis sich diese Notiz ändert; unten können Sie es zurückholen."
 }

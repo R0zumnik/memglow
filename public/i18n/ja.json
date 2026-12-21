@@ -1013,5 +1013,7 @@
   "cause.split-write": "パートの書き込みに失敗し、何も保存されませんでした: {detail}",
   "cause.split-refused": "この変更のないノートで、memglow は AI の計画を {n} 回連続で拒否しました: {detail}",
   "cause.ai-failed": "AI が失敗しました: {detail}",
-  "cause.repeat-failure": "このリクエストは同じ理由で {n} 回連続して失敗しています。数時間後、またはノートが変わったらもう一度お試しください。"
+  "cause.repeat-failure": "このリクエストは同じ理由で {n} 回連続して失敗しています。数時間後、またはノートが変わったらもう一度お試しください。",
+  "panel.issueKeep": "このままにする",
+  "panel.issueKeepTitle": "確認したので、このままで問題ありません。このノートが変わるまで memglow は再び表示しません。下で元に戻せます。"
 }

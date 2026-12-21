@@ -286,3 +286,71 @@ test("dismissed structure issues: kept by the viewer on disk, validated, reversi
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
 });
+
+test("Keep as is (0.7.11): an R4 issue kept by the owner is not listed again until its note changes", async () => {
+  const os = require("os");
+  const crypto = require("crypto");
+  const M = require("../lib/maintenance");
+  const { createServer } = require("../server");
+  const { createMemory } = require("../lib/memory");
+  const { loadConfig } = require("../lib/config");
+  const control = require("../public/control.js");
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "memglow-ux-keep-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "memglow-ux-keep-notes-"));
+  const f = path.join(dir, "spoke.md");
+  fs.writeFileSync(f, "---\ntitle: Spoke\ntheme: knowledge\n---\nSee [[a]] and [[b]] for more.\n");
+  const sha = () => crypto.createHash("sha1").update(fs.readFileSync(f)).digest("hex");
+
+  // Store alone: the entry lives while hashOf(note) still gives the kept hash, then goes for good.
+  let hash = "x";
+  const hashOf = () => hash;
+  const h1 = "a".repeat(40);
+  hash = h1;
+  const store = M.createIssueDismissStore({ dir: dataDir, hashOf });
+  store.set({ rule: "R4", note: "spoke", target: "" }, true, Date.now(), h1);
+  assert.strictEqual(store.list().length, 1);
+  assert.strictEqual(M.createIssueDismissStore({ dir: dataDir, hashOf }).list().length, 1, "survives a restart");
+  hash = "b".repeat(40);
+  assert.deepStrictEqual(store.list(), [], "the note changed: reported again");
+  hash = h1;
+  assert.deepStrictEqual(store.list(), [], "and not revived if the text comes back");
+  assert.deepStrictEqual(M.createIssueDismissStore({ dir: dataDir, hashOf }).list(), [], "forgotten on disk too");
+
+  // Over HTTP, as the panel does it.
+  fs.rmSync(path.join(dataDir, M.ISSUES_DISMISSED_FILE), { force: true });
+  const config = loadConfig({ MEMORY_DIR: dir, MEMGLOW_DATA_DIR: dataDir }, os.tmpdir());
+  const memory = createMemory({ dir, config, pollMs: 0 });
+  const server = createServer(config, memory);
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = (body) => fetch(base + "/api/maintenance/issue-dismiss", { method: "POST", headers: { "Content-Type": "application/json", "X-Memglow": "1", Origin: base }, body: JSON.stringify(body) });
+  const kept = async () => (await (await fetch(base + "/api/setup")).json()).control.issuesDismissed;
+  try {
+    assert.strictEqual((await post({ rule: "R4", note: "no-such-note", target: "", dismissed: true, keep: true })).status, 404, "nothing to keep");
+    const on = await post({ rule: "R4", note: "spoke", target: "", dismissed: true, keep: true });
+    assert.strictEqual(on.status, 200);
+    assert.deepStrictEqual(await kept(), [{ rule: "R4", note: "spoke", target: "" }]);
+    const saved = JSON.parse(fs.readFileSync(path.join(dataDir, M.ISSUES_DISMISSED_FILE), "utf8"));
+    assert.strictEqual(saved.items[0].hash, sha(), "remembered against the note's text");
+    fs.writeFileSync(f, fs.readFileSync(f, "utf8") + "A new line.\n");
+    assert.deepStrictEqual(await kept(), [], "the note changed: no longer kept, so reported again");
+    // Reversible, and a plain dismiss (no keep) is unchanged.
+    await post({ rule: "R4", note: "spoke", target: "", dismissed: true, keep: true });
+    assert.strictEqual((await kept()).length, 1);
+    assert.deepStrictEqual(await (await post({ rule: "R4", note: "spoke", target: "", dismissed: false })).json(), { dismissed: [] });
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+
+  // The panel: an R4 card offers "Keep as is" (same attribute, so the same one button per decision); other rules say Dismiss.
+  const T = control.defaultControlT;
+  const m = control.controlModel({ setup: { control: { memoryServer: { configured: true, ok: true }, memoryMaintenance: { configured: true, ok: true, structure: { enabled: true, issues: 2, issueList: [
+    { rule: "R4", note: "spoke", detail: "the sibling links sit inside a sentence", code: "R4.prose", params: {}, fixable: false },
+    { rule: "R5", note: "orphan", detail: "", fixable: false },
+  ] }, autoSplit: { enabled: true }, archive: { enabled: true }, duplicates: {} } } } }, 0);
+  const html = control.controlRenderIssues(m, T, "en");
+  assert.match(html, /data-issue-dismiss="\{[^"]*keep[^"]*\}"[^>]*>Keep as is<\/button>/);
+  assert.strictEqual((html.match(/>Dismiss<\/button>/g) || []).length, 1, "only the R5 card says Dismiss");
+});

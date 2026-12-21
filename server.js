@@ -197,7 +197,9 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
   // or lazily by the first GET /api/maintenance (tests, and any other caller of createServer()
   // directly) — exactly like cost()/alwaysLoaded() already only scan once actually requested.
   const maintenanceStore = maintenanceLib.createMaintenanceStore({ dir: dataDir });
-  const issueDismissStore = maintenanceLib.createIssueDismissStore({ dir: dataDir });
+  // "Keep as is" (0.7.11): an issue kept by the owner is forgotten as soon as its note's text changes.
+  const noteHash = (id) => { const rel = memory.fileOf(id); return rel ? crypto.createHash("sha1").update(fs.readFileSync(path.join(config.memoryDir, rel))).digest("hex") : null; };
+  const issueDismissStore = maintenanceLib.createIssueDismissStore({ dir: dataDir, hashOf: noteHash });
   const maintenanceScheduler = maintenanceLib.createScheduler({
     memory, config, dataDir, everyHours: config.maintenanceEveryHours, store: maintenanceStore,
     log: (m) => console.log("[memglow] maintenance " + m),
@@ -853,7 +855,13 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
       return readJson(req, res, 1024, (body) => {
         const issue = issueDismissStore.validIssue(body);
         if (!issue || typeof body.dismissed !== "boolean") return json(res, 400, { error: "bad issue" });
-        return json(res, 200, { dismissed: issueDismissStore.set(issue, body.dismissed) });
+        // keep: true ("Keep as is"): remembered against the note's current text, until it changes.
+        let hash = null;
+        if (body.dismissed && body.keep === true) {
+          try { hash = noteHash(issue.note); } catch { hash = null; }
+          if (!hash) return json(res, 404, { error: "note not found" });
+        }
+        return json(res, 200, { dismissed: issueDismissStore.set(issue, body.dismissed, Date.now(), hash) });
       });
     }
 

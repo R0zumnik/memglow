@@ -1013,5 +1013,7 @@
   "cause.split-write": "写入各部分失败，没有保留任何内容：{detail}",
   "cause.split-refused": "对这条未改动的笔记，memglow 连续 {n} 次拒绝了 AI 的方案：{detail}",
   "cause.ai-failed": "AI 失败：{detail}",
-  "cause.repeat-failure": "此请求已因同样的原因连续失败 {n} 次；请几小时后再试，或等笔记更改后再试。"
+  "cause.repeat-failure": "此请求已因同样的原因连续失败 {n} 次；请几小时后再试，或等笔记更改后再试。",
+  "panel.issueKeep": "保持原样",
+  "panel.issueKeepTitle": "你看过了，这样写没问题。在这条笔记更改之前 memglow 不会再列出它；可在下方恢复。"
 }

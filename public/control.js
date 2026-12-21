@@ -218,6 +218,8 @@ var EN_CONTROL = {
   "panel.issueOpen": "Open the note",
   "panel.issueOpenTitle": "Open “{note}” in the memory graph",
   "panel.issueDismiss": "Dismiss",
+  "panel.issueKeep": "Keep as is",
+  "panel.issueKeepTitle": "You looked at it and it is fine as written. memglow will not list it again until this note changes; you can bring it back below.",
   "panel.issueDismissTitle": "Takes this off the list. memglow keeps checking it; you can bring it back below.",
   "panel.issueRestore": "Bring back",
   "panel.issuesDismissed": "Dismissed by you: {n}",
@@ -1170,7 +1172,11 @@ function cRuleDo(rule, T) {
 /** What names an issue across scans and wordings: its rule, its note, the other note involved. */
 function cIssueKey(it) { return (it.rule || "") + "\n" + (it.note || "") + "\n" + (it.target || ""); }
 /** The same, as the body of POST /api/maintenance/issue-dismiss (in a data- attribute). */
-function cIssueRef(it) { return JSON.stringify({ rule: it.rule || "", note: it.note || "", target: it.target || "" }); }
+function cIssueRef(it) {
+  var o = { rule: it.rule || "", note: it.note || "", target: it.target || "" };
+  if (it.rule === "R4") o.keep = true; // "Keep as is": remembered until the note itself changes
+  return JSON.stringify(o);
+}
 /** The note worth opening: the one that has to change (the part an index line names), else the issue's own note. */
 function cIssueOpenId(it) { return (it.rule === "R1" || it.rule === "R6") && it.target ? it.target : it.note || ""; }
 /**
@@ -1218,7 +1224,7 @@ function controlRenderIssues(m, T, lang) {
       items.push('<li class="issue issue--warn">' + head + '<p class="issue__do"><b>' + cEsc(T("panel.issueDo")) + '</b> ' + cEsc(cRuleDo(it.rule, T)) + '</p></div>' +
         '<div class="issue__acts">' +
         '<button type="button" class="btn btn--small" data-copy="' + cEsc(controlIssuePrompt(it, T)) + '">' + cEsc(T("panel.issueCopy")) + '</button>' + open(it) +
-        '<button type="button" class="btn btn--small" data-issue-dismiss="' + cEsc(cIssueRef(it)) + '" title="' + cEsc(T("panel.issueDismissTitle")) + '">' + cEsc(T("panel.issueDismiss")) + '</button></div></li>');
+        '<button type="button" class="btn btn--small" data-issue-dismiss="' + cEsc(cIssueRef(it)) + '" title="' + cEsc(T(it.rule === "R4" ? "panel.issueKeepTitle" : "panel.issueDismissTitle")) + '">' + cEsc(T(it.rule === "R4" ? "panel.issueKeep" : "panel.issueDismiss")) + '</button></div></li>');
     }
   });
   (m.dismissed || []).forEach(function (it) {
@@ -1827,6 +1833,7 @@ if (typeof module !== "undefined" && module.exports) {
     if (off != null || back != null) {
       var ref; try { ref = JSON.parse(off != null ? off : back); } catch (e2) { return; }
       ref.dismissed = off != null;
+      if (back != null) delete ref.keep;
       b.disabled = true;
       var card = b.closest(".issue");
       if (card) card.classList.add("is-leaving");

@@ -1013,5 +1013,7 @@
   "cause.split-write": "A gravação das partes falhou, nada foi mantido: {detail}",
   "cause.split-refused": "o memglow recusou o plano da IA {n} varreduras seguidas nesta nota sem alterações: {detail}",
   "cause.ai-failed": "A IA falhou: {detail}",
-  "cause.repeat-failure": "Este pedido já falhou {n} vezes seguidas pelo mesmo motivo; tente em algumas horas ou quando a nota mudar."
+  "cause.repeat-failure": "Este pedido já falhou {n} vezes seguidas pelo mesmo motivo; tente em algumas horas ou quando a nota mudar.",
+  "panel.issueKeep": "Manter como está",
+  "panel.issueKeepTitle": "Você viu e está bom como está. O memglow não vai listá-lo de novo até esta nota mudar; você pode trazê-lo de volta abaixo."
 }

@@ -1013,5 +1013,7 @@
   "cause.split-write": "파트 쓰기에 실패했으며 아무것도 남지 않았습니다: {detail}",
   "cause.split-refused": "변경되지 않은 이 노트에서 memglow가 AI의 계획을 {n}번 연속 거부했습니다: {detail}",
   "cause.ai-failed": "AI가 실패했습니다: {detail}",
-  "cause.repeat-failure": "이 요청은 같은 이유로 이미 {n}번 연속 실패했습니다. 몇 시간 뒤나 노트가 바뀔 때 다시 시도하세요."
+  "cause.repeat-failure": "이 요청은 같은 이유로 이미 {n}번 연속 실패했습니다. 몇 시간 뒤나 노트가 바뀔 때 다시 시도하세요.",
+  "panel.issueKeep": "그대로 두기",
+  "panel.issueKeepTitle": "확인해 보니 지금 그대로 괜찮습니다. 이 노트가 바뀔 때까지 memglow는 다시 표시하지 않습니다. 아래에서 되돌릴 수 있습니다."
 }
