@@ -690,13 +690,24 @@ function costStructure(s, T) {
  * button that starts the matching existing proposal kind (archive/split/indexTrim — the usual
  * propose → diff → confirm → apply pipeline, never applied here) and a Dismiss button.
  */
+/** An item's title ("t") or reason ("w") in the page language, from the code + params the server sends
+    (maint.t.<code> / maint.w.<code>); the server's English sentence when there is no entry. */
+function costMaintText(it, which, T) {
+  var code = which === "t" ? it.titleCode : it.whyCode, params = (which === "t" ? it.titleParams : it.whyParams) || {};
+  var english = which === "t" ? it.title : it.why;
+  if (typeof code !== "string" || !/^[A-Za-z]\w*$/.test(code)) return english;
+  var key = "maint." + which + "." + code, v = T(key, params);
+  if (!v || v === key) return english;
+  if (which === "w" && code === "split" && params.parts) { var h = T("maint.w.splitHint", params); if (h && h !== "maint.w.splitHint") v += " " + h; }
+  return v;
+}
 function costMaintenance(m, T) {
   T = T || defaultCostT;
   if (!m || !m.items || !m.items.length) return '<p class="mg-cost__empty">' + costEsc(T("maint.none")) + '</p>';
   return '<ul class="mg-cost__list mg-cost__list--compact mg-maint">' + m.items.map(function (it) {
     return '<li class="mg-cost__item mg-maint__item">' +
-      '<p class="mg-maint__title">' + costEsc(it.title) + '</p>' +
-      '<p class="mg-cost__det">' + costEsc(it.why) + ' — ' + costEsc(T("maint.gain", { tokens: costNumber(it.gainTokens) })) + '</p>' +
+      '<p class="mg-maint__title">' + costEsc(costMaintText(it, "t", T)) + '</p>' +
+      '<p class="mg-cost__det">' + costEsc(costMaintText(it, "w", T)) + ' — ' + costEsc(T("maint.gain", { tokens: costNumber(it.gainTokens) })) + '</p>' +
       '<div class="mg-arch__btns">' +
       (costAssistant ? '<button type="button" class="bn-btn mg-cost__copy mg-cost__ai" data-maint-apply="' + costEsc(it.id) + '" data-maint-kind="' + costEsc(it.kind) + '" data-maint-target="' + costEsc(it.target) + '">' + costEsc(T("maint.apply")) + '</button>' : '') +
       '<button type="button" class="bn-btn mg-cost__copy" data-maint-dismiss="' + costEsc(it.id) + '">' + costEsc(T("maint.dismiss")) + '</button>' +
@@ -756,7 +767,7 @@ function costRender(c, colors, T) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { setAssistant: function (v, label, id) { costAssistant = !!v; costAssistantLabel = label || "Claude"; costProvider = label || ""; costProviderId = id || ""; }, costActions: costActions, costProviderName: costProviderName, costFold: costFold, COST_FOLD: COST_FOLD, costOrganisation: costOrganisation, costAlwaysLoaded: costAlwaysLoaded, costArchive: costArchive, costArchivePrompt: costArchivePrompt, costArchiveGain: costArchiveGain, costStructure: costStructure, costMaintenance: costMaintenance, costEsc: costEsc, costNumber: costNumber, costTokens: costTokens, costDay: costDay, costPercent: costPercent, costSplitPrompt: costSplitPrompt, costRender: costRender, costPartName: costPartName, costGroupName: costGroupName, costDuration: costDuration, costFindTime: costFindTime, costEngineSpeed: costEngineSpeed, costClientTokens: costClientTokens, costClientLabel: costClientLabel, EN_COST: EN_COST, resolveTextCost: resolveTextCost, defaultCostT: defaultCostT, mgBannerKind: mgBannerKind, mgErrorBanner: mgErrorBanner, mgClearBanner: mgClearBanner };
+  module.exports = { setAssistant: function (v, label, id) { costAssistant = !!v; costAssistantLabel = label || "Claude"; costProvider = label || ""; costProviderId = id || ""; }, costActions: costActions, costProviderName: costProviderName, costFold: costFold, COST_FOLD: COST_FOLD, costOrganisation: costOrganisation, costAlwaysLoaded: costAlwaysLoaded, costArchive: costArchive, costArchivePrompt: costArchivePrompt, costArchiveGain: costArchiveGain, costStructure: costStructure, costMaintenance: costMaintenance, costMaintText: costMaintText, costEsc: costEsc, costNumber: costNumber, costTokens: costTokens, costDay: costDay, costPercent: costPercent, costSplitPrompt: costSplitPrompt, costRender: costRender, costPartName: costPartName, costGroupName: costGroupName, costDuration: costDuration, costFindTime: costFindTime, costEngineSpeed: costEngineSpeed, costClientTokens: costClientTokens, costClientLabel: costClientLabel, EN_COST: EN_COST, resolveTextCost: resolveTextCost, defaultCostT: defaultCostT, mgBannerKind: mgBannerKind, mgErrorBanner: mgErrorBanner, mgClearBanner: mgClearBanner };
 }
 
 /** What the Memory cost tile does when the graph is ready or the language changes: redraw the

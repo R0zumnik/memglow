@@ -219,7 +219,14 @@ function aiErrors(j, T) {
     if (!c || typeof c.code !== "string" || !/^[A-Za-z][\w-]*$/.test(c.code)) return text;
     // Two key styles: "ai.err.<code>" (regroup-nothing…) and "ai.err<Code>" (tidyZeroLoss).
     var keys = ["ai.err." + c.code, "ai.err" + c.code.charAt(0).toUpperCase() + c.code.slice(1)];
-    for (var k = 0; k < keys.length; k++) { var out = T(keys[k], c.params || {}); if (out && out !== keys[k]) return out; }
+    for (var k = 0; k < keys.length; k++) {
+      var out = T(keys[k], c.params || {});
+      if (out && out !== keys[k]) {
+        // A reason the server prefixed ("protected groups: …"): the prefix has its own entry.
+        if (typeof c.via === "string" && /^[a-z-]+$/.test(c.via)) { var vk = "ai.err.via-" + c.via, w = T(vk, { reason: out }); return w && w !== vk ? w : text; }
+        return out;
+      }
+    }
     return text;
   });
 }

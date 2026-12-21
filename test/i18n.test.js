@@ -8,6 +8,7 @@ const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
+const os = require("os");
 const i18n = require("../public/i18n.js");
 const view = require("../lib/view");
 const appPage = require("../public/app.js");
@@ -660,3 +661,82 @@ test("panel: a worker's last events follow its facts, the spare room sits at the
   assert.doesNotMatch(m[1], /margin:\s*auto/, "pinned to the bottom, the list left a hole of 126 to 206 px in the middle of the shorter cards");
 });
 
+
+// ---- refusal reasons and maintenance items as codes (0.7.11) ----
+
+test("i18n: every refusal code and maintenance key is translated in all 8 languages, en = the server catalog", () => {
+  const codes = require("../lib/assistant/error-codes");
+  const en = loadLang("en");
+  const want = {};
+  for (const [c, t] of Object.entries(Object.assign({}, codes.TEMPLATES, codes.VIA_TEMPLATES))) want["ai.err." + c] = t;
+  for (const [k, t] of Object.entries(want)) assert.strictEqual(en[k], t, `en.json ${k} must equal the server's English sentence`);
+  const needed = Object.keys(want).concat(["maint.t.archive", "maint.t.archiveNoTitle", "maint.t.split", "maint.t.indexTrim", "maint.w.archiveSeen", "maint.w.archiveNever", "maint.w.split", "maint.w.splitHint", "maint.w.indexTrim"]);
+  for (const code of LANGS) {
+    const d = loadLang(code);
+    for (const k of needed) {
+      assert.ok(typeof d[k] === "string" && d[k].length > 0, `${code}: ${k}`);
+      if (code !== "en") assert.notStrictEqual(d[k], en[k], `${code}: ${k} is still English`);
+    }
+  }
+});
+
+test("error codes: a refusal sentence → code + params → the page language; en comes back byte-identical", () => {
+  const codes = require("../lib/assistant/error-codes");
+  const samples = [
+    "part 2: \"title\" must be one short line",
+    "part 1: \"a.md\" would replace the existing note \"a\"",
+    "the summary does not link to [[trip-part-2]]",
+    "3 line(s) of the original note are missing from the proposal, e.g.: \"x\", \"y\"",
+    "link update 1: \"from\" must be a [[link]] to big-note",
+    "move 2: folder \"zz\" is not one of the folders of this group",
+    "\"remove\" must be a list of at most 4 items",
+    "a note named \"x\" already exists (a/x.md): the archive note b.md would take its name",
+    "a/x.md would be removed — notes are never deleted",
+    "protected groups: a/x.md would be removed — notes are never deleted",
+    "unknown key \"zzz\"",
+  ];
+  const en = loadLang("en"), fr = loadLang("fr");
+  const T = (dict) => (k, p) => i18n.resolveText(dict, k, p, "en");
+  for (const text of samples) {
+    const c = codes.classify(text);
+    assert.ok(c, "classified: " + text);
+    const j = { errors: [text], errorCodes: [c] };
+    assert.deepStrictEqual(aiPage.aiErrors(j, T(en)), [text], "en byte-identical: " + text);
+    const f = aiPage.aiErrors(j, T(fr))[0];
+    assert.notStrictEqual(f, text, "fr translated: " + text);
+  }
+  assert.strictEqual(codes.classify("something nobody wrote"), null, "unknown sentence keeps English");
+  assert.deepStrictEqual(aiPage.aiErrors({ errors: ["zzz"], errorCodes: [null] }, T(fr)), ["zzz"]);
+});
+
+test("error codes: the real validators' refusals are all classified", () => {
+  const codes = require("../lib/assistant/error-codes");
+  const proposal = require("../lib/assistant/proposal");
+  const ctx = { note: { id: "big", rel: "big.md", theme: "x" }, existing: new Set(), memoryDir: os.tmpdir(), secrets: [], maskedBody: "a\n", fm: "", original: "a\n", originalHash: "", linkers: {} };
+  for (const bad of [{}, { summary: "x", parts: [{ title: "T", file: "../x.md", content: "c" }] }, { summary: "s", parts: [{ title: "T", file: "big.md", content: "c" }], zzz: 1 }]) {
+    const v = proposal.validate(bad, ctx);
+    assert.strictEqual(v.ok, false);
+    for (const e of v.errors) assert.ok(codes.classify(e), "unclassified refusal: " + e);
+  }
+});
+
+test("maintenance items: title and reason follow the page language; en identical to the server's sentence", () => {
+  const M = require("../lib/maintenance");
+  const items = [
+    { kind: "split", title: "Split \"Big\" (≈6000 tokens)", why: "≈1000 tokens over the 5000-token threshold. split_plan suggests 2 part(s) of ≈3000 tokens each.", titleCode: "split", titleParams: { label: "Big", tokens: "6000" }, whyCode: "split", whyParams: { over: "1000", large: "5000", parts: "2", chunk: "3000" } },
+    { kind: "archive", title: "Archive a dormant section of \"Old\"", why: "Not read, searched or edited since counting began, 105+ days ago.", titleCode: "archiveNoTitle", titleParams: { label: "Old" }, whyCode: "archiveNever", whyParams: { days: "105" } },
+    { kind: "indexTrim", title: "Trim the memory index (MEMORY)", why: "4 index line(s) could be shortened; loaded at every session.", titleCode: "indexTrim", titleParams: { label: "MEMORY" }, whyCode: "indexTrim", whyParams: { n: "4" } },
+  ];
+  const T = (dict) => (k, p) => i18n.resolveText(dict, k, p, "en");
+  for (const it of items) {
+    assert.strictEqual(costPage.costMaintText(it, "t", T(loadLang("en"))), it.title);
+    assert.strictEqual(costPage.costMaintText(it, "w", T(loadLang("en"))), it.why);
+    for (const lang of LANGS.slice(1)) {
+      assert.notStrictEqual(costPage.costMaintText(it, "t", T(loadLang(lang))), it.title, lang);
+      assert.notStrictEqual(costPage.costMaintText(it, "w", T(loadLang(lang))), it.why, lang);
+    }
+  }
+  assert.match(costPage.costMaintText(items[0], "w", T(loadLang("fr"))), /5000 jetons.*split_plan propose 2 partie/);
+  assert.strictEqual(costPage.costMaintText({ title: "T", why: "W" }, "t", T(loadLang("fr"))), "T", "no code: English");
+  assert.strictEqual(typeof M.computeMaintenance, "function");
+});
