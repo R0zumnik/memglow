@@ -236,6 +236,12 @@
   .mg-phone .mem-cherche__resultats li { min-height: 48px; border-radius: var(--mg-r-sm); }
   .mg-phone .mem-cherche__resultats li + li { border-top-color: var(--mg-line); }
   .mg-phone .mem-cherche__resultats li:active { background: var(--mg-accent-soft); }
+  /* Which group a match is in — the reason a French word found an English name. */
+  .mg-phone .mem-cherche__nom { flex: 1 1 auto; }
+  .mg-phone .mem-cherche__theme { display: block; flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mg-ink-3); font-size: var(--mg-t-xs); }
+  /* Nothing found: said here, in the list, with the words typed (no system bubble). */
+  .mg-phone .mem-cherche__resultats li.mem-cherche__rien { min-height: 48px; padding: var(--mg-s-3) var(--mg-s-4); color: var(--mg-ink-2); font-size: 15px; cursor: default; }
+  .mg-phone .mem-cherche__resultats li.mem-cherche__rien:active { background: none; }
   /* The keyboard is up: the bar gives its place. */
   .mg-phone.ph-search .ph-bar { transform: translate3d(0, 110%, 0); }
 

@@ -447,22 +447,153 @@ function setupSearchFold(o) {
   });
   return { open: open, close: close, isOpen: estOuvert };
 }
-/** Notes matching what is typed, best first: a name that starts with it, then a word of the name
-    that starts with it, then a name or an id that contains it; alphabetical inside each rank.
-    nodes = [{ id, label }]; → at most `max` of them ([] for an empty query). */
-function chercherNotes(nodes, q, max) {
+/* ---- Search across languages ----
+   Notes are named in English ("The family"), the reader often types French ("famille"). Besides the
+   name and the id, a query is matched on the note's description, its folder (sub-theme) and the
+   name of its group — which is the reader's own word for it ("Maison") — and each word is also
+   tried through this small table of everyday FR ↔ EN equivalents. One line = one idea; the terms
+   on it stand for each other. Written without accents (the query and the notes are folded too). */
+var MOTS_EQUIVALENTS = [
+  "famille familial family", "enfant enfants kids children child", "femme epouse wife", "mari epoux husband", "parents parent",
+  "anniversaire birthday", "cadeau cadeaux gift gifts", "maison logement domicile home house housing", "appartement appartements flat flats apartment apartments",
+  "immeuble batiment building", "location locatif loue rental rent rented", "loyer loyers rent", "locataire locataires tenant tenants", "achat acheter acquisition purchase buy",
+  "vente ventes vendre sale sales sell", "travaux renovation chantier works", "voisin voisins neighbour neighbor", "jardin garden", "cuisine kitchen", "garage",
+  "cave cellar basement", "meuble meubles furnished furniture", "chauffage chaudiere heating boiler heat", "climatisation clim climate air conditioning", "temperature thermostat",
+  "energie energy", "electricite courant electricity power", "eau water", "fuite leak", "adoucisseur softener", "vanne valve", "volet volets shutter shutters cover covers",
+  "lumiere lumieres eclairage light lights lighting", "portail gate", "alarme alarm alarmo", "camera cameras", "enregistrement enregistrements recording recordings",
+  "securite security safety", "domotique home assistant automation automations", "capteur capteurs sensor sensors", "tableau de bord dashboard dashboards",
+  "voiture auto vehicule vehicules car vehicle vehicles", "moto motorbike motorcycle", "impot impots fiscal fiscalite tax taxes dgfip", "banque bancaire bank",
+  "epargne placement placements savings", "pret emprunt credit loan financing", "assurance assurances insurance", "comptable comptabilite accountant accounting",
+  "facture factures invoice invoices bill", "argent finances finance budget money", "cout couts prix cost price", "salaire paie pay salary", "notaire notary",
+  "sinistre claim", "contrat contrats contract contracts", "papiers documents document administratif admin", "sante medecin health doctor",
+  "vacances conges holiday holidays vacation", "voyage voyages trip travel", "vol avion flight airlines", "noel christmas", "ecole school",
+  "travail boulot emploi poste job work", "carriere career", "candidature candidatures application applications", "entretien interview", "reunion meeting",
+  "strategie strategy", "partenaire partenaires partner partners", "client clients customer customers lead leads", "marche market", "presentation deck decks slides",
+  "reseau wifi network", "pare feu parefeu firewall", "routeur router", "serveur server nas", "sauvegarde sauvegardes backup backups", "stockage storage",
+  "mot de passe mots de passe identifiants password passwords credentials", "acces access", "cle cles key keys", "courriel courrier mail email", "ordinateur mac computer",
+  "telephone phone", "mise a jour mises a jour update updates upgrade firmware", "panne incident incidents outage", "depannage diagnostic troubleshooting",
+  "correctif correction corrections fix fixes", "bogue bug bugs", "installation configuration reglage reglages setup config settings", "nettoyage menage cleanup",
+  "memoire memory", "regle regles consigne consignes rule rules conventions", "methode method working", "habitude habitudes preference preferences",
+  "retour feedback", "profil profile", "projet projets project projects", "idee idees idea ideas", "tache taches todo backlog", "feuille de route roadmap",
+  "decision decisions", "journal historique log history", "recherche research", "analyse analysis", "revue bilan review audit", "resume synthese summary",
+  "etape etapes step steps", "procedure marche a suivre", "archive archives ancien anciens archived old", "russie russia", "carte plan map", "photo photos",
+  "lancement launch", "version versions release releases", "conception design", "portail web portal", "nuit night", "agent agents", "modele model"
+];
+/** What is compared: lower case, accents folded (é → e), œ → oe. */
+function plierTexte(s) {
+  s = String(s == null ? "" : s).toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae");
+  return s.normalize ? s.normalize("NFD").replace(/[\u0300-\u036f]/g, "") : s;
+}
+/** Folded, and every run of anything but letters and digits is one space, with one at each end:
+    " the family " — a word, or a start of word, is then found with a plain indexOf(" " + w). */
+function motsDe(s) {
+  return " " + plierTexte(s).replace(/[^a-z0-9\u00c0-\uffff]+/g, " ").trim() + " ";
+}
+var MOTS_VIDES = { de: 1, du: 1, des: 1, le: 1, la: 1, les: 1, un: 1, une: 1, et: 1, ou: 1, a: 1, au: 1, aux: 1, en: 1, pour: 1, sur: 1, dans: 1, mon: 1, ma: 1, mes: 1, the: 1, of: 1, and: 1, to: 1, "for": 1, my: 1 };
+var equivalentsIndex = null;
+/** word → the lines of the table it is on ([[terms]]), built once. */
+function equivalents() {
+  if (equivalentsIndex) return equivalentsIndex;
+  var parMot = {}, groupes = [];
+  // A line is words, and expressions of several words: a word that never stands alone in the
+  // table of single words below is glued to its neighbours ("mot de passe", "home assistant").
+  var EXPRESSIONS = ["pare feu", "mot de passe", "mots de passe", "mise a jour", "mises a jour", "tableau de bord", "home assistant", "air conditioning", "feuille de route", "marche a suivre", "portail web"];
+  MOTS_EQUIVALENTS.forEach(function(ligne) {
+    var reste = " " + ligne + " ", termes = [];
+    EXPRESSIONS.forEach(function(x) {
+      if (reste.indexOf(" " + x + " ") >= 0) { termes.push(x); reste = reste.replace(" " + x + " ", " "); }
+    });
+    reste.trim().split(/\s+/).forEach(function(m) { if (m) termes.push(m); });
+    groupes.push(termes);
+    termes.forEach(function(t) { (parMot[t] = parMot[t] || []).push(termes); });
+  });
+  equivalentsIndex = { parMot: parMot, groupes: groupes, expressions: EXPRESSIONS };
+  return equivalentsIndex;
+}
+/** A query → its ideas: [{ mot, autres: [terms] }]. Expressions first ("mot de passe" is one idea),
+    then each remaining word that says something; `autres` = what the table gives for it. A word
+    of four letters or more that only begins a term of the table ("chauff") already stands for it. */
+function ideesDe(q) {
+  var eq = equivalents(), texte = motsDe(q), idees = [];
+  eq.expressions.forEach(function(x) {
+    if (texte.indexOf(" " + x + " ") < 0) return;
+    texte = texte.replace(" " + x + " ", " ");
+    idees.push({ mot: x, autres: autresTermes([x], x) });
+  });
+  var mots = texte.trim().split(" ").filter(Boolean);
+  var utiles = mots.filter(function(m) { return !MOTS_VIDES[m]; });
+  (utiles.length ? utiles : mots).forEach(function(m) {
+    var cles = eq.parMot[m] ? [m] : [];
+    if (!cles.length && m.length >= 4) cles = Object.keys(eq.parMot).filter(function(k) { return k.indexOf(m) === 0; });
+    idees.push({ mot: m, autres: autresTermes(cles, m) });
+  });
+  return idees;
+}
+function autresTermes(cles, mot) {
+  var eq = equivalents(), vus = {}, out = [];
+  cles.forEach(function(k) {
+    (eq.parMot[k] || []).forEach(function(termes) {
+      termes.forEach(function(t) { if (t !== mot && !vus[t]) { vus[t] = true; out.push(t); } });
+    });
+  });
+  return out;
+}
+/** Is the term in the text (as motsDe gives it)? What was typed counts from the start of a word
+    ("secur" finds "security"); an equivalent from the table must be the whole word, or its plural
+    — "car" (voiture) is not "career". */
+function termeDans(texte, terme, tape) {
+  var p = texte.indexOf(" " + terme);
+  while (p >= 0) {
+    if (tape) return true;
+    var fin = texte.substr(p + 1 + terme.length, 3);
+    if (fin.charAt(0) === " " || fin.substr(0, 2) === "s " || fin === "es ") return true;
+    p = texte.indexOf(" " + terme, p + 1);
+  }
+  return false;
+}
+function ideeDans(texte, idee) {
+  if (termeDans(texte, idee.mot, true)) return 2;
+  for (var i = 0; i < idee.autres.length; i++) if (termeDans(texte, idee.autres[i], false)) return 1;
+  return 0;
+}
+/** Notes matching what is typed, best first.
+    As before: a name that starts with it (0), a word of the name that starts with it (1), a name
+    or an id that contains it (2); then, across languages and fields, every idea of the query found
+    in the name (3), in the name, the folder or the group (4), or with the description's help (5).
+    Alphabetical inside the first three ranks; in the others the shortest name first (the note
+    that IS the subject before its parts). nodes = [{ id, label, description, subtheme }];
+    o = { theme(n) → its group's name, sous(n) → its folder's name } (optional).
+    → at most `max` of them ([] for an empty query). */
+function chercherNotes(nodes, q, max, o) {
   q = String(q || "").trim().toLowerCase();
   if (!q) return [];
-  var trouves = [];
+  var trouves = [], idees = ideesDe(q), qp = plierTexte(q);
   for (var i = 0; i < nodes.length; i++) {
     var n = nodes[i], a = String(n.label == null ? "" : n.label).toLowerCase(), b = String(n.id == null ? "" : n.id).toLowerCase();
+    var ap = plierTexte(a);
     var p = a.indexOf(q), rang = -1;
+    if (p < 0) p = ap.indexOf(qp);
     if (p === 0) rang = 0;
     else if (p > 0 && /[^a-z0-9\u00c0-\uffff]/.test(a.charAt(p - 1))) rang = 1;
     else if (p > 0 || b.indexOf(q) >= 0) rang = 2;
+    if (rang < 0 && idees.length) {
+      var nom = motsDe(a + " " + b);
+      var lieu = motsDe((n.subtheme || "") + " " + (o && o.sous ? o.sous(n) || "" : "") + " " + (o && o.theme ? o.theme(n) || "" : ""));
+      var desc = n.description ? motsDe(n.description) : " ";
+      var dansNom = 0, dansLieu = 0, partout = 0;
+      for (var k = 0; k < idees.length; k++) {
+        var x = ideeDans(nom, idees[k]), y = x || ideeDans(lieu, idees[k]), z = y || ideeDans(desc, idees[k]);
+        if (x) dansNom++;
+        if (y) dansLieu++;
+        if (z) partout++;
+      }
+      if (dansNom === idees.length) rang = 3;
+      else if (dansLieu === idees.length) rang = 4;
+      else if (partout === idees.length) rang = 5;
+    }
     if (rang >= 0) trouves.push({ n: n, rang: rang, a: a });
   }
-  trouves.sort(function(u, v) { return u.rang - v.rang || (u.a < v.a ? -1 : u.a > v.a ? 1 : 0); });
+  trouves.sort(function(u, v) { return u.rang - v.rang || (u.rang > 2 ? u.a.length - v.a.length : 0) || (u.a < v.a ? -1 : u.a > v.a ? 1 : 0); });
   return trouves.slice(0, max || 6).map(function(t) { return t.n; });
 }
 /** Glow by density, phone layout: the same memory drawn in a fifth of the pixels piles its halos
@@ -1214,7 +1345,7 @@ var EN_APP = {
   "common.today": "today", "common.yesterday": "yesterday",
   "common.daysAgo": { one: "{n} day ago", other: "{n} days ago" },
   "common.reload": "Reload", "common.retry": "Retry",
-  "search.noMatch": "No matching note.",
+  "search.noMatch": "No matching note.", "search.none": "No note for “{q}”.",
   "stage.paletteRecent": "Last written", "stage.paletteMove": "choose", "stage.paletteOpen": "open", "stage.paletteClose": "close",
   "status.loading": "Loading the graph…", "status.noNotes": "No notes yet.",
   "error.libraryFailed": "The graph library could not load.",
@@ -1516,7 +1647,7 @@ function mgClearBanner(els) {
 
 if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
-  COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, lueurDensite,
+  COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, ideesDe, plierTexte, MOTS_EQUIVALENTS, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, basAstuce, distanceVisee, VISEE_DISTANCE, liensMontres, LIENS_PLIES, lignesNote, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, filSurvol, LIENS_PART_CLAIR, TEINTE_FIL, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, PLAQUE_NOM, ENCRE_NOM, fondPourTheme, decalageVue, pageSurScene, rangPalette, touchePalette, notesRecentes, souffleLueur, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
@@ -3815,6 +3946,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       dl.appendChild(o);
     });
   }
+  // Where a query is looked for besides a note's name: its group and its folder, as the reader names them.
+  var OU_CHERCHER = { theme: function(n) { return NOM_THEME[themeDe(n)] || ""; }, sous: function(n) { return n.subtheme ? nomSousTheme(n.subtheme) : ""; } };
   function trouver(q) {
     q = String(q || "").trim().toLowerCase();
     if (!q) return null;
@@ -3824,7 +3957,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       if (a === q || b === q) exact = exact || n;
       else if (!partiel && (a.indexOf(q) >= 0 || b.indexOf(q) >= 0)) partiel = n;
     });
-    return exact || partiel;
+    return exact || partiel || chercherNotes(donnees.nodes, q, 1, OU_CHERCHER)[0] || null;
   }
   // Phone: the matching notes as a list of 44 px rows above the field (the native <datalist> is a
   // system picker there: tiny on Android, a strip over the keyboard on iOS). A tap on a row opens
@@ -3852,8 +3985,17 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (!listeCherche || !champCherche) return;
     var sur = compact(), q = champCherche.value, pal = paletteOuverte();
     champCherche.removeAttribute("list");
-    var res = sur ? chercherNotes(donnees.nodes, q, 6) : pal ? (String(q).trim() ? chercherNotes(donnees.nodes, q, 8) : notesRecentes(donnees.nodes, 6)) : [];
+    var res = sur ? chercherNotes(donnees.nodes, q, 6, OU_CHERCHER) : pal ? (String(q).trim() ? chercherNotes(donnees.nodes, q, 8, OU_CHERCHER) : notesRecentes(donnees.nodes, 6)) : [];
     listeCherche.textContent = "";
+    // Phone: nothing found is said in the list itself, with the words that were typed.
+    var rien = sur && !res.length && !!String(q).trim();
+    if (rien) {
+      var non = document.createElement("li");
+      non.className = "mem-cherche__rien";
+      non.setAttribute("role", "presentation");
+      non.textContent = T("search.none", { q: String(q).trim() });
+      listeCherche.appendChild(non);
+    }
     if (pal && !sur && res.length && !String(q).trim()) {
       var tete = document.createElement("li");
       tete.className = "mem-cherche__tete";
@@ -3874,7 +4016,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       nom.textContent = n.label;
       li.appendChild(pt);
       li.appendChild(nom);
-      if (pal && !sur) {
+      if (NOM_THEME[themeDe(n)] && themeDe(n) !== "other") {
         var th = document.createElement("span");
         th.className = "mem-cherche__theme";
         th.textContent = NOM_THEME[themeDe(n)] || "";
@@ -3886,7 +4028,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     rangBouge = false;
     marquerActif();
     if (paletteVide) paletteVide.hidden = !(pal && !sur && !res.length && !!String(q).trim());
-    listeCherche.hidden = !res.length;
+    listeCherche.hidden = !res.length && !rien;
     champCherche.setAttribute("aria-expanded", res.length ? "true" : "false");
   }
   function ouvrirPalette() {
@@ -3993,6 +4135,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       if (!n && lignes.length && q) n = parId[lignes[0].getAttribute("data-id")];
       if (!n) n = trouver(champCherche.value);
       if (!n) {
+        // A phone says it in the list (majResultats); elsewhere the field itself does.
+        if (compact() || paletteOuverte()) { majResultats(); return; }
         champCherche.setCustomValidity(T("search.noMatch"));
         champCherche.reportValidity();
         return;

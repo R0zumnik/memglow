@@ -36,6 +36,7 @@
   "search.label": "Find a note",
   "search.placeholder": "Find a note…",
   "search.noMatch": "No matching note.",
+  "search.none": "No note for “{q}”.",
   "stage.hint": "Drag to turn · scroll to zoom · click a note",
   "stage.paletteRecent": "Last written",
   "stage.paletteMove": "choose",

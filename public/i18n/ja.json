@@ -36,6 +36,7 @@
   "search.label": "ノートを検索",
   "search.placeholder": "ノートを検索…",
   "search.noMatch": "一致するノートがありません。",
+  "search.none": "「{q}」に一致するノートはありません。",
   "stage.hint": "ドラッグで回転 · スクロールでズーム · ノートをクリック",
   "stage.paletteRecent": "最近書かれたノート",
   "stage.paletteMove": "選択",

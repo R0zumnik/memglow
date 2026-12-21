@@ -36,6 +36,7 @@
   "search.label": "Notiz finden",
   "search.placeholder": "Notiz finden…",
   "search.noMatch": "Keine passende Notiz.",
+  "search.none": "Keine Notiz zu „{q}“.",
   "stage.hint": "Ziehen zum Drehen · Scrollen zum Zoomen · Notiz anklicken",
   "stage.paletteRecent": "Zuletzt geschrieben",
   "stage.paletteMove": "wählen",

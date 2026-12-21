@@ -36,6 +36,7 @@
   "search.label": "노트 찾기",
   "search.placeholder": "노트 찾기…",
   "search.noMatch": "일치하는 노트가 없습니다.",
+  "search.none": "“{q}”에 해당하는 노트가 없습니다.",
   "stage.hint": "드래그로 회전 · 스크롤로 확대 · 노트를 클릭",
   "stage.paletteRecent": "최근에 쓴 노트",
   "stage.paletteMove": "선택",

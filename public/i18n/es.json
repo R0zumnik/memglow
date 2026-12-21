@@ -36,6 +36,7 @@
   "search.label": "Buscar una nota",
   "search.placeholder": "Buscar una nota…",
   "search.noMatch": "Ninguna nota coincide.",
+  "search.none": "Ninguna nota para «{q}».",
   "stage.hint": "Arrastra para girar · desplaza para acercar · haz clic en una nota",
   "stage.paletteRecent": "Últimas escritas",
   "stage.paletteMove": "elegir",
