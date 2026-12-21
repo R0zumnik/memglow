@@ -56,8 +56,7 @@ const indexTrim = require("../lib/index-trim");
 const maintenance = require("../lib/maintenance");
 
 const SERVER_NAME = "memglow-mcp";
-let SERVER_VERSION = "0.0.0";
-try { SERVER_VERSION = require("../package.json").version; } catch { /* keep default */ }
+const SERVER_VERSION = require("../lib/version").VERSION;
 const DEFAULT_PROTOCOL_VERSION = "2024-11-05";
 const RULES_PROMPT_NAME = "memory-hygiene";
 const RULES_PROMPT_DESCRIPTION = "memglow's built-in memory-hygiene rules — same text added to this server's `initialize` instructions.";
