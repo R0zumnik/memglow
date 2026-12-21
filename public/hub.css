@@ -78,6 +78,57 @@
 .mem-options__lien:hover { background: var(--mg-surface-3); }
 .mem-options__lien:focus-visible { outline: 2px solid var(--mg-focus); outline-offset: -2px; }
 
+/* Display, in two levels: a mood and the essentials first, the physics folded under "Advanced". */
+.mg-set { display: grid; gap: var(--mg-s-3); min-width: 0; }
+.mg-set__eyebrow { margin: 0; color: var(--mg-ink-3); font: 600 var(--mg-t-2xs)/1 var(--mg-f-body); letter-spacing: .12em; text-transform: uppercase; }
+.mg-seg { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--mg-line); border-radius: var(--mg-r-pill); background: var(--mg-surface-2); }
+.mg-seg__b {
+  flex: 1 1 0; min-height: 40px; padding: 0 var(--mg-s-3); border: 0; border-radius: var(--mg-r-pill); background: transparent; color: var(--mg-ink-2);
+  font: 600 var(--mg-t-xs)/1.2 var(--mg-f-body); cursor: pointer; white-space: nowrap;
+  transition: background-color var(--mg-d-1) var(--mg-e-out), color var(--mg-d-1) var(--mg-e-out);
+}
+.mg-seg__b:hover { color: var(--mg-ink); }
+.mg-seg__b[aria-checked="true"] { background: var(--mg-accent); color: var(--mg-on-accent); font-weight: 700; }
+.mg-seg--sm { flex: none; }
+.mg-seg--sm .mg-seg__b { flex: none; min-height: 34px; padding: 0 var(--mg-s-4); }
+.mg-set__note { margin: 0; min-height: 1.4em; color: var(--mg-ink-2); font-size: var(--mg-t-xs); line-height: 1.4; }
+.mg-set__rows, .mg-set__slot { gap: var(--mg-s-2); }
+.mg-set__slot { display: grid; }
+.mg-hub .mem-reglage {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--mg-s-3); min-height: 52px; padding: 0 var(--mg-s-4); margin: 0;
+  border: 1px solid var(--mg-line); border-radius: var(--mg-r-md); background: var(--mg-surface-2); color: var(--mg-ink); font-size: var(--mg-t-sm);
+}
+.mg-hub .mem-reglage select { min-height: 36px; max-width: 55%; border: 0; border-radius: var(--mg-r-sm); background: transparent; color: var(--mg-ink-2); font: 600 var(--mg-t-xs)/1.2 var(--mg-f-body); text-align: right; }
+.mg-hub .mem-reglage input[type="range"] { width: min(180px, 48%); }
+/* A checkbox row reads as a switch, the checkbox itself stays the control. */
+.mg-hub .mem-reglage--case { flex-direction: row-reverse; justify-content: space-between; }
+.mg-hub .mem-reglage--case input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 44px; height: 26px; margin: 0; border-radius: var(--mg-r-pill);
+  background: var(--mg-surface-3); border: 1px solid var(--mg-line-2); cursor: pointer; transition: background-color var(--mg-d-1) var(--mg-e-out);
+}
+.mg-hub .mem-reglage--case input[type="checkbox"]::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--mg-ink-2);
+  transition: transform var(--mg-d-1) var(--mg-e-out), background-color var(--mg-d-1) var(--mg-e-out);
+}
+.mg-hub .mem-reglage--case input[type="checkbox"]:checked { background: var(--mg-accent); border-color: var(--mg-accent); }
+.mg-hub .mem-reglage--case input[type="checkbox"]:checked::after { transform: translateX(18px); background: var(--mg-on-accent); }
+.mg-set__adv { border: 1px solid var(--mg-line); border-radius: var(--mg-r-md); background: var(--mg-surface-2); }
+.mg-set__adv-s { display: flex; align-items: center; justify-content: space-between; gap: var(--mg-s-3); min-height: 52px; padding: 0 var(--mg-s-4); color: var(--mg-ink); font: 600 var(--mg-t-sm)/1.3 var(--mg-f-body); cursor: pointer; list-style: none; }
+.mg-set__adv-s::-webkit-details-marker { display: none; }
+.mg-set__adv-s span { flex: none; }
+.mg-set__adv-s small { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mg-ink-3); font-size: var(--mg-t-2xs); font-weight: 400; }
+.mg-set__adv-s::after { content: ""; flex: none; width: 7px; height: 7px; border: solid var(--mg-ink-3); border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-2px, -2px); transition: transform var(--mg-d-1) var(--mg-e-out); }
+.mg-set__adv[open] > .mg-set__adv-s::after { transform: rotate(-135deg) translate(-2px, -2px); }
+.mg-set__adv-s:focus-visible { outline: 2px solid var(--mg-focus); outline-offset: 2px; }
+.mg-set__adv-body { display: grid; gap: var(--mg-s-3); padding: 0 var(--mg-s-4) var(--mg-s-4); }
+.mg-set__adv-body .mem-options__section { margin: 0; padding: 0 0 var(--mg-s-2); border: 0; border-top: 1px solid var(--mg-line); min-width: 0; }
+.mg-set__adv-body .mem-options__section > legend { color: var(--mg-ink-3); font: 600 var(--mg-t-2xs)/1 var(--mg-f-body); letter-spacing: .1em; text-transform: uppercase; }
+.mg-set__adv-body .mem-reglage { border: 0; border-radius: 0; background: none; padding: 0; min-height: 44px; border-top: 1px solid var(--mg-line); }
+.mg-set__adv-body .mem-reglage:first-of-type { border-top: 0; }
+.mg-set__tools .mem-options__boutons { display: flex; flex-wrap: wrap; gap: var(--mg-s-2); margin: 0; }
+.mg-set__tools .mem-options__aide { margin: var(--mg-s-3) 0 0; color: var(--mg-ink-3); font-size: var(--mg-t-2xs); line-height: 1.5; max-width: 62ch; }
+.mg-hub .mg-seg__b:focus-visible { outline: 2px solid var(--mg-focus); outline-offset: 2px; }
+
 @media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
   .mg-shell .mg-head__hub { display: none; } /* the thumb bar's Settings tab is the door on a phone */
   .mg-hub__panel {
@@ -94,9 +145,11 @@
   .mg-shell .mg-hub .mg-iconbtn { width: var(--mg-tap); min-width: var(--mg-tap); }
   .mem-options__memoire { order: -1; }
   .mem-options__lien { min-height: 52px; font-size: var(--mg-t-sm); }
+  .mg-seg__b { min-height: var(--mg-tap); }
+  .mg-seg--sm .mg-seg__b { min-height: 40px; }
 }
 @media (max-height: 500px) and (orientation: landscape) { .mg-hub__panel { height: 100vh; height: 100dvh; border-radius: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .mg-hub__scrim, .mg-hub__panel, .mg-hub__pane--in { animation: none; }
-  .mg-hub__tab, .mem-options__lien { transition: none; }
+  .mg-hub__tab, .mem-options__lien, .mg-seg__b, .mg-set__adv-s::after, .mg-hub .mem-reglage--case input[type="checkbox"], .mg-hub .mem-reglage--case input[type="checkbox"]::after { transition: none; }
 }

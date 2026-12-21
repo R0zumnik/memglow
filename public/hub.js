@@ -30,7 +30,30 @@ function hubArrow(current, key) {
   if (key === "End") return HUB_SECTIONS[n - 1];
   return null;
 }
-if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECTIONS: HUB_SECTIONS, hubSection: hubSection, hubArrow: hubArrow };
+/* Display, level one: a mood sets several values at once. The keys are the stage's own controls
+   (#mem-<id>): "Balanced" is what a fresh install shows. Names, theme, language and "follow the
+   activity" are not part of a mood — they are the essentials, set one by one. */
+var HUB_PRESETS = {
+  calm: { lueur: 0.6, noms: "aucun", liens: "masques", "opacite-liens": 0.8, rotation: false, influx: false, vitesse: 0.6 },
+  balanced: { lueur: 0.9, noms: "aucun", liens: "discrets", "opacite-liens": 1, rotation: true, influx: false, vitesse: 1 },
+  detailed: { lueur: 1.1, noms: "tous", liens: "visibles", "opacite-liens": 1.5, rotation: true, influx: true, vitesse: 1 }
+};
+/** The mood whose values all equal the current ones ("calm", "balanced", "detailed"), else null (custom). */
+function hubPresetMatch(values, presets) {
+  presets = presets || HUB_PRESETS;
+  var names = Object.keys(presets);
+  for (var i = 0; i < names.length; i++) {
+    var p = presets[names[i]], ok = true;
+    Object.keys(p).forEach(function (k) {
+      var a = p[k], b = values ? values[k] : undefined;
+      if (typeof a === "number") { if (!(typeof b === "number" && Math.abs(a - b) < 0.051)) ok = false; }
+      else if (a !== b) ok = false;
+    });
+    if (ok) return names[i];
+  }
+  return null;
+}
+if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECTIONS: HUB_SECTIONS, hubSection: hubSection, hubArrow: hubArrow, HUB_PRESETS: HUB_PRESETS, hubPresetMatch: hubPresetMatch };
 
 (function () {
   "use strict";
@@ -141,12 +164,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
   if (scrim) scrim.addEventListener("click", close);
   var assist = $("mem-assist");
   if (assist) assist.addEventListener("click", function () { open("assistant"); });
-  var display = $("mg-hub-display-open");
-  if (display) display.addEventListener("click", function () {
-    close();
-    if (BUS && BUS.stage && typeof BUS.stage.settings === "function") BUS.stage.settings();
-    else { var o = $("mem-options"); if (o) o.open = true; }
-  });
+  var gearDisplay = $("mem-display");
+  if (gearDisplay) gearDisplay.addEventListener("click", function () { open("display"); });
   hub.addEventListener("click", function (e) {
     var t = e.target && e.target.closest ? e.target.closest("[data-hub-goto], [data-hub-tab], [data-hub-click]") : null;
     if (!t) return;
@@ -186,5 +205,85 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
   if (st && window.MutationObserver) new MutationObserver(function () { if (current === "assistant") paintAssistant(); }).observe(st, { childList: true, characterData: true, subtree: true });
   document.addEventListener("memglow:language", function () { if (current === "assistant") paintAssistant(); });
 
-  if (BUS) BUS.hub = { open: open, close: close, section: function () { return current; } };
+  /* ---- Display, in two levels ----
+     The stage (public/app.js) owns every control and listens to it by id, saves it, applies it. Here the
+     same nodes are moved into the drawer — essentials first, the rest folded under "Advanced" — and a mood
+     sets several of them by firing the event each one already listens to: instant, saved as today. */
+  var display = { ready: false };
+  function ctl(id) { return $("mem-" + id); }
+  function readValues() {
+    var v = {}, num = function (id) { var e = ctl(id); return e ? parseFloat(e.value) : NaN; };
+    v.lueur = num("lueur"); v["opacite-liens"] = num("opacite-liens"); v.vitesse = num("vitesse");
+    v.noms = ctl("noms") ? ctl("noms").value : undefined;
+    v.liens = ctl("liens") ? ctl("liens").value : undefined;
+    v.rotation = ctl("rotation") ? !!ctl("rotation").checked : undefined;
+    v.influx = ctl("influx") ? !!ctl("influx").checked : undefined;
+    return v;
+  }
+  function fire(el, type) {
+    var ev;
+    try { ev = new Event(type, { bubbles: true }); } catch (e) { ev = document.createEvent("Event"); ev.initEvent(type, true, false); }
+    el.dispatchEvent(ev);
+  }
+  function setCtl(id, val) {
+    var e = ctl(id);
+    if (!e) return;
+    if (typeof val === "boolean") { if (e.checked === val) return; e.checked = val; fire(e, "change"); }
+    else if (e.type === "range") { e.value = String(val); fire(e, "input"); }
+    else { if (e.value === String(val)) return; e.value = String(val); fire(e, "change"); }
+  }
+  function applyPreset(name) {
+    var p = HUB_PRESETS[name];
+    if (!p) return;
+    Object.keys(p).forEach(function (k) { setCtl(k, p[k]); });
+    paintDisplay();
+  }
+  function paintDisplay() {
+    if (!display.ready) return;
+    var m = hubPresetMatch(readValues());
+    Array.prototype.forEach.call(hub.querySelectorAll("[data-preset]"), function (b) { b.setAttribute("aria-checked", b.getAttribute("data-preset") === m ? "true" : "false"); });
+    var note = $("mg-set-note");
+    if (note) note.textContent = T("settings.presetNote." + (m || "custom"), m ? "" : "Your own mix.");
+    var th = BUS && BUS.theme && BUS.theme.get ? BUS.theme.get() : document.documentElement.getAttribute("data-theme");
+    Array.prototype.forEach.call(hub.querySelectorAll("[data-theme-pick]"), function (b) { b.setAttribute("aria-checked", b.getAttribute("data-theme-pick") === th ? "true" : "false"); });
+  }
+  /** Paper = the stage's "Light" background (core.js then switches the page); ink = any other one. */
+  function pickTheme(t) {
+    var f = ctl("fond");
+    if (!f) { if (BUS && BUS.theme) BUS.theme.set(t); return; }
+    if (t === "light") { if (f.value !== "clair") { f.value = "clair"; fire(f, "change"); } }
+    else if (f.value === "clair") { f.value = "profond"; fire(f, "change"); }
+    paintDisplay();
+  }
+  (function setupDisplay() {
+    var essentials = $("mg-set-slot-essentials"), adv = $("mg-set-slot-advanced"), tools = $("mg-set-slot-tools");
+    var corps = $("mem-options-corps");
+    if (!essentials || !adv || !tools || !corps) return;
+    ["noms", "suivre", "rotation", "langue"].forEach(function (id) {
+      var e = ctl(id), l = e && e.closest ? e.closest("label") : null;
+      if (l) essentials.appendChild(l);
+    });
+    Array.prototype.slice.call(corps.querySelectorAll(".mem-options__section")).forEach(function (f) { adv.appendChild(f); });
+    Array.prototype.slice.call(corps.children).forEach(function (c) {
+      if (c.classList.contains("mem-options__boutons") || c.classList.contains("mem-options__aide")) tools.appendChild(c);
+    });
+    display.ready = true;
+    Array.prototype.forEach.call(hub.querySelectorAll("[data-preset]"), function (b) { b.addEventListener("click", function () { applyPreset(b.getAttribute("data-preset")); }); });
+    Array.prototype.forEach.call(hub.querySelectorAll("[data-theme-pick]"), function (b) { b.addEventListener("click", function () { pickTheme(b.getAttribute("data-theme-pick")); }); });
+    var pane = $("mg-hub-display");
+    // Any control (here or advanced) repaints the mood; a button that leaves the stage in a new view closes the drawer.
+    if (pane) {
+      pane.addEventListener("input", function () { paintDisplay(); });
+      pane.addEventListener("change", function () { paintDisplay(); });
+      pane.addEventListener("click", function (e) {
+        var b = e.target && e.target.closest ? e.target.closest("#mem-recentrer, #mem-reorganiser") : null;
+        if (b) window.setTimeout(close, 0);
+      });
+    }
+    if (BUS && BUS.on) BUS.on("theme", paintDisplay);
+    document.addEventListener("memglow:language", paintDisplay);
+    paintDisplay();
+  })();
+
+  if (BUS) BUS.hub = { open: open, close: close, preset: applyPreset, section: function () { return current; } };
 })();

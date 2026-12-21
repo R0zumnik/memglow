@@ -52,8 +52,11 @@ test("hub: three doors — the bar's button, and the memory's rows first in the 
   assert.match(html, /<button type="button" class="bn-btn mg-head__hub" id="mg-hub-open" aria-haspopup="dialog" aria-controls="mg-hub">/);
   const corps = html.slice(html.indexOf('id="mem-options-corps"'));
   const rows = corps.indexOf('class="mem-options__memoire"'), first = corps.indexOf('<fieldset class="mem-options__section">');
-  assert.ok(rows > 0 && rows < first, "the memory's rows come before the display sliders");
-  ["mem-zones", "mem-llmset", "mem-assist"].forEach((id) => assert.ok(corps.slice(rows, first).includes(`id="${id}"`), id));
+  assert.ok(rows > 0, "the memory's rows open the sheet");
+  // The display fieldsets stay in the markup (public/app.js listens to them by id) after the rows:
+  // public/hub.js moves them into the drawer's Display tab, folded under "Advanced".
+  assert.ok(first > rows, "the memory's rows come before the display controls");
+  ["mem-zones", "mem-llmset", "mem-assist", "mem-display"].forEach((id) => assert.ok(corps.slice(rows, first).includes(`id="${id}"`), id));
 });
 
 test("hub: no address is built in the script — the forms keep their owners' requests (relayed viewers)", () => {
