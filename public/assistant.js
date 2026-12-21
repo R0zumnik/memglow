@@ -231,6 +231,14 @@ function aiErrors(j, T) {
   });
 }
 
+/** Why an AI call failed, in the page's language: the server sends a code with its figures
+ * (lib/failure-cause.js: "usage-limit", "timeout"…) and the English sentence as the fallback. */
+function aiCause(cause, T, english) {
+  if (!cause || typeof cause.code !== "string" || !/^[a-z][a-z-]*$/.test(cause.code)) return english;
+  var k = "cause." + cause.code, v = T(k, cause.params || {});
+  return v && v !== k ? v : (english || cause.plain || "");
+}
+
 /** The current job, as HTML. `providerLabel` names the AI. `T` defaults to the page's language. */
 function aiRenderJob(j, providerLabel, T) {
   T = T || defaultAiT;
@@ -251,7 +259,7 @@ function aiRenderJob(j, providerLabel, T) {
       '<div class="mg-ai__btns"><button type="button" class="bn-btn" data-ai="retry">' + aiEsc(T("ai.retry")) + '</button><button type="button" class="bn-btn" data-ai="cancel">' + aiEsc(T("ai.discard")) + '</button></div>';
   }
   if (j.state === "failed" || j.state === "cancelled") {
-    return title + '<p class="mg-ai__msg mg-ai__msg--bad">' + aiEsc(j.error || T("ai.failedDefault")) + '</p>' +
+    return title + '<p class="mg-ai__msg mg-ai__msg--bad">' + aiEsc(aiCause(j.cause, T, j.error) || T("ai.failedDefault")) + '</p>' +
       '<div class="mg-ai__btns"><button type="button" class="bn-btn" data-ai="retry">' + aiEsc(T("ai.retry")) + '</button><button type="button" class="bn-btn" data-ai="cancel">' + aiEsc(T("ai.discard")) + '</button></div>';
   }
   if (j.state === "proposed") {
@@ -345,7 +353,7 @@ function aiAskForm(noteId, label, providers, current, kind, T) {
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { aiProvLabel: aiProvLabel, aiErrors: aiErrors, aiJobLabel: aiJobLabel,
+  module.exports = { aiCause: aiCause, aiProvLabel: aiProvLabel, aiErrors: aiErrors, aiJobLabel: aiJobLabel,
     aiArchiveGain: aiArchiveGain, aiEsc: aiEsc, aiRenderJob: aiRenderJob, aiRenderHistory: aiRenderHistory, aiRenderProviders: aiRenderProviders,
     aiAskForm: aiAskForm, aiConsent: aiConsent, aiDiff: aiDiff, aiDestination: aiDestination, aiNum: aiNum,
     EN_AI: EN_AI, resolveTextAi: resolveTextAi, defaultAiT: defaultAiT,
@@ -375,7 +383,7 @@ if (typeof module !== "undefined" && module.exports) {
       body: JSON.stringify(body || {}),
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (o) {
-        if (!r.ok) { var e = new Error(o.error || ("HTTP " + r.status)); e.mgStatus = r.status; throw e; }
+        if (!r.ok) { var e = new Error(aiCause(o.cause, T, o.error) || ("HTTP " + r.status)); e.mgStatus = r.status; throw e; }
         mgClearBanner(banner);
         return o;
       });

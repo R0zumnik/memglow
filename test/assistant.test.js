@@ -509,3 +509,39 @@ test("cost panel: the 'Do it with Claude' button exists only when the assistant 
   cost.setAssistant(true);
   try { assert.ok(cost.costRender(c, {}).includes('data-assist="big"')); } finally { cost.setAssistant(false); }
 });
+
+test("assistant (0.7.11): a usage limit is named in plain words, and nothing is asked again before its reset time", async () => {
+  const s = await start({ mode: "limit" });
+  try {
+    await post(s, "propose", { note: "big" });
+    const st = await settle(s);
+    assert.strictEqual(st.job.state, "failed");
+    assert.strictEqual(st.job.cause.code, "usage-limit");
+    assert.strictEqual(st.job.cause.params.time, "4:40pm (UTC)");
+    assert.match(st.job.cause.plain, /usage limit.*4:40pm/);
+    assert.match(st.job.error, /session limit/, "the provider's own sentence stays as the fallback");
+    const again = await post(s, "propose", { note: "big" });
+    assert.strictEqual(again.status, 429, "refused: the limit has not reset");
+    assert.strictEqual(again.json.cause.code, "usage-limit");
+    assert.ok(again.json.retryAt > Date.now());
+    const calls = fs.readFileSync(path.join(s.fakeDir, "calls.log"), "utf8").trim().split("\n").length;
+    assert.strictEqual(calls, 1, "the AI was asked once");
+  } finally { s.server.close(); }
+});
+
+test("assistant (0.7.11): the same note failing the same way 3 times in a row is not asked again for a few hours", async () => {
+  const s = await start({ mode: "timeout" });
+  try {
+    for (let i = 0; i < 3; i++) {
+      const r = await post(s, "propose", { note: "big" });
+      assert.strictEqual(r.status, 200, "attempt " + (i + 1));
+      const st = await settle(s);
+      assert.strictEqual(st.job.state, "failed");
+      assert.strictEqual(st.job.cause.code, "timeout");
+    }
+    const r = await post(s, "propose", { note: "big" });
+    assert.strictEqual(r.status, 429);
+    assert.strictEqual(r.json.cause.code, "repeat-failure");
+    assert.match(r.json.error, /failed 3 times in a row/);
+  } finally { s.server.close(); }
+});

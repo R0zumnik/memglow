@@ -1001,5 +1001,17 @@
   "maint.w.archiveNever": "Ni lue, ni cherchée, ni modifiée depuis le début du comptage, il y a plus de {days} jours.",
   "maint.w.split": "≈{over} jetons au-dessus du seuil de {large} jetons.",
   "maint.w.splitHint": "split_plan propose {parts} partie(s) d’environ {chunk} jetons chacune.",
-  "maint.w.indexTrim": "{n} ligne(s) de l’index pourraient être raccourcies ; chargé à chaque session."
+  "maint.w.indexTrim": "{n} ligne(s) de l’index pourraient être raccourcies ; chargé à chaque session.",
+  "cause.usage-limit": "L’IA a atteint sa limite d’utilisation ; elle sera de nouveau disponible à {time}.",
+  "cause.usage-limit-later": "L’IA a atteint sa limite d’utilisation ou son crédit ; réessayez plus tard.",
+  "cause.auth": "L’IA a refusé la clé ou la connexion : corrigez-la dans les réglages de l’IA.",
+  "cause.timeout": "L’IA a mis trop de temps à répondre.",
+  "cause.unreachable": "L’IA est injoignable (réseau).",
+  "cause.split-too-small": "L’IA n’a rien trouvé à diviser : elle a proposé moins de 2 parties.",
+  "cause.split-lopsided": "Le plan de l’IA laisserait {part} avec {tokens} des {total} jetons de la note (plus de {pct} %) : trop déséquilibré pour être un découpage.",
+  "cause.split-path": "Le chemin du dossier est trop long pour de nouveaux fichiers de parties.",
+  "cause.split-write": "L’écriture des parties a échoué, rien n’a été conservé : {detail}",
+  "cause.split-refused": "memglow a refusé le plan de l’IA {n} passages de suite sur cette note inchangée : {detail}",
+  "cause.ai-failed": "L’IA a échoué : {detail}",
+  "cause.repeat-failure": "Cette demande a déjà échoué {n} fois de suite pour la même raison ; réessayez dans quelques heures, ou quand la note change."
 }

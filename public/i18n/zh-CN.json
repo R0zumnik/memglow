@@ -1001,5 +1001,17 @@
   "maint.w.archiveNever": "自开始统计以来（{days} 天以上）从未被读取、搜索或编辑。",
   "maint.w.split": "超出 {large} token 阈值约 {over} 个 token。",
   "maint.w.splitHint": "split_plan 建议拆成 {parts} 部分，每部分约 {chunk} 个 token。",
-  "maint.w.indexTrim": "可精简 {n} 行索引；每次会话都会加载。"
+  "maint.w.indexTrim": "可精简 {n} 行索引；每次会话都会加载。",
+  "cause.usage-limit": "AI 已达到使用上限；将在 {time} 恢复可用。",
+  "cause.usage-limit-later": "AI 已达到使用上限或额度；请稍后再试。",
+  "cause.auth": "AI 拒绝了密钥或登录：请在 AI 设置中修正。",
+  "cause.timeout": "AI 响应时间过长。",
+  "cause.unreachable": "无法连接到 AI（网络）。",
+  "cause.split-too-small": "AI 没有找到可拆分之处：它提出的部分少于 2 个。",
+  "cause.split-lopsided": "AI 的方案会让 {part} 占去笔记 {total} 个 token 中的 {tokens} 个（超过 {pct}%）：太不均衡，算不上拆分。",
+  "cause.split-path": "文件夹路径过长，无法创建新的部分文件。",
+  "cause.split-write": "写入各部分失败，没有保留任何内容：{detail}",
+  "cause.split-refused": "对这条未改动的笔记，memglow 连续 {n} 次拒绝了 AI 的方案：{detail}",
+  "cause.ai-failed": "AI 失败：{detail}",
+  "cause.repeat-failure": "此请求已因同样的原因连续失败 {n} 次；请几小时后再试，或等笔记更改后再试。"
 }

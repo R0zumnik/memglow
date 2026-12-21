@@ -922,7 +922,7 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
           case "undo": r = assistant.undo(id); break;
           default: r = assistant.cancel(id);
         }
-        if (!r.ok) return json(res, r.code || 400, { error: r.error });
+        if (!r.ok) return json(res, r.code || 400, r.cause ? { error: r.error, cause: r.cause, retryAt: r.retryAt || null } : { error: r.error });
         const out = { ...r }; delete out.ok;
         return json(res, 200, out);
       });

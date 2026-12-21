@@ -1001,5 +1001,17 @@
   "maint.w.archiveNever": "Seit Beginn der Zählung vor über {days} Tagen weder gelesen, gesucht noch bearbeitet.",
   "maint.w.split": "≈{over} Token über der Schwelle von {large} Token.",
   "maint.w.splitHint": "split_plan schlägt {parts} Teil(e) von je ≈{chunk} Token vor.",
-  "maint.w.indexTrim": "{n} Indexzeile(n) ließen sich kürzen; wird in jeder Sitzung geladen."
+  "maint.w.indexTrim": "{n} Indexzeile(n) ließen sich kürzen; wird in jeder Sitzung geladen.",
+  "cause.usage-limit": "Die KI hat ihr Nutzungslimit erreicht; ab {time} ist sie wieder verfügbar.",
+  "cause.usage-limit-later": "Die KI hat ihr Nutzungslimit oder Guthaben erreicht; versuchen Sie es später erneut.",
+  "cause.auth": "Die KI hat den Schlüssel oder die Anmeldung abgelehnt: in den KI-Einstellungen korrigieren.",
+  "cause.timeout": "Die KI hat zu lange für die Antwort gebraucht.",
+  "cause.unreachable": "Die KI ist nicht erreichbar (Netzwerk).",
+  "cause.split-too-small": "Die KI fand nichts zum Aufteilen: Sie schlug weniger als 2 Teile vor.",
+  "cause.split-lopsided": "Der Plan der KI ließe {part} mit {tokens} der {total} Token der Notiz (über {pct} %): zu ungleich, um als Aufteilung zu zählen.",
+  "cause.split-path": "Der Ordnerpfad ist für neue Teildateien zu lang.",
+  "cause.split-write": "Das Schreiben der Teile ist fehlgeschlagen, nichts wurde behalten: {detail}",
+  "cause.split-refused": "memglow hat den Plan der KI bei dieser unveränderten Notiz {n} Durchläufe in Folge abgelehnt: {detail}",
+  "cause.ai-failed": "Die KI ist fehlgeschlagen: {detail}",
+  "cause.repeat-failure": "Diese Anfrage ist schon {n}-mal in Folge aus demselben Grund fehlgeschlagen; versuchen Sie es in ein paar Stunden erneut oder wenn sich die Notiz ändert."
 }

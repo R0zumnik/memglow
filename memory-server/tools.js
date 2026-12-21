@@ -774,7 +774,9 @@ function createTools({ store, project = store.project, readOnly = true, startedA
       if (Array.isArray(st2)) for (const x of st2) stuck.push(x);
     }
     const extras = []; // these carry their own commas and colons: set apart with "; "
-    if (stuck.length) extras.push(`${stuck.length} stuck (same failure 3+ scans): ${stuck.slice(0, 3).map((x) => x.note).join(", ")}${stuck.length > 3 ? ", …" : ""}`);
+    if (stuck.length) extras.push(`${stuck.length} stuck (same failure 3+ scans): ${stuck.slice(0, 3).map((x) => x.note + (x.cause && x.cause.plain ? " (" + x.cause.plain + ")" : "")).join("; ")}${stuck.length > 3 ? ", …" : ""}`);
+    const paused = autoSplit && typeof autoSplit.status === "function" ? autoSplit.status().paused : null;
+    if (paused && paused.cause) extras.push(`auto-split paused: ${paused.cause.plain}`);
     if (lastErr) extras.push(`last AI error: ${String(lastErr.message).replace(/\s+/g, " ").slice(0, 120)}`);
     const all = (parts.length ? [parts.join(", ")] : []).concat(extras);
     return all.length ? `${WATCH_LABEL} ${all.join("; ")}.` : "";

@@ -1001,5 +1001,17 @@
   "maint.w.archiveNever": "Sem leitura, busca ou edição desde o início da contagem, há mais de {days} dias.",
   "maint.w.split": "≈{over} tokens acima do limite de {large} tokens.",
   "maint.w.splitHint": "split_plan sugere {parts} parte(s) de ≈{chunk} tokens cada.",
-  "maint.w.indexTrim": "{n} linha(s) do índice poderiam ser encurtadas; carregado em toda sessão."
+  "maint.w.indexTrim": "{n} linha(s) do índice poderiam ser encurtadas; carregado em toda sessão.",
+  "cause.usage-limit": "A IA atingiu o limite de uso; ficará disponível de novo às {time}.",
+  "cause.usage-limit-later": "A IA atingiu o limite de uso ou o crédito; tente novamente mais tarde.",
+  "cause.auth": "A IA recusou a chave ou o login: corrija nas configurações da IA.",
+  "cause.timeout": "A IA demorou demais para responder.",
+  "cause.unreachable": "Não foi possível alcançar a IA (rede).",
+  "cause.split-too-small": "A IA não achou o que dividir: propôs menos de 2 partes.",
+  "cause.split-lopsided": "O plano da IA deixaria {part} com {tokens} dos {total} tokens da nota (mais de {pct}%): desequilibrado demais para ser uma divisão.",
+  "cause.split-path": "O caminho da pasta é longo demais para novos arquivos de partes.",
+  "cause.split-write": "A gravação das partes falhou, nada foi mantido: {detail}",
+  "cause.split-refused": "o memglow recusou o plano da IA {n} varreduras seguidas nesta nota sem alterações: {detail}",
+  "cause.ai-failed": "A IA falhou: {detail}",
+  "cause.repeat-failure": "Este pedido já falhou {n} vezes seguidas pelo mesmo motivo; tente em algumas horas ou quando a nota mudar."
 }

@@ -430,3 +430,67 @@ test("resolveSectionRefs: section ids and masked headings map to the real headin
   assert.deepStrictEqual(out.parts[0].sections, ["Fix token sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "Third"]);
   assert.deepStrictEqual(out.parts[1].sections, ["Fix token sk-ant-api03-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "Plain one", "Unknown"]);
 });
+
+test("worker (0.7.11): a usage limit pauses every attempt until its reset time, then asks again", async () => {
+  const { srv, cleanup } = makeSrv({ "memory/a.md": bigNote(), "memory/b.md": bigNote("b") }, {});
+  try {
+    let now = Date.parse("2026-12-19T16:29:00Z");
+    let aiCalls = 0, limited = true;
+    const w = auto.createAutoSplitWorker({
+      store: srv.store, writer: srv.writer, now: () => now,
+      config: { enabled: true, thresholdTokens: 200, idleMinutes: 0, provider: "anthropic", apiKeyEnv: "FAKE" }, env: { FAKE: "k" },
+      aiRun: async () => { aiCalls++; return limited ? { ok: false, error: "You've hit your session limit · resets 4:40pm (UTC)" } : { ok: true, text: JSON.stringify({ parts: TWO_PARTS }) }; },
+    });
+    w.noteWritten(["memory/a.md", "memory/b.md"]);
+    await w.tick();
+    assert.strictEqual(aiCalls, 1, "one call, no retry, no second note hammered");
+    const st = w.status();
+    assert.strictEqual(st.paused.cause.code, "usage-limit");
+    assert.match(st.paused.cause.plain, /usage limit.*4:40pm \(UTC\)/);
+    assert.strictEqual(w.pendingCount(), 2, "both notes stay queued, untouched");
+    assert.deepStrictEqual(st.stuck, [], "a limit is not the note's fault");
+    now += 5 * 60000; // 16:34 — still before the reset
+    await w.tick(); await w.tick();
+    assert.strictEqual(aiCalls, 1, "nothing is asked before the reset time");
+    now = Date.parse("2026-12-19T16:45:00Z");
+    limited = false;
+    await w.tick();
+    assert.strictEqual(aiCalls, 2, "after the reset time it asks again");
+    assert.strictEqual(w.status().paused, null);
+  } finally { cleanup(); }
+});
+
+test("worker (0.7.11): the same AI failure on the same text backs off 1, 3 then 7 days; an edit starts afresh", async () => {
+  const { srv, cleanup } = makeSrv({ "memory/a.md": bigNote() }, {});
+  try {
+    const DAY = 86400000;
+    const t0 = Date.parse("2026-12-01T07:00:00Z");
+    let now = t0;
+    let aiCalls = 0;
+    const dataDir = tmp("memglow-auto-split-data-");
+    const w = auto.createAutoSplitWorker({
+      store: srv.store, writer: srv.writer, now: () => now, dataDir,
+      config: { enabled: true, thresholdTokens: 200, idleMinutes: 0, provider: "anthropic", apiKeyEnv: "FAKE" }, env: { FAKE: "k" },
+      aiRun: async () => { aiCalls++; return { ok: false, error: "the AI took too long: timed out after 120 s" }; },
+    });
+    const at = async (ms) => { now = t0 + ms; await w.runScan(); await w.tick(); return aiCalls; };
+    assert.strictEqual(await at(0), 2, "first failure: the usual two tries");
+    assert.strictEqual(await at(12 * 3600000), 2, "12 h later: still backing off");
+    assert.strictEqual(await at(1 * DAY), 4, "after 1 day: asks again");
+    assert.strictEqual(await at(3 * DAY), 4, "second identical failure: 3 days, not daily");
+    assert.strictEqual(await at(4 * DAY), 6, "after the 3 days: asks again");
+    assert.strictEqual(await at(10 * DAY), 6, "third identical failure: 7 days");
+    assert.strictEqual(await at(11 * DAY), 8, "after the 7 days: asks again");
+    const st = w.status();
+    assert.strictEqual(st.stuck.length, 1, "surfaced as stuck");
+    assert.strictEqual(st.stuck[0].cause.code, "timeout");
+    assert.match(st.stuck[0].cause.plain, /too long/);
+    assert.ok(w.recentEvents().some((e) => /Next try in 3 day/.test(e.detail)), "the log says when it will try again");
+    // An edit changes the text: a fresh start.
+    const f = path.join(srv.store.root, "memory/a.md");
+    fs.writeFileSync(f, bigNote("edited"));
+    const mt = new Date(now + 1000); fs.utimesSync(f, mt, mt);
+    srv.store.refreshNote && srv.store.refreshNote("memory/a.md");
+    assert.strictEqual(await at(11 * DAY + 60000), 10, "an edited note is asked again at once");
+  } finally { cleanup(); }
+});

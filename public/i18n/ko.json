@@ -1001,5 +1001,17 @@
   "maint.w.archiveNever": "自开始计数（{days} 天以上前）以来未被读取、搜索或编辑。",
   "maint.w.split": "임계값 {large} 토큰을 ≈{over} 토큰 초과했습니다.",
   "maint.w.splitHint": "split_plan은 각각 ≈{chunk} 토큰의 {parts}개 파트를 제안합니다.",
-  "maint.w.indexTrim": "색인 {n}줄을 줄일 수 있습니다. 매 세션마다 로드됩니다."
+  "maint.w.indexTrim": "색인 {n}줄을 줄일 수 있습니다. 매 세션마다 로드됩니다.",
+  "cause.usage-limit": "AI가 사용 한도에 도달했습니다. {time}에 다시 사용할 수 있습니다.",
+  "cause.usage-limit-later": "AI가 사용 한도 또는 크레딧에 도달했습니다. 나중에 다시 시도하세요.",
+  "cause.auth": "AI가 키 또는 로그인을 거부했습니다. AI 설정에서 고치세요.",
+  "cause.timeout": "AI가 응답하는 데 너무 오래 걸렸습니다.",
+  "cause.unreachable": "AI에 연결할 수 없습니다(네트워크).",
+  "cause.split-too-small": "AI가 나눌 곳을 찾지 못했습니다(제안한 파트가 2개 미만).",
+  "cause.split-lopsided": "AI의 계획대로면 {part}이(가) 노트의 {total} 토큰 중 {tokens}을(를) 차지합니다({pct}% 초과). 너무 치우쳐 분할로 보기 어렵습니다.",
+  "cause.split-path": "폴더 경로가 너무 길어 새 파트 파일을 만들 수 없습니다.",
+  "cause.split-write": "파트 쓰기에 실패했으며 아무것도 남지 않았습니다: {detail}",
+  "cause.split-refused": "변경되지 않은 이 노트에서 memglow가 AI의 계획을 {n}번 연속 거부했습니다: {detail}",
+  "cause.ai-failed": "AI가 실패했습니다: {detail}",
+  "cause.repeat-failure": "이 요청은 같은 이유로 이미 {n}번 연속 실패했습니다. 몇 시간 뒤나 노트가 바뀔 때 다시 시도하세요."
 }

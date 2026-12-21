@@ -740,3 +740,33 @@ test("maintenance items: title and reason follow the page language; en identical
   assert.strictEqual(costPage.costMaintText({ title: "T", why: "W" }, "t", T(loadLang("fr"))), "T", "no code: English");
   assert.strictEqual(typeof M.computeMaintenance, "function");
 });
+
+test("failure causes: every code is translated in 8 languages and reaches the page as its own sentence", () => {
+  const fc = require("../lib/failure-cause");
+  const en = loadLang("en");
+  const T = (dict) => (k, p) => i18n.resolveText(dict, k, p, "en");
+  for (const [code, text] of Object.entries(fc.TEMPLATES)) {
+    for (const lang of LANGS) {
+      const v = loadLang(lang)["cause." + code];
+      assert.ok(typeof v === "string" && v.length, `${lang}: cause.${code}`);
+      if (lang !== "en") assert.notStrictEqual(v, text, `${lang}: cause.${code} still English`);
+    }
+    assert.strictEqual(en["cause." + code], text);
+  }
+  const now = Date.parse("2026-12-19T16:29:00Z");
+  const c = fc.classify("You've hit your session limit · resets 4:40pm (UTC)", now);
+  assert.strictEqual(c.code, "usage-limit");
+  assert.strictEqual(c.until, Date.parse("2026-12-19T16:41:00Z"));
+  assert.strictEqual(aiPage.aiCause(c, T(en), "x"), c.plain, "en identical to the server's plain sentence");
+  assert.match(aiPage.aiCause(c, T(loadLang("fr")), "x"), /limite d’utilisation.*4:40pm \(UTC\)/);
+  assert.strictEqual(aiPage.aiCause(null, T(loadLang("fr")), "raw"), "raw");
+  assert.strictEqual(fc.classify("part a-b would still hold 4505 of the note's 5009 tokens (over 80%)").code, "split-lopsided");
+  assert.strictEqual(fc.classify("cannot split: the AI proposed fewer than 2 parts").code, "split-too-small");
+  // Tomorrow when the time has passed today; another zone through Intl.
+  assert.strictEqual(fc.resetTime("resets 9am (UTC)", now), Date.parse("2026-12-20T09:01:00Z"));
+  assert.strictEqual(fc.resetTime("resets 7pm (Europe/Paris)", now), Date.parse("2026-12-19T18:01:00Z"));
+  // A failed job is worded in the page language.
+  const html = aiPage.aiRenderJob({ id: "j", kind: "split", state: "failed", note: { id: "n", label: "N" }, error: "raw english", cause: c }, "x", T(loadLang("fr")));
+  assert.match(html, /limite d’utilisation/);
+  assert.doesNotMatch(html, /raw english/);
+});

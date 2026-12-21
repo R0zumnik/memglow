@@ -23,6 +23,8 @@ process.stdin.on("end", () => {
   fs.appendFileSync(path.join(dir, "calls.log"), JSON.stringify({ argv: process.argv.slice(2), stdin: input, cwd: process.cwd() }) + "\n");
   const out = (o) => process.stdout.write(JSON.stringify(o) + "\n");
   if (mode === "fail") { process.stderr.write("Not logged in\n"); process.exit(1); }
+  if (mode === "limit") { out({ type: "result", subtype: "success", is_error: true, result: "You've hit your session limit · resets 4:40pm (UTC)" }); return; }
+  if (mode === "timeout") { out({ type: "result", subtype: "success", is_error: true, result: "the request timed out after 120 s" }); return; }
   if (mode === "slow") { setTimeout(() => {}, 60000); return; }
   // Regroup requests (lib/assistant/regroup.js): modes regroup-theme, regroup-foreign, regroup-move.
   if (/^Regroup these notes/m.test(input)) {

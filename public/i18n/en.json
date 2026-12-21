@@ -1002,5 +1002,17 @@
   "maint.w.archiveNever": "Not read, searched or edited since counting began, {days}+ days ago.",
   "maint.w.split": "≈{over} tokens over the {large}-token threshold.",
   "maint.w.splitHint": "split_plan suggests {parts} part(s) of ≈{chunk} tokens each.",
-  "maint.w.indexTrim": "{n} index line(s) could be shortened; loaded at every session."
+  "maint.w.indexTrim": "{n} index line(s) could be shortened; loaded at every session.",
+  "cause.usage-limit": "The AI has reached its usage limit; it can be used again at {time}.",
+  "cause.usage-limit-later": "The AI has reached its usage limit or credit; try again later.",
+  "cause.auth": "The AI refused the key or sign-in: fix it in the AI settings.",
+  "cause.timeout": "The AI took too long to answer.",
+  "cause.unreachable": "The AI could not be reached (network).",
+  "cause.split-too-small": "The AI found nothing to divide: it proposed fewer than 2 parts.",
+  "cause.split-lopsided": "The AI's plan would leave {part} holding {tokens} of the note's {total} tokens (over {pct}%): too lopsided to count as a split.",
+  "cause.split-path": "The folder path is too long for new part files.",
+  "cause.split-write": "Writing the parts failed, nothing was kept: {detail}",
+  "cause.split-refused": "memglow refused the AI's plan {n} scans in a row on this unchanged note: {detail}",
+  "cause.ai-failed": "The AI failed: {detail}",
+  "cause.repeat-failure": "This request already failed {n} times in a row for the same reason; try again in a few hours, or when the note changes."
 }
