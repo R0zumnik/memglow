@@ -637,3 +637,37 @@ test("assistant page: a refusal with a code, the regroup label and the provider 
   assert.strictEqual(ai.aiProvLabel({ id: "claude-code", label: "Claude Code subscription (no API key)" }, T), "Abonnement Claude Code");
   assert.strictEqual(ai.aiProvLabel({ id: "custom", label: "My model" }, T), "My model");
 });
+
+test("memglow-mcp: organisation_suggestions applies the viewer's void and refused filters (same ids as /api/cost)", async () => {
+  const { createRpc, createContext } = require("../mcp-server/memglow-mcp");
+  const mcpIds = (mem, data) => {
+    const out = [];
+    const handle = createRpc((s) => out.push(JSON.parse(s)));
+    const ctx = createContext({ MEMORY_DIR: mem, MEMGLOW_DATA_DIR: data }, os.tmpdir());
+    handle(ctx, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "organisation_suggestions", arguments: {} } });
+    const res = out.pop().result;
+    return JSON.parse(res.content[0].text.match(/```json\n([\s\S]*)\n```/)[1]).suggestions.map((x) => x.id);
+  };
+  // 1. Untouched: the tool offers the kafka regroup.
+  const mem = orgMemory(), data = tmp("memglow-org-mcp-data-");
+  const first = mcpIds(mem, data);
+  assert.strictEqual(first.length, 1);
+  // 2. Refused as "nothing to change" (organisation-refused.json): not offered again.
+  organise.createRefusedStore({ dir: data }).add(first[0]);
+  assert.deepStrictEqual(mcpIds(mem, data), []);
+  // 3. Void: every note to move already carries the target sub-theme on disk → no suggestion, as in the viewer.
+  const mem2 = orgMemory(), data2 = tmp("memglow-org-mcp-data-");
+  const srv = await start({ dir: mem2 });
+  try {
+    const org = (await req(srv.port, "/api/cost")).json.organisation;
+    assert.strictEqual(org.length, 1);
+    for (const id of org[0].move) {
+      const rel = Object.keys(snapshot(mem2)).find((k) => path.basename(k) === id + ".md");
+      const f = path.join(mem2, rel), before = fs.readFileSync(f, "utf8"), st = fs.statSync(f);
+      fs.writeFileSync(f, regroup.setSubtheme(before, org[0].target));
+      fs.utimesSync(f, st.atime, st.mtime);
+    }
+    assert.deepStrictEqual((await req(srv.port, "/api/cost")).json.organisation.map((x) => x.id), []);
+    assert.deepStrictEqual(mcpIds(mem2, data2), [], "the MCP tool agrees with the viewer");
+  } finally { await new Promise((ok) => srv.server.close(ok)); }
+});

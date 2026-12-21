@@ -47,6 +47,7 @@ const { estimateTokens, sectionsOf, packSections, dayOf, daysBefore, WINDOW_DAYS
 const splitEngine = require("../lib/split-engine");
 const { rankRelated } = require("../lib/related");
 const organise = require("../lib/organise");
+const regroupLib = require("../lib/assistant/regroup");
 const hubSpoke = require("../lib/hub-spoke");
 const { readZones } = require("../lib/zones");
 const { measureFiles, alwaysLoadedCost, prefixHash, createPrefixHistory, PREFIX_TIP_THRESHOLD } = require("../lib/always-loaded");
@@ -375,7 +376,18 @@ function toolOrganisation(ctx, args) {
   const subthemeName = (x) => (typeof labels[x] === "string" ? String(labels[x]).slice(0, 40) : x);
   const max = clampInt(args.limit, organise.MAX_SUGGESTIONS, 1, organise.MAX_SUGGESTIONS);
   const protectedNames = zones.protected.map(themeName);
-  const list = organise.suggest({ notes: g.nodes, links: g.links, themeName, subthemeName, max }).map((x) => ({
+  // The same filter as the viewer (organise.live): a note whose file already carries the target
+  // sub-theme is not "to move", a suggestion with nothing left is dropped, and one the validator
+  // already refused ("nothing to change", organisation-refused.json) is not offered again.
+  const alreadyThere = (id, target) => {
+    const rel = ctx.memory.fileOf(id);
+    if (!rel) return false;
+    const text = fs.readFileSync(path.join(ctx.config.memoryDir, rel), "utf8");
+    return regroupLib.setSubtheme(text, target) === text;
+  };
+  const refused = organise.createRefusedStore({ dir: ctx.config.dataDir });
+  const live = organise.live(organise.suggest({ notes: g.nodes, links: g.links, themeName, subthemeName, max: organise.MAX_SUGGESTIONS }), { refused, alreadyThere });
+  const list = live.slice(0, max).map((x) => ({
     id: x.id, kind: x.kind, message: x.message, theme: x.theme, topic: x.topic, target: x.target, subthemes: x.subthemes,
     notes: x.notes, move: x.move, score: x.score, reasons: x.reasons,
     copyPrompt: organise.regroupPrompt(x, { themeName, subthemeName, protectedNames }),

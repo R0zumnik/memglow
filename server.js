@@ -389,8 +389,8 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
       const text = fs.readFileSync(path.join(config.memoryDir, rel), "utf8");
       return regroupLib.setSubtheme(text, target) === text;
     };
-    const kept = list.filter((x) => !organisationRefused.has(x.id)).map((x) => organise.prune(x, alreadyThere)).filter(Boolean);
-    return kept.length === list.length && kept.every((x, i) => x === list[i]) ? c : { ...c, organisation: kept };
+    const kept = organise.live(list, { refused: organisationRefused, alreadyThere });
+    return kept === list ? c : { ...c, organisation: kept };
   }
   function computeCostNow(notes) {
     const opts = { since: counters.since(), largeNoteTokens: config.largeNoteTokens, chunkTokens: config.splitChunkTokens };
