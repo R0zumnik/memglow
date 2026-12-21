@@ -716,7 +716,7 @@ if (typeof module !== "undefined" && module.exports) {
   title.setAttribute("tabindex", "-1");
   card.insertBefore(bar, card.firstChild);
   card.insertBefore(sheet, title);
-  [title, desc, meta, jump, changed, tabs, toc, body, diffView, end].forEach(function (e) { sheet.appendChild(e); });
+  [meta, title, desc, jump, changed, tabs, toc, body, diffView, end].forEach(function (e) { sheet.appendChild(e); });
   // A whole note is not something to read aloud each time it opens: the focus goes to its title instead.
   card.setAttribute("aria-live", "off");
   card.setAttribute("aria-labelledby", "mem-p-titre");
@@ -752,7 +752,7 @@ if (typeof module !== "undefined" && module.exports) {
     b.appendChild(el("i", "note-row__dot")).setAttribute("aria-hidden", "true");
     var txt = b.appendChild(el("span", "note-row__text"));
     txt.appendChild(el("span", "note-row__name", short || labelOf(id)));
-    if (n && n.description) txt.appendChild(el("span", "note-row__desc", n.description));
+    if (n && n.description) { txt.appendChild(el("span", "note-row__desc", n.description)); b.setAttribute("title", n.description); }
     if (n && typeof n.mtime === "number") b.appendChild(el("span", "note-row__when", ago(n.mtime)));
     return b;
   }

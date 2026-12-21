@@ -122,6 +122,11 @@ var EN_CONTROL = {
   "panel.verdictOkText": "Nothing was deleted. Next pass {when}.",
   "panel.verdictOkTextNoNext": "Nothing was deleted.",
   "panel.verdictOkLink": { one: "{n} thing to look at when you like", other: "{n} things to look at when you like" },
+  "panel.ctaReview": { one: "Review the {n} suggestion", other: "Review the {n} suggestions" },
+  "panel.ctaKeep": "Or leave it all: nothing changes.",
+  "panel.figReview": "to review",
+  "panel.figErrors": "errors",
+  "panel.figTidied": "tidied (7 d)",
   "panel.verdictNeedsText": { one: "{n} worker is paused. Nothing in your memory was changed.", other: "{n} workers are paused. Nothing in your memory was changed." },
   "panel.verdictNeedsLink": "Check the AI provider",
   "panel.verdictSetupText": "Your memory is safe as it is. Turn the workers on in the memory server and memglow tidies it at night.",
@@ -1065,6 +1070,12 @@ function controlRenderSky(m, T, lang, story) {
  * The top of the page: is everything fine (one word), the date, the sentence, what follows from
  * it in one line, and the doors — what waits for a decision, the last pass, the AI calls made.
  */
+/** Three figures under the conclusion: what waits for you, what went wrong, what was tidied. */
+function controlFigures(m, story, T, lang) {
+  var f = function (n, key, cls) { return '<li class="fig' + (cls ? " fig--" + cls : "") + '"><b>' + cEsc(cNum(n, lang)) + '</b><span>' + cEsc(T(key)) + '</span></li>'; };
+  return '<ul class="figs">' + f(m.review, "panel.figReview", m.review ? "warn" : "") + f(story.counts.errors || 0, "panel.figErrors", story.counts.errors ? "crit" : "") + f(m.tidied || 0, "panel.figTidied") + '</ul>';
+}
+
 function controlRenderHead(m, T, lang, story) {
   T = T || defaultControlT;
   story = story || controlStory(m);
@@ -1090,14 +1101,19 @@ function controlRenderHead(m, T, lang, story) {
     title = controlStorySentence(m, T, lang, story);
     lede = m.nextPass != null ? T("panel.verdictOkText", { when: cWhen(m.nextPass, m.now, lang) }) : T("panel.verdictOkTextNoNext");
   }
-  if (m.up && m.review) door("#issues", T("panel.verdictOkLink", { n: m.review }), "warn");
+  var cta = "";
+  if (m.up && m.review) {
+    if (m.kind === "ok") cta = '<a class="cta" href="#issues">' + cEsc(T("panel.ctaReview", { n: m.review })) + '</a><p class="cta__keep">' + cEsc(T("panel.ctaKeep")) + '</p>';
+    else door("#issues", T("panel.verdictOkLink", { n: m.review }), "warn");
+  }
   if (m.kind === "ok" || m.kind === "needs") {
     if (m.lastPass != null) facts.push(T("panel.storyLastPass", { when: cWhen(m.lastPass, m.now, lang) }));
     if (story.counts.ai) facts.push(T("panel.storyAi", { n: story.counts.ai }));
     if (story.counts.errors) facts.push(T("panel.storyErrors", { n: story.counts.errors }));
   }
   return '<p class="lead__eyebrow">' + state + '<span class="lead__date">' + cEsc(cLongDay(m.now, lang)) + '</span></p>' +
-    '<h1 id="heroTitle">' + title + '</h1><p class="lead__lede">' + cEsc(lede) + '</p>' +
+    '<h1 id="heroTitle">' + title + '</h1><p class="lead__lede">' + cEsc(lede) + '</p>' + cta +
+    (m.kind === "ok" || m.kind === "needs" ? controlFigures(m, story, T, lang) : "") +
     (doors.length || facts.length ? '<p class="lead__meta">' + doors.join("") + facts.map(function (f) { return '<span class="lead__fact">' + cEsc(f) + '</span>'; }).join("") + '</p>' : "");
 }
 
