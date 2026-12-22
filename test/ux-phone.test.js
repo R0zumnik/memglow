@@ -20,25 +20,54 @@ function rule(selector) {
   return css.slice(i, css.indexOf("}", i));
 }
 
-test("phone: the thumb bar has the five destinations, in the order of the design, Night Shift a real link", () => {
-  assert.deepStrictEqual(phone.PHONE_TABS.map((t) => t.id), ["memory", "today", "search", "night", "settings"]);
-  assert.strictEqual(phone.PHONE_TABS.filter((t) => t.href).length, 1);
-  assert.strictEqual(phone.PHONE_TABS[3].href, "/panel");
+test("phone: the thumb bar has four destinations whose names fit; Night Shift is a real link in Settings", () => {
+  assert.deepStrictEqual(phone.PHONE_TABS.map((t) => t.id), ["memory", "today", "search", "settings"]);
+  assert.strictEqual(phone.PHONE_TABS.filter((t) => t.href).length, 0);
+  assert.deepStrictEqual(phone.PHONE_NIGHT, { key: "phone.night", href: "/panel" });
   for (const t of phone.PHONE_TABS) assert.ok(phone.PHONE_EN[t.key], "an English name for " + t.id);
+  assert.match(css, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/, "four columns");
+  assert.match(js, /group\.appendChild\(nightLink\("mem-options__lien ph-night"\)\)/, "its row is added to the memory's own settings");
+  assert.match(js, /if \(!nightInSettings\) more\.appendChild\(nightLink\(/, "or, without that group, at the foot of the open sheet");
+  // The second tab says what its sheet tells: the last 24 hours.
+  assert.strictEqual(phone.PHONE_TABS[1].key, "home.tab24");
+});
+
+test("my groups: what a row says under the group's name", () => {
+  assert.deepStrictEqual(phone.phoneGroupLine({ notes: 58, day: 3, shown: true }, true, false), [{ key: "groups.notes", n: 58 }, { key: "groups.day", n: 3 }]);
+  assert.deepStrictEqual(phone.phoneGroupLine({ notes: 71, day: 0, shown: true }, true, false), [{ key: "groups.notes", n: 71 }], "a quiet day is not said");
+  assert.deepStrictEqual(phone.phoneGroupLine({ notes: 8, day: 0, shown: true }, false, true), [{ key: "groups.notes", n: 8 }, { key: "groups.alone" }]);
+  assert.deepStrictEqual(phone.phoneGroupLine({ notes: 8, day: 1, shown: false }, false, false), [{ key: "groups.notes", n: 8 }, { key: "groups.day", n: 1 }, { key: "groups.hidden" }]);
+  // The legend is one line of chips on a phone; the old chip and its typed arrow are gone.
+  assert.match(css, /\.mg-phone \.mem-legende-dd > summary \{ display: none; \}/);
+  assert.match(rule(".mg-phone .mem-legende-dd[open] > .mem-legende, .mg-phone .mem-stage--clair .mem-legende-dd[open] > .mem-legende"), /flex-wrap: nowrap;[\s\S]*overflow-x: auto/);
+  assert.ok(!read("public/app.css").includes('content: "▸"'), "no glyph a phone's font may lack");
+  // The sheet: a dialog with a name, closed by Escape, the scrim, its cross and the back gesture.
+  assert.match(js, /setAttribute\("role", "dialog"\)/);
+  assert.match(js, /layerOpened\("groups", function \(\) \{ setGroups\(false, true\); \}\)/);
+  assert.match(rule(".ph-groups__row"), /min-height: 62px/);
+  assert.match(rule(".ph-groups__more"), /width: 48px; height: 48px/);
 });
 
 test("phone: the words are in the eight languages, after the anchor key, and the fallback is en.json's", () => {
   const en = JSON.parse(read("public/i18n/en.json"));
-  for (const k of Object.keys(phone.PHONE_EN)) assert.strictEqual(phone.PHONE_EN[k], en[k], k);
+  for (const k of Object.keys(phone.PHONE_EN)) assert.deepStrictEqual(phone.PHONE_EN[k], en[k], k);
   const mine = Object.keys(en).filter((k) => k.startsWith("phone."));
   assert.deepStrictEqual(mine, ["phone.nav", "phone.memory", "phone.today", "phone.search", "phone.night", "phone.below"]);
+  const added = Object.keys(en).filter((k) => k.startsWith("home.") || k.startsWith("groups."));
+  assert.ok(added.length >= 18);
   for (const l of LANGS) {
     const raw = read("public/i18n/" + l + ".json"), d = JSON.parse(raw);
     for (const k of mine) assert.ok(typeof d[k] === "string" && d[k].trim(), l + " " + k);
     assert.ok(raw.indexOf('"phone.nav"') > raw.indexOf('"settings.close"') && raw.indexOf('"phone.nav"') < raw.indexOf('"settings.close"') + 80, l + ": the phone's keys come directly after settings.close");
     assert.strictEqual(d["phone.night"], "Night Shift", l + ": a product name is never translated");
     // A tab's name fits under its icon: one short word (or the product's two).
-    for (const k of ["phone.memory", "phone.today", "phone.search"]) assert.ok(Array.from(d[k]).length <= 11, l + " " + k + " is too long for a tab: " + d[k]);
+    for (const k of ["phone.memory", "home.tab24", "phone.search", "settings.summary"]) assert.ok(Array.from(d[k]).length <= 13, l + " " + k + " is too long for a tab: " + d[k]);
+    // The home's and the groups' words: every language, the same placeholders and plural shapes as English.
+    for (const k of added) {
+      assert.strictEqual(typeof d[k], typeof en[k], l + " " + k);
+      const flat = (v) => (typeof v === "string" ? v : v.one + " " + v.other);
+      assert.deepStrictEqual([...new Set(flat(d[k]).match(/\{\w+\}/g) || [])].sort(), [...new Set(flat(en[k]).match(/\{\w+\}/g) || [])].sort(), l + " " + k);
+    }
   }
 });
 
@@ -140,7 +169,8 @@ test("phone: one media query for the three files, and the script-dependent rules
 test("phone: the sheet has two stops, follows the finger without a transition, and every move is under 300 ms", () => {
   const d = /--ph-d: (\d+)ms/.exec(css);
   assert.ok(d && +d[1] <= 300, "--ph-d");
-  assert.match(css, /--ph-peek: 88px/);
+  assert.match(css, /--ph-peek: 190px/, "the strip: the day's sentence and its two newest notes");
+  assert.match(css, /\.mg-shell\.mg-day-quiet \{ --ph-peek: 104px; \}/, "a quiet day: the sentence alone");
   const dock = rule(".mg-phone .mg-dock");
   assert.match(dock, /position: fixed/);
   assert.match(dock, /transform: translate3d\(0, var\(--ph-y, calc\(100% - var\(--ph-peek\) - var\(--ph-tab\) - var\(--ph-safe-b\)\)\), 0\)/);
@@ -183,9 +213,13 @@ test("phone: a still version under reduced motion, and the phone's layers in one
 
 test("phone: only its own mount is built, nothing of a note reaches innerHTML, and no stars", () => {
   assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(js));
-  // Every element made here goes into #mg-phone (the scrim, the bar, the row of what lies further down).
+  // Every element made here goes into #mg-phone (the scrim, the bar, the row of what lies further down,
+  // the "My groups" sheet and its rows) — but one: the Night Shift row, a link added to the
+  // memory's own settings of the stage's sheet ("group").
   const appended = Array.from(js.matchAll(/(\w+)\.appendChild\((\w+)\)/g)).map((m) => m[1]);
-  for (const parent of appended) assert.ok(["mount", "bar", "more", "b", "s", "a"].includes(parent), "appends into " + parent);
+  const own = ["mount", "bar", "more", "b", "s", "a", "d", "head", "name", "txt", "row", "li", "fi", "sub", "list"];
+  for (const parent of appended) assert.ok(own.includes(parent), "appends into " + parent);
+  assert.strictEqual((js.match(/group\.appendChild\(/g) || []).length, 1);
   assert.ok(!/getElementById\("mg-(?:today|pulse|live)/.test(js), "the live area's mounts are not touched");
   for (const f of [js, css]) assert.ok(!/\bstar(s|field|ry)?\b|étoile/i.test(f));
 });

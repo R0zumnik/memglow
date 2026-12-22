@@ -1,6 +1,6 @@
 "use strict";
 // Phone layout (public/app.css COMPACT and DENSITY blocks, public/app.js setupSheet /
-// setupLegendFold / setupSearchFold): the open/close logic in a small simulated DOM, the query
+// setupSearchFold): the open/close logic in a small simulated DOM, the query
 // shared by the CSS and the script, the markup of public/index.html, and "nothing changes above
 // 640 px" (every phone-only part hidden outside the media queries).
 const test = require("node:test");
@@ -110,27 +110,26 @@ test("mobile: Settings sheet — focus in, close by button, background, swipe, c
   assert.strictEqual(app.setupSheet({ details: null }), null);
 });
 
-test("mobile: legend chip — open on a computer, folded the first time on a phone, then remembered", () => {
-  const store = {};
-  const { d } = details();
-  let phone = false;
-  const apply = app.setupLegendFold({ details: d, compact: () => phone, read: (k) => store[k] || null, write: (k, v) => { store[k] = v; } });
-  assert.strictEqual(d.open, true, "computer: always unfolded");
-  phone = true; apply();
-  assert.strictEqual(d.open, false, "phone, first time: folded");
-  d.open = true;
-  assert.strictEqual(store["memglow.legendOpen"], "1", "viewer's choice saved in this browser");
-  apply();
-  assert.strictEqual(d.open, true, "resize on the phone: the choice is kept");
-  phone = false; apply();
-  assert.strictEqual(d.open, true);
-  d.open = false; apply();
-  assert.strictEqual(d.open, true, "back on a computer: unfolded again, whatever happened on the phone");
-  // A new page on the phone: the saved choice wins over "folded".
-  const again = details();
-  phone = true;
-  app.setupLegendFold({ details: again.d, compact: () => phone, read: (k) => store[k] || null, write() {} });
-  assert.strictEqual(again.d.open, true);
+test("my groups: a tap shows one group alone, a second tap shows all; a computer hides or shows one", () => {
+  const order = ["family", "work", "home"];
+  assert.deepStrictEqual(app.masquesIsoles({}, order, "home"), { family: true, work: true, other: true }, "the notes in no group go with the others");
+  assert.deepStrictEqual(app.masquesIsoles({ family: true, work: true, other: true }, order, "home"), {}, "again on the only one shown: everything");
+  assert.deepStrictEqual(app.masquesIsoles({ family: true, work: true, other: true }, order, "work"), { family: true, home: true, other: true }, "another one: that one alone");
+  assert.deepStrictEqual(app.masquesIsoles({ work: true }, order, "home"), { family: true, work: true, other: true });
+  assert.deepStrictEqual(app.masquesIsoles({}, order, "nope"), {}, "an unknown group hides nothing");
+  assert.deepStrictEqual(app.masquesBascule({}, order, "work"), { work: true });
+  assert.deepStrictEqual(app.masquesBascule({ work: true }, order, "work"), {});
+  assert.deepStrictEqual(app.masquesBascule({ family: true, work: true, other: true }, order, "family"), { work: true, other: true });
+  assert.deepStrictEqual(app.masquesBascule({ work: true, other: true }, order, "work"), {}, "every group shown again: nothing stays hidden without a chip to bring it back");
+  const NOW = 1e12, DAY = 864e5;
+  const nodes = [
+    { id: "a", theme: "family", subtheme: "household", mtime: NOW - 1000 }, { id: "b", theme: "family", subtheme: "household", mtime: NOW - 2 * DAY },
+    { id: "c", theme: "family", subtheme: "", mtime: NOW - 5 }, { id: "d", theme: "home", subtheme: "heating" }, { id: "e", theme: "other" }, { id: "i", theme: "index" },
+  ];
+  assert.deepStrictEqual(app.compterGroupes(nodes, order, NOW, DAY), {
+    family: { notes: 3, jour: 2, sous: { household: 2, general: 1 } }, work: { notes: 0, jour: 0, sous: {} }, home: { notes: 1, jour: 0, sous: { heating: 1 } },
+  });
+  assert.strictEqual(app.setupLegendFold, undefined, "the legend is no longer folded behind a chip");
 });
 
 test("mobile: search behind the magnifier — opens with focus, folds on second tap, Escape, or leaving the field", () => {

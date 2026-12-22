@@ -6,8 +6,10 @@
 :root { --live-mark-h: 7px; --live-ribbon-h: 36px; }
 
 .mg-today__title { margin: 0; font: 700 var(--mg-t-xl)/var(--mg-lh-tight) var(--mg-f-display); letter-spacing: var(--mg-track-display); color: var(--mg-ink); }
-.mg-today__sum { margin: var(--mg-s-1) 0 var(--mg-s-3); color: var(--mg-ink-2); font-size: var(--mg-t-xs); }
-.mg-today__n { color: var(--mg-ink); font: 700 var(--mg-t-sm)/1 var(--mg-f-display); font-variant-numeric: tabular-nums; }
+/* The day in one sentence: what moved, and the newest note by name, in its group's colour. */
+.mg-today__sum { margin: var(--mg-s-2) 0 var(--mg-s-3); color: var(--mg-ink); font-size: var(--mg-t-sm); line-height: 1.4; text-wrap: pretty; }
+.mg-today__n { font-weight: 700; font-variant-numeric: tabular-nums; }
+.mg-today__note { color: var(--th-ink, var(--mg-accent-ink)); font-weight: 650; }
 
 /* ---- The ribbon: the period from left to right, one mark per change in its theme's colour ---- */
 .mg-ribbon { margin: 0 0 var(--mg-s-4); }
@@ -63,6 +65,7 @@
 .mg-today__meta > span:not([hidden]) + .mg-today__who::before { content: "·"; margin: 0 .4em; color: var(--mg-ink-3); font-weight: 400; }
 .mg-today__meta > [hidden] { display: none; }
 .mg-today__when { flex: none; color: var(--mg-ink-3); font-size: var(--mg-t-2xs); font-variant-numeric: tabular-nums; }
+.mg-today__when:empty { display: none; }
 .mg-today__more { color: var(--mg-ink-2); }
 .mg-today__hint { margin: 0; color: var(--mg-ink-3); font-size: var(--mg-t-2xs); line-height: 1.55; }
 

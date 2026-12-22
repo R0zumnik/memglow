@@ -393,27 +393,6 @@ function setupSheet(o) {
   return { isOpen: isOpen, close: close };
 }
 
-/** Legend behind the "Themes" chip: o = { details, compact(), read(k), write(k, v) }.
-    Always unfolded outside the phone layout. On a phone: folded the first time, unless the viewer
-    unfolded it before (key memglow.legendOpen, this browser only); then left as the viewer sets it.
-    → apply(), to call again on resize / orientation change. */
-function setupLegendFold(o) {
-  var d = o && o.details;
-  if (!d || !d.addEventListener) return null;
-  var KEY = "memglow.legendOpen", fait = false;
-  function apply() {
-    if (!o.compact()) { d.open = true; fait = false; return; }
-    if (fait) return;
-    fait = true;
-    d.open = o.read(KEY) === "1";
-  }
-  d.addEventListener("toggle", function() {
-    if (o.compact() && fait) o.write(KEY, d.open ? "1" : "0");
-  });
-  apply();
-  return apply;
-}
-
 /** Search behind the magnifier: o = { button, form, field, compact(), later(fn, ms), active() }.
     The button opens the field (focus in it) and folds it again; Escape or leaving the field folds
     it, and the focus returns to the button on Escape. → { open(), close(focusButton) }. */
@@ -1314,6 +1293,41 @@ function cadrage(points, fovDeg, aspect, part) {
   var tan = Math.min(tanV, tanV * (aspect > 0 ? aspect : 1));
   return { centre: [cx, cy, cz], rayon: rayon, distance: rayon / tan * 1.08 };
 }
+/** "Only this group": what is hidden after a tap on the group `id`. ordre = the groups' ids.
+    A tap on the only group shown shows everything again. The notes that are in no group ("other")
+    follow the others: hidden with them, back with them. → a new { theme: true } */
+function masquesIsoles(masques, ordre, id) {
+  var m = masques || {}, out = {};
+  var seul = ordre.every(function(t) { return (t === id) === !m[t]; });
+  if (seul || ordre.indexOf(id) < 0) return out;
+  ordre.forEach(function(t) { if (t !== id) out[t] = true; });
+  out.other = true;
+  return out;
+}
+/** One group shown or hidden (the legend on a computer). Once every group is shown again, so are
+    the notes that are in none: nothing stays hidden without a chip to bring it back. */
+function masquesBascule(masques, ordre, id) {
+  var out = {};
+  Object.keys(masques || {}).forEach(function(k) { if (masques[k] === true) out[k] = true; });
+  if (out[id]) delete out[id]; else out[id] = true;
+  if (!ordre.some(function(t) { return out[t]; })) delete out.other;
+  return out;
+}
+/** The groups in figures: { id: { notes, jour, sous: { folder: n } } } for the ids of `ordre`.
+    jour = the notes changed in the last `dayMs` before `now`. */
+function compterGroupes(nodes, ordre, now, dayMs) {
+  var out = {};
+  ordre.forEach(function(t) { out[t] = { notes: 0, jour: 0, sous: {} }; });
+  (nodes || []).forEach(function(n) {
+    var g = n && out[n.theme];
+    if (!g) return;
+    g.notes++;
+    if (typeof n.mtime === "number" && now - n.mtime >= 0 && now - n.mtime < dayMs) g.jour++;
+    var st = n.subtheme || "general";
+    g.sous[st] = (g.sous[st] || 0) + 1;
+  });
+  return out;
+}
 function masquesValides(masques, themes) {
   var out = {};
   Object.keys(masques || {}).forEach(function(k) {
@@ -1346,6 +1360,7 @@ var EN_APP = {
   "common.daysAgo": { one: "{n} day ago", other: "{n} days ago" },
   "common.reload": "Reload", "common.retry": "Retry",
   "search.noMatch": "No matching note.", "search.none": "No note for “{q}”.",
+  "groups.title": "My groups",
   "stage.paletteRecent": "Last written", "stage.paletteMove": "choose", "stage.paletteOpen": "open", "stage.paletteClose": "close",
   "status.loading": "Loading the graph…", "status.noNotes": "No notes yet.",
   "error.libraryFailed": "The graph library could not load.",
@@ -1647,10 +1662,10 @@ function mgClearBanner(els) {
 
 if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
-  COMPACT_QUERY, setupSheet, setupLegendFold, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, ideesDe, plierTexte, MOTS_EQUIVALENTS, lueurDensite,
+  COMPACT_QUERY, setupSheet, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, ideesDe, plierTexte, MOTS_EQUIVALENTS, lueurDensite,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, basAstuce, distanceVisee, VISEE_DISTANCE, liensMontres, LIENS_PLIES, lignesNote, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, filSurvol, LIENS_PART_CLAIR, TEINTE_FIL, dureeComete, niveauLien, ecrireNappe, creerCollision,
-  margeEffective, FONDS, fondValide, PLAQUE_NOM, ENCRE_NOM, fondPourTheme, decalageVue, pageSurScene, rangPalette, touchePalette, notesRecentes, souffleLueur, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, RAYON_INDEX,
+  margeEffective, FONDS, fondValide, PLAQUE_NOM, ENCRE_NOM, fondPourTheme, decalageVue, pageSurScene, rangPalette, touchePalette, notesRecentes, souffleLueur, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, masquesIsoles, masquesBascule, compterGroupes, RAYON_INDEX,
   pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN, NOM_CIBLE_H, NOM_CIBLE_PX, echelleAnneau, ANNEAU_PX, ANNEAU_PX_PLUS,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
   JOURNAL_ACTION_KEYS, SOURCE_LABELS, SOURCE_TRANSLATED_KEYS, CHANNEL_LABELS, CHANNEL_TRANSLATED_KEYS, formatJournalLine, VIEW_SETTINGS, settingsToLocal, settingsFromLocal,
@@ -3894,21 +3909,48 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   document.addEventListener("visibilitychange", function() {
     if (document.hidden) toutEnvoyer();
   });
+  // ---- "My groups": the legend's chips, with how many notes each one holds ----
   var filtres = document.querySelectorAll(".mem-filtre");
   function majFiltres() {
+    var nb = compterGroupes(donnees ? donnees.nodes : [], ORDRE_THEMES, Date.now(), 864e5);
     Array.prototype.forEach.call(filtres, function(b) {
-      b.setAttribute("aria-pressed", visible(b.getAttribute("data-theme")) ? "true" : "false");
+      var th = b.getAttribute("data-theme");
+      b.setAttribute("aria-pressed", visible(th) ? "true" : "false");
+      if (!b._nb) {
+        b._nb = document.createElement("small");
+        b._nb.className = "mem-filtre__n";
+        b.appendChild(b._nb);
+      }
+      var n = nb[th] ? String(nb[th].notes) : "";
+      if (b._nb.textContent !== n) b._nb.textContent = n;
+    });
+  }
+  function appliquerMasques() {
+    garderMasques();
+    majFiltres();
+    graphe.nodeVisibility(graphe.nodeVisibility()).linkVisibility(graphe.linkVisibility());
+    nappeSale = true;
+    emettre("groups:change", null);
+  }
+  /** What the other areas read: the groups in the order of the legend, with their figures and folders. */
+  function groupes() {
+    var nb = compterGroupes(donnees ? donnees.nodes : [], ORDRE_THEMES, Date.now(), 864e5);
+    return ORDRE_THEMES.map(function(t) {
+      var g = nb[t];
+      return {
+        id: t, label: NOM_THEME[t] || t, color: COULEUR[t] || COULEUR.other, notes: g.notes, day: g.jour, shown: visible(t),
+        folders: Object.keys(g.sous).map(function(k) { return { id: k, label: nomSousTheme(k), notes: g.sous[k] }; })
+          .sort(function(u, v) { return v.notes - u.notes || (u.label < v.label ? -1 : 1); })
+      };
     });
   }
   Array.prototype.forEach.call(filtres, function(b) {
     b.addEventListener("click", function() {
+      // A phone has one line of chips: a tap shows that group alone (again: all of them).
+      // A computer shows them all at once: a click hides or shows one.
       var d = b.getAttribute("data-theme");
-      if (masques[d]) delete masques[d];
-      else masques[d] = true;
-      garderMasques();
-      majFiltres();
-      graphe.nodeVisibility(graphe.nodeVisibility()).linkVisibility(graphe.linkVisibility());
-      nappeSale = true;
+      masques = compact() ? masquesIsoles(masques, ORDRE_THEMES, d) : masquesBascule(masques, ORDRE_THEMES, d);
+      appliquerMasques();
     });
   });
   majFiltres();
@@ -3917,14 +3959,38 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     var th = b.getAttribute("data-theme");
     if (th && b.classList) b.classList.add("th--" + th);
   });
-  // Legend behind the "Themes" chip on a phone (setupLegendFold, top of this file).
-  var plierLegende = setupLegendFold({
-    details: document.getElementById("mem-legende-dd"), compact: compact,
-    read: lireLocal, write: ecrireLocal,
-  });
-  if (plierLegende) {
-    if (mqlCompact && mqlCompact.addEventListener) mqlCompact.addEventListener("change", plierLegende);
-    else if (window.addEventListener) window.addEventListener("resize", plierLegende);
+  // The legend is always there: on a phone it is one line of chips at the top of the memory
+  // (public/phone.css), no longer folded behind a "Themes" chip. Its first chip opens "My groups",
+  // the phone's sheet (public/phone.js hears "groups:open").
+  var ddLegende = document.getElementById("mem-legende-dd");
+  if (ddLegende) {
+    ddLegende.open = true;
+    var listeLegende = ddLegende.querySelector ? ddLegende.querySelector(".mem-legende") : null;
+    if (listeLegende && filtres.length && document.createElementNS) {
+      var liTous = document.createElement("li"), btTous = document.createElement("button"), txTous = document.createElement("span");
+      liTous.className = "mem-legende__tous";
+      btTous.type = "button";
+      btTous.className = "mem-groupes-btn";
+      btTous.id = "mem-groupes-ouvrir";
+      btTous.setAttribute("aria-haspopup", "dialog");
+      var icTous = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      icTous.setAttribute("viewBox", "0 0 24 24");
+      icTous.setAttribute("aria-hidden", "true");
+      icTous.setAttribute("focusable", "false");
+      [[7, 7], [17, 7], [7, 17], [17, 17]].forEach(function(p) {
+        var c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        c.setAttribute("cx", p[0]); c.setAttribute("cy", p[1]); c.setAttribute("r", "3.2");
+        icTous.appendChild(c);
+      });
+      txTous.className = "mem-groupes-btn__txt";
+      txTous.textContent = T("groups.title");
+      txTous.setAttribute("data-i18n", "groups.title");
+      btTous.appendChild(icTous);
+      btTous.appendChild(txTous);
+      btTous.addEventListener("click", function() { emettre("groups:open", { from: btTous }); });
+      liTous.appendChild(btTous);
+      listeLegende.insertBefore(liTous, listeLegende.firstChild);
+    }
   }
   var formCherche = document.getElementById("mem-cherche");
   var champCherche = document.getElementById("mem-cherche-champ");
@@ -4180,6 +4246,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       graphe.graphData(d);
       restaurerCamera();
       compter();
+      majFiltres();
       remplirListe();
       appliquerLueur();
       historique(g.activities);
@@ -4205,6 +4272,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         themeOf: themeDe,
         themeName: function(id) { return NOM_THEME[id] || id; },
         themeColor: function(id) { return COULEUR[id] || COULEUR.other; },
+        // "My groups" (public/phone.js): the groups with their figures; one alone (again: all); all of them.
+        groups: groupes,
+        only: function(id) { masques = masquesIsoles(masques, ORDRE_THEMES, id); appliquerMasques(); },
+        showAll: function() { masques = {}; appliquerMasques(); },
         background: function() { return modeFond; },
         // Where a note is on the stage, in CSS px from the stage's top left corner (null when unknown).
         // `free` = the width of the stage a note's page leaves uncovered.

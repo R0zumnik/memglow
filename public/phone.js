@@ -3,7 +3,8 @@
 
    What this file adds while the phone layout applies (same media query as COMPACT_QUERY in
    public/app.js and the block of public/phone.css — change one, change the three):
-     - a thumb bar in #mg-phone: Memory · Today · Search · Night Shift · Settings;
+     - a thumb bar in #mg-phone: Memory · 24 h · Search · Settings (Night Shift: a row of Settings);
+     - "My groups": a sheet with the reader's own groups, opened from the first chip of the legend;
      - the dock (#mg-dock) as a bottom sheet with two stops, peek and open, dragged or tapped;
      - the note's reading sheet closed by a swipe down;
      - the search field kept above the keyboard;
@@ -19,27 +20,51 @@
 
 var PHONE_QUERY = "(max-width: 640px), (max-height: 500px) and (orientation: landscape)";
 
-/** The five destinations of the thumb bar, in order. `href` = a real link (another page). */
+/** The four destinations of the thumb bar, in order: each name fits under its icon, whole, in the
+    eight languages. The second one opens the sheet of the last 24 hours and says so ("24 h").
+    Night Shift is another page: its door is a row of Settings (PHONE_NIGHT), not a fifth tab whose
+    name was cut. */
 var PHONE_TABS = [
   { id: "memory", key: "phone.memory" },
-  { id: "today", key: "phone.today" },
+  { id: "today", key: "home.tab24" },
   { id: "search", key: "phone.search" },
-  { id: "night", key: "phone.night", href: "/panel" },
   { id: "settings", key: "settings.summary" },
 ];
+var PHONE_NIGHT = { key: "phone.night", href: "/panel" };
 
 /* English, used until the language file is in (and by the tests): same texts as public/i18n/en.json. */
 var PHONE_EN = {
   "phone.nav": "Main",
   "phone.memory": "Memory",
-  "phone.today": "Today",
+  "home.tab24": "24 h",
   "phone.search": "Search",
   "phone.night": "Night Shift",
   "phone.below": "Further down",
   "settings.summary": "Settings",
   "cost.title": "Memory cost",
   "ai.title": "Assistant",
+  "groups.title": "My groups",
+  "groups.notes": { one: "{n} note", other: "{n} notes" },
+  "groups.day": { one: "{n} changed in 24 h", other: "{n} changed in 24 h" },
+  "groups.protected": "protected",
+  "groups.alone": "shown alone",
+  "groups.hidden": "hidden",
+  "groups.all": "Show all",
+  "groups.folders": "Folders of {group}",
+  "groups.close": "Close",
+  "groups.hint": "Tap a group to show it alone. The arrow, or a long press on its chip, opens its folders.",
 };
+
+/** What a row of "My groups" says under the group's name, as [{ key, n }] for the caller to
+    translate and join: how many notes, how many of them changed in the day (when some did), and
+    its state when the groups are not all shown ("shown alone" / "hidden").
+    g = { notes, day, shown }, all = are all the groups shown, alone = is it the only one. */
+function phoneGroupLine(g, all, alone) {
+  var out = [{ key: "groups.notes", n: g.notes || 0 }];
+  if (g.day > 0) out.push({ key: "groups.day", n: g.day });
+  if (!all) { if (alone) out.push({ key: "groups.alone" }); else if (!g.shown) out.push({ key: "groups.hidden" }); }
+  return out;
+}
 
 /** Where a dragged sheet comes to rest. y = its offset now (0 = open, `travel` = peek), v = the
     finger's speed at release in px/ms (positive = downwards), from = the stop it left.
@@ -90,7 +115,8 @@ function phoneKeyboardInset(layoutHeight, visualHeight, visualTop, scale) {
   return k > 60 ? k : 0;
 }
 
-/** Which tab is lit: the layer on top wins; under the first screen, none. */
+/** Which tab is lit: the layer on top wins; under the first screen, none. "My groups" is a view of
+    the memory: its tab stays lit. */
 function phoneActiveTab(s) {
   if (s.settings) return "settings";
   if (s.search) return "search";
@@ -113,7 +139,7 @@ function phoneLayerGone(state, mine) {
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
-    PHONE_QUERY: PHONE_QUERY, PHONE_TABS: PHONE_TABS, PHONE_EN: PHONE_EN, phoneSheetStop: phoneSheetStop, phoneRubber: phoneRubber,
+    PHONE_QUERY: PHONE_QUERY, PHONE_TABS: PHONE_TABS, PHONE_NIGHT: PHONE_NIGHT, PHONE_EN: PHONE_EN, phoneGroupLine: phoneGroupLine, phoneSheetStop: phoneSheetStop, phoneRubber: phoneRubber,
     phoneVelocity: phoneVelocity, phoneSwipeCloses: phoneSwipeCloses, phoneKeyboardInset: phoneKeyboardInset, phoneActiveTab: phoneActiveTab,
     phoneLayerGone: phoneLayerGone,
   };
@@ -146,7 +172,7 @@ if (typeof module !== "undefined" && module.exports) {
 
   function phone() { return mq.matches; }
   function reduced() { return !!(BUS && BUS.motion && BUS.motion.reduced()); }
-  function T(key) { return BUS && BUS.t ? BUS.t(key, null, PHONE_EN) : PHONE_EN[key] || key; }
+  function T(key, params) { return BUS && BUS.t ? BUS.t(key, params || null, PHONE_EN) : PHONE_EN[key] || key; }
   function el(tag, cls) { var e = document.createElement(tag); if (cls) e.className = cls; return e; }
   function icon(name) {
     var s = document.createElementNS(SVG, "svg");
@@ -166,7 +192,7 @@ if (typeof module !== "undefined" && module.exports) {
   }
 
   /* ---- State: one object, one function that writes it on the page ---- */
-  var S = { sheet: false, search: false, settings: false, below: false, note: false };
+  var S = { sheet: false, search: false, settings: false, below: false, note: false, groups: false };
   var tabs = {}, ink = null, bar = null, scrim = null, more = null, built = false;
 
   function paint() {
@@ -177,6 +203,7 @@ if (typeof module !== "undefined" && module.exports) {
     body.classList.toggle("ph-search", on && S.search);
     body.classList.toggle("ph-settings", on && S.settings);
     body.classList.toggle("ph-below", on && S.below);
+    body.classList.toggle("ph-groups-open", on && S.groups);
     if (!built) return;
     var active = phoneActiveTab(S);
     PHONE_TABS.forEach(function (t, i) {
@@ -402,10 +429,186 @@ if (typeof module !== "undefined" && module.exports) {
     });
   }
 
+  /* ---- Night Shift: another page, one row of Settings away ----
+     The row is the phone's own, added to the stage's sheet where the memory's own settings are; if
+     that group is not there, the door is at the foot of the open sheet instead (.ph-more). */
+  function nightLink(cls) {
+    var a = el("a", cls);
+    a.href = PHONE_NIGHT.href;
+    var s = el("span");
+    s.textContent = T(PHONE_NIGHT.key); s.setAttribute("data-i18n", PHONE_NIGHT.key);
+    a.appendChild(s);
+    return a;
+  }
+  function setupNight() {
+    var group = options ? options.querySelector(".mem-options__memoire") : null;
+    if (!group) return false;
+    if (!group.querySelector(".ph-night")) group.appendChild(nightLink("mem-options__lien ph-night"));
+    return true;
+  }
+
+  /* ---- "My groups": the reader's own groups, by name ----
+     The stage owns the groups (memglow.stage.groups / only / showAll, public/app.js) and the line
+     of chips; this sheet lists them with their figures and folders. A tap on a row shows that
+     group alone and closes the sheet; the arrow unfolds its folders. */
+  var G = { el: null, list: null, all: null, total: null, open: {}, guarded: null, from: null };
+  function stage() { return BUS && BUS.stage ? BUS.stage : null; }
+  function buildGroups() {
+    if (G.el || !mount) return;
+    var d = G.el = el("section", "ph-groups");
+    d.id = "ph-groups"; d.hidden = true;
+    d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-labelledby", "ph-groups-title");
+    var head = el("div", "ph-groups__head"), h = el("h2", "ph-groups__title");
+    h.id = "ph-groups-title"; h.tabIndex = -1;
+    h.textContent = T("groups.title"); h.setAttribute("data-i18n", "groups.title");
+    G.all = el("button", "ph-groups__all"); G.all.type = "button"; G.all.hidden = true;
+    G.all.textContent = T("groups.all"); G.all.setAttribute("data-i18n", "groups.all");
+    G.all.addEventListener("click", function () { var st = stage(); if (st && st.showAll) st.showAll(); setGroups(false); });
+    var x = el("button", "ph-groups__close"); x.type = "button";
+    x.setAttribute("aria-label", T("groups.close")); x.setAttribute("data-i18n-attr", "aria-label:groups.close");
+    x.addEventListener("click", function () { setGroups(false); });
+    head.appendChild(h); head.appendChild(G.all); head.appendChild(x);
+    G.total = el("p", "ph-groups__total");
+    G.list = el("ul", "ph-groups__list");
+    var hint = el("p", "ph-groups__hint");
+    hint.textContent = T("groups.hint"); hint.setAttribute("data-i18n", "groups.hint");
+    d.appendChild(head); d.appendChild(G.total); d.appendChild(G.list); d.appendChild(hint);
+    d.addEventListener("keydown", function (e) { if (e.key === "Escape" || e.key === "Esc") { e.stopPropagation(); setGroups(false); } });
+    mount.appendChild(d);
+  }
+  function renderGroups() {
+    var st = stage();
+    if (!G.el || !st || !st.groups) return;
+    var groups = st.groups(), shown = groups.filter(function (g) { return g.shown; });
+    var all = shown.length === groups.length;
+    var stat = document.querySelector(".mem-hud__stat");
+    G.total.textContent = stat ? stat.textContent.replace(/\s+/g, " ").trim() : "";
+    G.all.hidden = all;
+    G.list.textContent = "";
+    groups.forEach(function (g) {
+      var li = el("li", "ph-groups__item"), alone = !all && shown.length === 1 && g.shown;
+      li.style.setProperty("--th", g.color);
+      var row = el("button", "ph-groups__row"); row.type = "button";
+      row.setAttribute("aria-pressed", g.shown ? "true" : "false");
+      var dot = el("i", "ph-groups__dot"); dot.setAttribute("aria-hidden", "true");
+      var txt = el("span", "ph-groups__txt"), name = el("span", "ph-groups__name"), line = el("span", "ph-groups__line");
+      name.textContent = g.label;
+      if (G.guarded && G.guarded.indexOf(g.id) >= 0) {
+        var tag = el("span", "ph-groups__tag");
+        tag.textContent = T("groups.protected");
+        name.appendChild(tag);
+      }
+      line.textContent = phoneGroupLine(g, all, alone).map(function (p) { return T(p.key, p.n === undefined ? null : { n: p.n }); }).join(" · ");
+      txt.appendChild(name); txt.appendChild(line);
+      row.appendChild(dot); row.appendChild(txt);
+      row.addEventListener("click", function () {
+        if (st.only) st.only(g.id);
+        setGroups(false);
+        // Its chip comes into view on the line: what is shown is said where the eye is.
+        var chip = null;
+        Array.prototype.forEach.call(document.querySelectorAll(".mem-filtre"), function (c) { if (c.getAttribute("data-theme") === g.id) chip = c; });
+        if (chip && chip.scrollIntoView) chip.scrollIntoView({ block: "nearest", inline: "center", behavior: reduced() ? "auto" : "smooth" });
+      });
+      li.appendChild(row);
+      if (g.folders && g.folders.length) {
+        var more = el("button", "ph-groups__more"), sub = el("ul", "ph-groups__folders");
+        more.type = "button";
+        sub.id = "ph-groups-f-" + String(g.id).replace(/[^A-Za-z0-9_-]/g, "");
+        more.setAttribute("aria-label", T("groups.folders", { group: g.label }));
+        more.setAttribute("aria-controls", sub.id);
+        var unfolded = !!G.open[g.id];
+        more.setAttribute("aria-expanded", unfolded ? "true" : "false");
+        sub.hidden = !unfolded;
+        g.folders.forEach(function (fo) {
+          var fi = el("li"), fn = el("span", "ph-groups__fname"), fc = el("span", "ph-groups__fn");
+          fn.textContent = fo.label; fc.textContent = String(fo.notes);
+          fi.appendChild(fn); fi.appendChild(fc); sub.appendChild(fi);
+        });
+        more.addEventListener("click", function () {
+          G.open[g.id] = !G.open[g.id];
+          more.setAttribute("aria-expanded", G.open[g.id] ? "true" : "false");
+          sub.hidden = !G.open[g.id];
+        });
+        li.appendChild(more); li.appendChild(sub);
+      }
+      G.list.appendChild(li);
+    });
+  }
+  /** Which groups are protected is the organiser's knowledge (GET /api/zones): asked once, and the
+      sheet does without it when the answer does not come. */
+  function askGuarded() {
+    if (G.guarded || typeof window.fetch !== "function") return;
+    G.guarded = [];
+    window.fetch("/api/zones", { headers: { Accept: "application/json" } }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !Array.isArray(j.protected)) return;
+      G.guarded = j.protected;
+      if (S.groups) renderGroups();
+    }).catch(function () { /* no tag, nothing else changes */ });
+  }
+  function setGroups(open, fromHistory, unfold) {
+    open = !!open;
+    if (open && (!phone() || !stage() || !stage().groups)) return;
+    if (open) {
+      buildGroups();
+      if (unfold) { G.open = {}; G.open[unfold] = true; }
+      askGuarded();
+      renderGroups();
+    }
+    if (S.groups === open) return;
+    S.groups = open;
+    if (G.el) G.el.hidden = !open;
+    if (open && S.sheet) { S.sheet = false; if (dock) dock.scrollTop = 0; }
+    paint();
+    if (open) {
+      layerOpened("groups", function () { setGroups(false, true); });
+      var h = G.el.querySelector(".ph-groups__title");
+      if (h) h.focus({ preventScroll: true });
+      if (unfold) { var u = G.el.querySelector('.ph-groups__more[aria-expanded="true"]'); if (u && u.scrollIntoView) u.scrollIntoView({ block: "nearest" }); }
+    } else {
+      if (!fromHistory) layerClosed("groups");
+      var back = G.from; G.from = null;
+      if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
+    }
+  }
+  /** A long press on a chip of the legend opens the sheet on that group's folders; the tap that
+      ends it is not the chip's. */
+  function setupGroups() {
+    if (!BUS) return;
+    BUS.on("groups:open", function (d) { if (!phone()) return; G.from = d && d.from ? d.from : null; setGroups(true); });
+    BUS.on("groups:change", function () { if (S.groups) renderGroups(); });
+    document.addEventListener("memglow:language", function () { if (S.groups) renderGroups(); });
+    var legend = document.querySelector(".mem-legende");
+    if (!legend) return;
+    var timer = null, held = 0, at = null;
+    function cancel() { clearTimeout(timer); timer = null; at = null; }
+    legend.addEventListener("touchstart", function (e) {
+      cancel();
+      var b = e.target && e.target.closest ? e.target.closest(".mem-filtre") : null;
+      if (!b || !phone() || !e.touches || e.touches.length !== 1) return;
+      at = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      timer = setTimeout(function () {
+        timer = null; held = Date.now();
+        G.from = b;
+        setGroups(true, false, b.getAttribute("data-theme"));
+      }, 480);
+    }, { passive: true });
+    legend.addEventListener("touchmove", function (e) {
+      if (!timer || !at || !e.touches || !e.touches.length) return;
+      if (Math.hypot(e.touches[0].clientX - at.x, e.touches[0].clientY - at.y) > 10) cancel(); // the line of chips is being scrolled
+    }, { passive: true });
+    legend.addEventListener("touchend", cancel);
+    legend.addEventListener("touchcancel", cancel);
+    legend.addEventListener("contextmenu", function (e) { if (phone() && e.target && e.target.closest && e.target.closest(".mem-filtre")) e.preventDefault(); });
+    legend.addEventListener("click", function (e) {
+      if (Date.now() - held < 700) { e.stopPropagation(); e.preventDefault(); held = 0; }
+    }, true);
+  }
+
   /* ---- The bar ---- */
   function home() {
     // Everything closed, the first screen again; already there, the memory is framed whole.
-    var wasHome = !S.sheet && !S.search && !S.settings && !S.below && !S.note;
+    var wasHome = !S.sheet && !S.search && !S.settings && !S.below && !S.note && !S.groups;
+    if (S.groups) setGroups(false);
     if (S.search) closeSearch();
     if (S.settings && options) { var c = document.getElementById("mem-options-fermer"); if (c) c.click(); else options.open = false; }
     if (S.sheet) setSheet(false);
@@ -420,6 +623,11 @@ if (typeof module !== "undefined" && module.exports) {
   }
   function barHeight() { var h = document.querySelector(".mg-head"); return h ? h.offsetHeight : 56; }
   function go(id) {
+    if (S.groups && id !== "memory") {
+      // One layer at a time: the next one takes over this one's history entry (Settings has its own).
+      S.groups = false; if (G.el) G.el.hidden = true; G.from = null;
+      if (id === "settings") { paint(); layerClosed("groups", openSettings); return; }
+    }
     if (id === "memory") home();
     else if (id === "today") {
       if (S.sheet) { setSheet(false); return; }
@@ -447,12 +655,13 @@ if (typeof module !== "undefined" && module.exports) {
     if (built || !mount) return;
     built = true;
     scrim = el("div", "ph-scrim");
-    scrim.addEventListener("click", function () { if (S.search) closeSearch(); else if (S.sheet) setSheet(false); });
+    scrim.addEventListener("click", function () { if (S.groups) setGroups(false); else if (S.search) closeSearch(); else if (S.sheet) setSheet(false); });
     mount.appendChild(scrim);
 
     // What lies under the first screen, one tap away from the open sheet.
     var targets = [["mg-cost", "cost.title"], ["mg-ai", "ai.title"]].filter(function (p) { return !!document.getElementById(p[0]); });
-    if (targets.length) {
+    var nightInSettings = setupNight();
+    if (targets.length || !nightInSettings) {
       more = el("div", "ph-more");
       more.setAttribute("role", "group");
       more.setAttribute("aria-label", T("phone.below"));
@@ -471,6 +680,7 @@ if (typeof module !== "undefined" && module.exports) {
         b.addEventListener("click", function () { below(p[0]); });
         more.appendChild(b);
       });
+      if (!nightInSettings) more.appendChild(nightLink("ph-more__btn ph-night"));
       mount.appendChild(more);
     }
 
@@ -567,6 +777,7 @@ if (typeof module !== "undefined" && module.exports) {
     else {
       // Back on a wide screen: nothing of the phone stays behind.
       if (S.sheet) { S.sheet = false; layer = null; }
+      if (S.groups) { S.groups = false; layer = null; if (G.el) G.el.hidden = true; }
       if (dock) dock.style.removeProperty("--ph-y");
     }
     paint();
@@ -576,6 +787,7 @@ if (typeof module !== "undefined" && module.exports) {
   setupNoteSwipe();
   setupSearch();
   setupSettings();
+  setupGroups();
   setupPinch();
   apply();
   if (mq.addEventListener) mq.addEventListener("change", apply);
