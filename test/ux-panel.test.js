@@ -288,6 +288,7 @@ test("auto-split waits for its AI: said under the conclusion and on its card, wi
   assert.match(html, /<p class="lead__wait" role="status"><b>Automatic splitting waits until [^<]+\.<\/b> The AI has reached its usage limit; it can be used again at 4:40pm \(UTC\)\. Nothing is lost: the notes stay in the queue\.<\/p>/);
   const card = html.slice(html.indexOf('data-worker="split"'), html.indexOf('data-worker="structure"'));
   assert.match(card, /chip--warn[^>]*>.*?Waiting/);
+  assert.match(html, /<b>2 of 3 running · 1 waiting<\/b>/, "the folded section does not count it as running");
   assert.match(card, /<p class="wwait"><b>Automatic splitting waits until/);
   assert.match(card, /<div class="wstuck"><p><b>2 notes cannot be split for now<\/b><\/p><ul><li><b>big-note<\/b> The AI took too long to answer\. <span class="wstuck__next">Next try: [^<]+\.<\/span><\/li><li><b>flat<\/b> The AI found nothing to divide: it proposed fewer than 2 parts\. <span class="wstuck__next">Tried again when the note changes\.<\/span><\/li>/);
   assert.match(card, /class="events__wait"><time>[^<]*<\/time><span>big-note: Waiting for the AI\. Nothing was changed\./);

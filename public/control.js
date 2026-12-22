@@ -1388,7 +1388,10 @@ function controlRenderWeek(m, T, lang) {
 function controlRenderWorkersFold(m, T, lang) {
   T = T || defaultControlT;
   var on = m.workers.filter(function (w) { return w.on; });
-  var say = !on.length ? T("panel.workersOff") : m.paused.length ? T("panel.workersPaused", { n: m.paused.length, total: on.length }) : T("panel.workersRunning", { n: on.length, total: on.length });
+  // A worker that waits for its AI is not counted as running: "2 of 3 running · 1 waiting".
+  var waiting = on.filter(function (w) { return !w.err && w.wait; }).length;
+  var say = !on.length ? T("panel.workersOff") : m.paused.length ? T("panel.workersPaused", { n: m.paused.length, total: on.length })
+    : T("panel.workersRunning", { n: on.length - waiting, total: on.length }) + (waiting ? " · " + waiting + " " + T("panel.statusWaiting").toLowerCase() : "");
   var chips = m.workers.map(function (w) { return cChip(!w.on ? "off" : w.err ? "crit" : w.wait ? "warn" : "ok", cDot(w.id) + cEsc(T(w.name))); }).join("");
   var lanes = !m.up || !m.anyOn ? "" : '<div class="card"><div class="card__head"><h3>' + cEsc(T("panel.lanesTitle")) + '</h3><span class="hint">' + cEsc(T("panel.lanesHint")) + '</span></div>' +
     (!m.hasEvents ? '<p class="empty empty--soft">' + cEsc(T("panel.lanesUnavailable")) + '</p>'
