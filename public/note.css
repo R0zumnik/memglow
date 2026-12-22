@@ -91,7 +91,9 @@
 
 .mg-shell .mem-panneau .bn-title { margin: var(--mg-s-4) 0 var(--mg-s-3); font: 700 var(--mg-t-2xl)/var(--mg-lh-tight) var(--mg-f-display); letter-spacing: var(--mg-track-display); text-wrap: balance; overflow-wrap: anywhere; outline: none; }
 .mg-shell .mem-panneau__desc { margin: 0 0 var(--mg-s-4); color: var(--mg-ink-2); font: 1.1875rem/1.5 var(--mg-f-read); text-wrap: pretty; }
-.note-meta { display: flex; flex-wrap: wrap; gap: 2px var(--mg-s-2); margin: 0; color: var(--mg-ink-3); font-size: var(--mg-t-xs); font-variant-numeric: tabular-nums; }
+/* The eyebrow above the title: when it was written, how long it reads — in the group's colour. */
+.note-meta { display: flex; flex-wrap: wrap; gap: 2px var(--mg-s-2); margin: var(--mg-s-4) 0 0; color: var(--th-ink, var(--mg-accent-ink)); font: 600 var(--mg-t-2xs)/1.5 var(--mg-f-body); letter-spacing: var(--mg-track-caps); text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.mg-shell .mem-panneau .note-meta + .bn-title { margin-top: var(--mg-s-2); }
 .note-meta__sep { color: var(--mg-line-2); }
 .note-jump { display: flex; flex-wrap: wrap; gap: var(--mg-s-2); margin: var(--mg-s-4) 0 0; }
 .mg-shell .note-jump__a {
@@ -220,21 +222,22 @@ ol.note-list > li::marker { color: var(--mg-ink-3); font: 600 .82em var(--mg-f-d
 .note-end { display: grid; gap: var(--mg-s-5); margin-top: var(--mg-s-7); padding-top: var(--mg-s-5); border-top: 1px solid var(--mg-line); }
 .note-group { min-width: 0; scroll-margin-top: calc(var(--note-bar-h) + var(--mg-s-3)); outline: none; }
 .note-group__title { display: flex; align-items: baseline; gap: var(--mg-s-2); margin: 0 0 var(--mg-s-1); color: var(--mg-ink-3); font: 600 var(--mg-t-2xs)/1.4 var(--mg-f-body); letter-spacing: var(--mg-track-caps); text-transform: uppercase; }
-.note-group__list { margin: 0 calc(-1 * var(--mg-s-3)); padding: 0; list-style: none; }
-.mg-shell .note-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: baseline; gap: 0 var(--mg-s-3); min-height: 44px; padding: 9px var(--mg-s-3); border-radius: var(--mg-r-sm); color: var(--mg-ink); text-decoration: none; transition: background-color var(--mg-d-1) var(--mg-e-out); }
-.mg-shell .note-row:hover { background: var(--note-wash); }
+.note-group__list { display: flex; flex-wrap: wrap; gap: var(--mg-s-2); margin: var(--mg-s-2) 0 0; padding: 0; list-style: none; }
+.mg-shell .note-row { display: inline-flex; align-items: center; gap: var(--mg-s-2); max-width: 100%; min-height: 44px; padding: 0 var(--mg-s-4); border: 1px solid var(--mg-line-2); border-radius: var(--mg-r-pill); background: var(--mg-surface-2); color: var(--mg-ink); text-decoration: none; transition: background-color var(--mg-d-1) var(--mg-e-out); }
+.mg-shell .note-row:hover { background: var(--note-wash); border-color: var(--th-line, var(--mg-accent)); }
+.note-row__desc, .note-row__when { display: none; }
 .mg-shell .note-row:hover .note-row__desc, .mg-shell .note-row:hover .note-row__when { color: var(--mg-ink-2); }
-.note-row__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--th, var(--mg-accent)); transform: translateY(-1px); }
+.note-row__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--th, var(--mg-accent)); }
 .note-row__text { display: grid; min-width: 0; }
-.note-row__name { font: 600 var(--mg-t-sm)/1.4 var(--mg-f-body); overflow-wrap: anywhere; }
+.note-row__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 var(--mg-t-sm)/1.4 var(--mg-f-body); overflow-wrap: anywhere; }
 .note-row__desc { overflow: hidden; color: var(--mg-ink-3); font-size: var(--mg-t-xs); line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
 .note-row__when { color: var(--mg-ink-3); font-size: var(--mg-t-2xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.note-more { min-height: 36px; margin: 2px 0 0 var(--mg-s-3); padding: 0 var(--mg-s-3); border: 1px dashed var(--mg-line-2); border-radius: var(--mg-r-pill); background: none; color: var(--mg-ink-2); font: 550 var(--mg-t-xs)/1 var(--mg-f-body); cursor: pointer; }
+.note-more { min-height: 44px; margin: 0; padding: 0 var(--mg-s-3); border: 1px dashed var(--mg-line-2); border-radius: var(--mg-r-pill); background: none; color: var(--mg-ink-2); font: 550 var(--mg-t-xs)/1 var(--mg-f-body); cursor: pointer; }
 .note-more:hover { border-color: var(--mg-accent); color: var(--mg-ink); }
 
 /* ---- 4. The phone: the reading sheet of app.css, this page inside it ---- */
 @media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
-  .mg-shell .mem-panneau { --note-pad-x: var(--mg-s-4); padding-top: 0; border-top: 3px solid var(--th, var(--mg-accent)); }
+  .mg-shell .mem-panneau { --note-pad-x: var(--mg-s-4); padding-top: 0; border-top: 5px solid var(--th, var(--mg-accent)); }
   .mg-shell .note-bar { padding-right: var(--note-pad-x); }
   .note-back { width: var(--mg-tap); height: var(--mg-tap); margin-left: -6px; }
   .mg-shell .note-crumb__hub { display: inline-flex; align-items: center; min-height: var(--mg-tap); }

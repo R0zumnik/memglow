@@ -188,7 +188,9 @@ test("the page: the sentence and the sky, the timeline and the week beside the d
   assert.ok(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), "in this order: " + order.join(" "));
   assert.match(html, /<span class="state state--ok">.*?All good<\/span><span class="lead__date">Saturday, December 19<\/span>/);
   assert.match(html, /<p class="lead__lede">Nothing was deleted\. Next pass /);
-  assert.match(html, /<a class="pill pill--warn" href="#issues">1 thing to look at when you like<\/a><span class="lead__fact">Last pass 02:40<\/span><span class="lead__fact">5 AI calls<\/span><span class="lead__fact">1 attempt did not go through; nothing was changed\.<\/span>/);
+  // The conclusion first: one main action, what stays true if it is ignored, three figures.
+  assert.match(html, /<a class="cta" href="#issues">Review the 1 suggestion<\/a><p class="cta__keep">Or leave it all: nothing changes\.<\/p><ul class="figs"><li class="fig fig--warn"><b>1<\/b><span>to review<\/span><\/li><li class="fig fig--crit"><b>1<\/b><span>errors<\/span><\/li>/);
+  assert.match(html, /<p class="lead__meta"><span class="lead__fact">Last pass 02:40<\/span><span class="lead__fact">5 AI calls<\/span><span class="lead__fact">1 attempt did not go through; nothing was changed\.<\/span>/);
   // A decision is a card: whose it is, what, why, what to do, and three actions.
   assert.match(html, /<li class="issue issue--warn"><span class="issue__bar" aria-hidden="true"><\/span><div><p class="issue__eye">Yours to decide<\/p><h4>Orphan note, nothing leads to it <span class="tag">R5<\/span><\/h4>/);
   const card = html.slice(html.indexOf('<li class="issue issue--warn">'), html.indexOf("</li>", html.indexOf('<li class="issue issue--warn">')));
