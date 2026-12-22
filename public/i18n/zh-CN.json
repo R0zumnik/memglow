@@ -151,6 +151,7 @@
   "note.where": "这条笔记的位置",
   "note.back": "返回 {note}",
   "note.readTime": "阅读约 {n} 分钟",
+  "note.moreCount": "还有 {n} 条",
   "note.tabs": "正文或变更",
   "note.tabText": "正文",
   "note.tabChanges": "变更内容",

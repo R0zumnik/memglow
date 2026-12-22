@@ -777,7 +777,7 @@ if (typeof module !== "undefined" && module.exports) {
     function add(id) { var li = el("li"); li.appendChild(row(id, hubLabel ? noteShortLabel(labelOf(id), hubLabel) : "")); list.appendChild(li); return li; }
     ids.slice(0, NOTE_GROUP_SHOWN).forEach(add);
     if (ids.length > NOTE_GROUP_SHOWN) {
-      var li = el("li"), more = el("button", "note-more", T("cost.moreCount", { n: ids.length - NOTE_GROUP_SHOWN }));
+      var li = el("li"), more = el("button", "note-more", T("note.moreCount", { n: ids.length - NOTE_GROUP_SHOWN })); // a button's name has no full stop
       more.type = "button";
       more.addEventListener("click", function () {
         li.remove();

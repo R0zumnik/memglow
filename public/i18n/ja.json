@@ -151,6 +151,7 @@
   "note.where": "このノートの場所",
   "note.back": "{note} に戻る",
   "note.readTime": "読了まで約 {n} 分",
+  "note.moreCount": "ほか {n} 件",
   "note.tabs": "本文または変更",
   "note.tabText": "本文",
   "note.tabChanges": "変更点",

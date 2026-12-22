@@ -151,6 +151,7 @@
   "note.where": "Où se trouve cette note",
   "note.back": "Revenir à {note}",
   "note.readTime": { "one": "{n} min de lecture", "other": "{n} min de lecture" },
+  "note.moreCount": "+ {n} de plus",
   "note.tabs": "Texte ou modifications",
   "note.tabText": "Texte",
   "note.tabChanges": "Ce qui a changé",

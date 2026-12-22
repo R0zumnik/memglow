@@ -151,6 +151,7 @@
   "note.where": "이 노트의 위치",
   "note.back": "{note}(으)로 돌아가기",
   "note.readTime": "읽는 데 {n}분",
+  "note.moreCount": "+ {n}개 더",
   "note.tabs": "본문 또는 변경 내용",
   "note.tabText": "본문",
   "note.tabChanges": "변경 내용",
