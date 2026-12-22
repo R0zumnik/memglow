@@ -858,10 +858,14 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
         // keep: true ("Keep as is"): remembered against the note's current text, until it changes.
         let hash = null;
         if (body.dismissed && body.keep === true) {
+          // The audit comes from the memory server: a note it knows may lie outside this viewer's
+          // MEMORY_DIR (or be unreadable). Then it is a plain dismissal, as before 0.7.11 — kept
+          // until brought back, not until the text changes — rather than a refusal. `kept` says which.
           try { hash = noteHash(issue.note); } catch { hash = null; }
-          if (!hash) return json(res, 404, { error: "note not found" });
         }
-        return json(res, 200, { dismissed: issueDismissStore.set(issue, body.dismissed, Date.now(), hash) });
+        const out = { dismissed: issueDismissStore.set(issue, body.dismissed, Date.now(), hash) };
+        if (body.dismissed && body.keep === true) out.kept = !!hash;
+        return json(res, 200, out);
       });
     }
 

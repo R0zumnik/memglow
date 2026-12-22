@@ -326,7 +326,13 @@ test("Keep as is (0.7.11): an R4 issue kept by the owner is not listed again unt
   const post = (body) => fetch(base + "/api/maintenance/issue-dismiss", { method: "POST", headers: { "Content-Type": "application/json", "X-Memglow": "1", Origin: base }, body: JSON.stringify(body) });
   const kept = async () => (await (await fetch(base + "/api/setup")).json()).control.issuesDismissed;
   try {
-    assert.strictEqual((await post({ rule: "R4", note: "no-such-note", target: "", dismissed: true, keep: true })).status, 404, "nothing to keep");
+    // S12: a note this viewer cannot read (the audit is the memory server's) is dismissed plainly, not refused.
+    const far = await post({ rule: "R4", note: "no-such-note", target: "", dismissed: true, keep: true });
+    assert.strictEqual(far.status, 200, "no 404");
+    const farJson = await far.json();
+    assert.strictEqual(farJson.kept, false, "said: not tied to the note's text");
+    assert.ok(farJson.dismissed.some((d) => d.note === "no-such-note" && !d.hash), "a plain dismissal, as before 0.7.11");
+    assert.strictEqual((await post({ rule: "R4", note: "no-such-note", target: "", dismissed: false })).status, 200, "and it can be brought back");
     const on = await post({ rule: "R4", note: "spoke", target: "", dismissed: true, keep: true });
     assert.strictEqual(on.status, 200);
     assert.deepStrictEqual(await kept(), [{ rule: "R4", note: "spoke", target: "" }]);
