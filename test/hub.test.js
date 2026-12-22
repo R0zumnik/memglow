@@ -125,3 +125,49 @@ test("hub: four tabs in one row with short names; the chosen tab and the chosen 
     assert.ok(d["hub.tabGroups"] && d["hub.tabGroups"].length <= 9, l + ": a short name");
   }
 });
+
+// Found while revising S1: the drawer now opens on a section by itself, asks its owner for the form,
+// and the owner answers after a fetch. A reader who had already tapped another tab was pulled back.
+test("hub: a form that answers late does not pull the reader back to its tab", () => {
+  const vm = require("vm");
+  const els = {}, observers = [];
+  const mk = (id, extra) => {
+    const L = {}, attrs = {};
+    const e = Object.assign({ id, hidden: false, tabIndex: 0, children: [], scrollTop: 0, textContent: "",
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      getAttribute: (k) => (k in attrs ? attrs[k] : null), setAttribute: (k, v) => { attrs[k] = String(v); }, hasAttribute: (k) => k in attrs,
+      addEventListener: (t, f) => { (L[t] = L[t] || []).push(f); }, click() { (L.click || []).forEach((f) => f({ target: e })); },
+      appendChild(c) { e.children.push(c); return c; }, querySelectorAll: () => [], querySelector: () => null, closest: () => null, contains: () => false,
+      focus() {}, scrollIntoView() {}, getClientRects: () => [1] }, extra || {});
+    els[id] = e;
+    return e;
+  };
+  mk("mg-hub", { hidden: true });
+  ["mg-hub-panel", "mg-hub-body", "mg-hub-open", "mg-hub-close", "mg-hub-scrim", "mem-llmset"].forEach((id) => mk(id));
+  hub.HUB_SECTIONS.forEach((s) => { mk("mg-hub-tab-" + s); mk("mg-hub-" + s, { hidden: true }); });
+  const zones = mk("mg-zones", { hidden: true }), llm = mk("mg-llmset", { hidden: true });
+  let asks = 0;
+  mk("mem-zones").addEventListener("click", () => { asks++; }); // the owner (zones.js) starts its fetch; it shows the form later
+  const fire = (tile) => observers.filter((o) => o.el === tile).forEach((o) => o.fn());
+  const bus = { on() {}, emit() {}, t: (k) => k };
+  const document = { getElementById: (id) => els[id] || null, body: { classList: { add() {}, remove() {} } }, activeElement: null, contains: () => true,
+    documentElement: { getAttribute: () => "dark" }, addEventListener() {} };
+  const MutationObserver = function (fn) { this.observe = (el) => observers.push({ el, fn }); };
+  const window = { memglow: bus, setTimeout, MutationObserver };
+  vm.runInNewContext(fs.readFileSync(path.join(PUBLIC, "hub.js"), "utf8"), { window, document, MutationObserver, Event: function (t) { this.type = t; } });
+  bus.hub.open("groups");
+  assert.strictEqual(asks, 1, "the drawer asked the owner for the form");
+  els["mg-hub-tab-display"].click();
+  assert.strictEqual(bus.hub.section(), "display");
+  zones.hidden = false; fire(zones); // the fetch answers now
+  assert.strictEqual(bus.hub.section(), "display", "the reader stays where they went");
+  assert.strictEqual(zones.hidden, true, "the form waits for the next visit");
+  // Shown by its owner on its own initiative (first run, a link of the panel): the drawer still follows.
+  llm.hidden = false; fire(llm);
+  assert.strictEqual(bus.hub.section(), "ai");
+  // And an answer that comes while its section is still shown is simply shown.
+  els["mg-hub-tab-groups"].click();
+  zones.hidden = false; fire(zones);
+  assert.strictEqual(bus.hub.section(), "groups");
+  assert.strictEqual(zones.hidden, false);
+});

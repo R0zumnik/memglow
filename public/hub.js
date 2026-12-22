@@ -76,6 +76,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
   function recall() { try { return window.localStorage.getItem(KEY_LAST); } catch (e) { return null; } }
   function remember(s) { try { window.localStorage.setItem(KEY_LAST, s); } catch (e) { /* private browsing: forgotten at the next load */ } }
   var current = null, last = recall(), opener = null, selecting = false;
+  // A form this drawer asked for answers later (its owner fetches it first). If the reader has moved
+  // to another section meanwhile, that answer must not pull them back (see the observer below).
+  var asked = {};
   var T = function (key, en) {
     if (BUS && typeof BUS.t === "function") return BUS.t(key, null, en);
     var M = window.MemglowI18n;
@@ -120,7 +123,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
     if (body) body.scrollTop = 0;
     var f = FORMS[section];
     // Its owner loads the form (fresh values at each visit) and shows it; see the observer below.
-    if (f && f.tile && f.tile.hidden && f.ask) f.ask.click();
+    if (f && f.tile && f.tile.hidden && f.ask) { asked[section] = true; f.ask.click(); }
     if (section === "assistant") paintAssistant();
     // The mood is read from the controls each time the tab is shown: the stage sets them without events.
     if (section === "display") paintDisplay();
@@ -211,8 +214,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
       var tile = FORMS[s].tile;
       if (!tile) return;
       new MutationObserver(function () {
-        if (!tile.hidden) { if (current !== s) open(s); }
-        else if (current === s && !selecting) close();
+        if (!tile.hidden) {
+          var mine = !!asked[s];
+          asked[s] = false;
+          // Our own request, answered after the reader chose another tab: the form waits, hidden, for the next visit.
+          if (mine && isOpen() && current !== s) { tile.hidden = true; return; }
+          if (current !== s) open(s);
+        } else if (current === s && !selecting) close();
       }).observe(tile, { attributes: true, attributeFilter: ["hidden"] });
       if (!tile.hidden) open(s);
     });
