@@ -111,3 +111,17 @@ test("hub: served by the viewer, and the legend lists the groups only (the index
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// S2 + S3 of the 12-21 critique: four tabs that fit a phone, and one grammar for "chosen".
+test("hub: four tabs in one row with short names; the chosen tab and the chosen mood share one rule", () => {
+  const css = fs.readFileSync(path.join(PUBLIC, "hub.css"), "utf8");
+  assert.match(html, /id="mg-hub-tab-groups"[^>]*data-i18n="hub\.tabGroups"/, "the first tab says Groups, not 'Groups and folders'");
+  assert.match(css, /\.mg-hub__tab \{\s*flex: 1 1 auto; min-width: 0;/, "the row shares its width: nothing scrolls out of a 390 px screen");
+  assert.ok(!/\.mg-hub__tabs \{[^}]*overflow-x: auto/.test(css), "the row does not scroll sideways any more");
+  assert.match(css, /\.mg-hub__tab\[aria-selected="true"\], \.mg-seg__b\[aria-checked="true"\] \{ background: var\(--mg-accent-soft\)/, "one rule for both");
+  assert.ok(!/\.mg-hub__tab\[aria-selected="true"\] \{ background: var\(--mg-ink\)/.test(css), "no cream tab next to green moods");
+  for (const l of ["en", "fr", "de", "es", "pt-BR", "ja", "ko", "zh-CN"]) {
+    const d = JSON.parse(fs.readFileSync(path.join(PUBLIC, "i18n", l + ".json"), "utf8"));
+    assert.ok(d["hub.tabGroups"] && d["hub.tabGroups"].length <= 9, l + ": a short name");
+  }
+});

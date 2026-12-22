@@ -48,7 +48,8 @@ test("settings: hub.js applies through the controls' own events and calls no API
   const js = fs.readFileSync(path.join(PUBLIC, "hub.js"), "utf8");
   assert.match(js, /fire\(e, "input"\)/);
   assert.match(js, /fire\(e, "change"\)/);
-  assert.ok(!/localStorage/.test(js.replace(/\/\*[\s\S]*?\*\//g, "")), "persistence stays with the stage (same keys as today)");
+  const keys = Array.from(js.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/"(memglow\.[\w.]+)"/g)).map((m) => m[1]);
+  assert.deepStrictEqual(keys, ["memglow.hub.section"], "the settings' persistence stays with the stage; the drawer only remembers its last section");
 });
 
 test("settings: new texts exist in the eight languages, French in the tu voice", () => {

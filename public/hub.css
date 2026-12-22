@@ -19,20 +19,22 @@
 .mg-hub__title { margin: 0; color: var(--mg-ink); font: 700 var(--mg-t-xl)/var(--mg-lh-tight) var(--mg-f-display); letter-spacing: var(--mg-track-display); }
 .mg-shell .mg-hub__close { border-radius: var(--mg-r-pill); }
 
-/* The four sections: ink on paper for the one that is open. */
+/* The four sections: one row that shares its width by the length of each name ("IA" leaves room to
+   "Affichage"), each name whole at 390 px in the eight languages.
+   ONE grammar for "this one is chosen", here and in the segmented controls below (mood, theme): a
+   tint of the accent with its ink. The full accent stays for a main action and for a switch that is on. */
 .mg-hub__tabs {
-  flex: none; display: flex; gap: var(--mg-s-2); padding: 0 var(--mg-s-5) var(--mg-s-4); border-bottom: 1px solid var(--mg-line);
-  overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
+  flex: none; display: flex; gap: 2px; margin: 0 var(--mg-s-5) var(--mg-s-4); padding: 3px;
+  border: 1px solid var(--mg-line); border-radius: var(--mg-r-pill); background: var(--mg-surface-2);
 }
-.mg-hub__tabs::-webkit-scrollbar { display: none; }
 .mg-hub__tab {
-  flex: none; min-height: 36px; padding: 0 var(--mg-s-4); border: 1px solid var(--mg-line-2); border-radius: var(--mg-r-pill);
-  background: transparent; color: var(--mg-ink-2); font: 600 var(--mg-t-xs)/1 var(--mg-f-body); white-space: nowrap; cursor: pointer;
+  flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 0 var(--mg-s-2); border: 1px solid transparent; border-radius: var(--mg-r-pill);
+  background: transparent; color: var(--mg-ink-2); font: 600 var(--mg-t-xs)/1 var(--mg-f-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
   transition: background-color var(--mg-d-1) var(--mg-e-out), color var(--mg-d-1) var(--mg-e-out), border-color var(--mg-d-1) var(--mg-e-out), transform var(--mg-d-1) var(--mg-e-out);
 }
-.mg-hub__tab:hover { border-color: var(--mg-ink); color: var(--mg-ink); }
+.mg-hub__tab:hover { color: var(--mg-ink); }
 .mg-hub__tab:active { transform: scale(.97); }
-.mg-hub__tab[aria-selected="true"] { background: var(--mg-ink); border-color: var(--mg-ink); color: var(--mg-surface); }
+.mg-hub__tab[aria-selected="true"], .mg-seg__b[aria-checked="true"] { background: var(--mg-accent-soft); border-color: color-mix(in oklab, var(--mg-accent) 55%, transparent); color: var(--mg-accent-ink); font-weight: 700; }
 .mg-hub__tab:focus-visible, .mg-hub__panel :focus-visible { outline: 2px solid var(--mg-focus); outline-offset: 2px; }
 
 .mg-hub__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: var(--mg-s-5); }
@@ -93,12 +95,11 @@
 .mg-set__eyebrow { margin: 0; color: var(--mg-ink-3); font: 600 var(--mg-t-2xs)/1 var(--mg-f-body); letter-spacing: .12em; text-transform: uppercase; }
 .mg-seg { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--mg-line); border-radius: var(--mg-r-pill); background: var(--mg-surface-2); }
 .mg-seg__b {
-  flex: 1 1 0; min-height: 40px; padding: 0 var(--mg-s-3); border: 0; border-radius: var(--mg-r-pill); background: transparent; color: var(--mg-ink-2);
+  flex: 1 1 0; min-height: 40px; padding: 0 var(--mg-s-3); border: 1px solid transparent; border-radius: var(--mg-r-pill); background: transparent; color: var(--mg-ink-2);
   font: 600 var(--mg-t-xs)/1.2 var(--mg-f-body); cursor: pointer; white-space: nowrap;
   transition: background-color var(--mg-d-1) var(--mg-e-out), color var(--mg-d-1) var(--mg-e-out);
 }
 .mg-seg__b:hover { color: var(--mg-ink); }
-.mg-seg__b[aria-checked="true"] { background: var(--mg-accent); color: var(--mg-on-accent); font-weight: 700; }
 .mg-seg--sm { flex: none; }
 .mg-seg--sm .mg-seg__b { flex: none; min-height: 34px; padding: 0 var(--mg-s-4); }
 .mg-set__note { margin: 0; min-height: 1.4em; color: var(--mg-ink-2); font-size: var(--mg-t-xs); line-height: 1.4; }
@@ -146,8 +147,8 @@
     border-radius: var(--mg-r-lg) var(--mg-r-lg) 0 0; animation-name: mg-sheet-in;
   }
   .mg-hub__head { padding: var(--mg-s-4) var(--mg-s-4) var(--mg-s-3); }
-  .mg-hub__tabs { padding: 0 var(--mg-s-4) var(--mg-s-3); }
-  .mg-hub__tab { min-height: var(--mg-tap); font-size: var(--mg-t-sm); }
+  .mg-hub__tabs { margin: 0 var(--mg-s-4) var(--mg-s-3); }
+  .mg-hub__tab { min-height: var(--mg-tap); font-size: var(--mg-t-xs); }
   .mg-hub__body { padding: var(--mg-s-4) var(--mg-s-4) var(--mg-s-6); }
   .mg-hub__foot { display: block; padding: var(--mg-s-3) var(--mg-s-4) calc(var(--mg-s-3) + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--mg-line); }
   .mg-hub__foot:empty { padding-top: 0; border-top: 0; }

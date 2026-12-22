@@ -70,7 +70,12 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
   HUB_SECTIONS.forEach(function (s) { tabs[s] = $("mg-hub-tab-" + s); panes[s] = $("mg-hub-" + s); });
   // The forms two sections hold, and the button their owner listens to (it loads the form, then shows it).
   var FORMS = { groups: { tile: $("mg-zones"), ask: $("mem-zones") }, ai: { tile: $("mg-llmset"), ask: $("mem-llmset") } };
-  var current = null, last = null, opener = null, selecting = false;
+  // The section last shown comes back at the next visit, on this device: a comfort, not a setting
+  // (the stage keeps the settings themselves, and saves them on the instance).
+  var KEY_LAST = "memglow.hub.section";
+  function recall() { try { return window.localStorage.getItem(KEY_LAST); } catch (e) { return null; } }
+  function remember(s) { try { window.localStorage.setItem(KEY_LAST, s); } catch (e) { /* private browsing: forgotten at the next load */ } }
+  var current = null, last = recall(), opener = null, selecting = false;
   var T = function (key, en) {
     if (BUS && typeof BUS.t === "function") return BUS.t(key, null, en);
     var M = window.MemglowI18n;
@@ -111,6 +116,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
       }
     });
     current = last = section;
+    if (isOpen()) remember(section);
     if (body) body.scrollTop = 0;
     var f = FORMS[section];
     // Its owner loads the form (fresh values at each visit) and shows it; see the observer below.
