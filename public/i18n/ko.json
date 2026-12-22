@@ -1044,6 +1044,7 @@
   "cause.usage-limit": "AI가 사용 한도에 도달했습니다. {time}에 다시 사용할 수 있습니다.",
   "cause.usage-limit-later": "AI가 사용 한도 또는 크레딧에 도달했습니다. 나중에 다시 시도하세요.",
   "cause.auth": "AI가 키 또는 로그인을 거부했습니다. AI 설정에서 고치세요.",
+  "cause.busy": "AI가 지금 바쁩니다. 1분 뒤에 다시 시도하세요.",
   "cause.timeout": "AI가 응답하는 데 너무 오래 걸렸습니다.",
   "cause.unreachable": "AI에 연결할 수 없습니다(네트워크).",
   "cause.split-too-small": "AI가 나눌 곳을 찾지 못했습니다(제안한 파트가 2개 미만).",

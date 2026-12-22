@@ -1045,6 +1045,7 @@
   "cause.usage-limit": "The AI has reached its usage limit; it can be used again at {time}.",
   "cause.usage-limit-later": "The AI has reached its usage limit or credit; try again later.",
   "cause.auth": "The AI refused the key or sign-in: fix it in the AI settings.",
+  "cause.busy": "The AI is busy right now; try again in a minute.",
   "cause.timeout": "The AI took too long to answer.",
   "cause.unreachable": "The AI could not be reached (network).",
   "cause.split-too-small": "The AI found nothing to divide: it proposed fewer than 2 parts.",

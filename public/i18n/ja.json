@@ -1044,6 +1044,7 @@
   "cause.usage-limit": "AI は利用上限に達しました。{time} に再び使えるようになります。",
   "cause.usage-limit-later": "AI は利用上限またはクレジットに達しました。しばらくしてからもう一度お試しください。",
   "cause.auth": "AI がキーまたはサインインを拒否しました。AI 設定で直してください。",
+  "cause.busy": "AI は現在混み合っています。1 分後にもう一度お試しください。",
   "cause.timeout": "AI の応答に時間がかかりすぎました。",
   "cause.unreachable": "AI に接続できませんでした（ネットワーク）。",
   "cause.split-too-small": "AI は分割できる箇所を見つけられませんでした（提案は 2 パート未満）。",

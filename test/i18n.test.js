@@ -765,6 +765,28 @@ test("failure causes: every code is translated in 8 languages and reaches the pa
   // Tomorrow when the time has passed today; another zone through Intl.
   assert.strictEqual(fc.resetTime("resets 9am (UTC)", now), Date.parse("2026-12-20T09:01:00Z"));
   assert.strictEqual(fc.resetTime("resets 7pm (Europe/Paris)", now), Date.parse("2026-12-19T18:01:00Z"));
+  // S11 of the 12-21 critique. A provider that is briefly busy is not out of credit: a minute (or
+  // the delay it asks for), under its own words; a real limit without a reset time keeps the hour.
+  for (const raw of ["anthropic: server error (HTTP 529) overloaded_error: Overloaded", "HTTP 429 rate limited", "Too many requests"]) {
+    const b = fc.classify(raw, now);
+    assert.strictEqual(b.code, "busy", raw);
+    assert.strictEqual(b.kind, "limit", "still provider-wide: nobody asks meanwhile");
+    assert.strictEqual(b.until, now + 60000, raw);
+  }
+  assert.strictEqual(fc.classify("HTTP 429 rate limited, retry in 7 s", now).until, now + 8000, "the provider's own delay");
+  assert.strictEqual(fc.classify("HTTP 429, retry in 86400 s", now).until, now + 15 * 60000, "capped: busy never becomes a long lockout");
+  for (const raw of ["You've hit your usage limit", "Claude AI usage limit reached", "insufficient_quota", "Your credit balance is too low"]) {
+    const u = fc.classify(raw, now);
+    assert.strictEqual(u.code, "usage-limit-later", raw);
+    assert.strictEqual(u.until, now + 3600000, raw);
+  }
+  assert.strictEqual(fc.classify("rate limit reached · resets 5pm (UTC)", now).code, "usage-limit", "an announced reset is a usage limit, whatever the words");
+  assert.match(aiPage.aiCause(fc.classify("Overloaded", now), T(loadLang("fr")), "x"), /occupée/);
+  // Without a zone the time is this machine's local time (the Claude Code CLI writes none), not UTC.
+  const local = new Date(2026, 11, 19, 14, 30).getTime();
+  assert.strictEqual(fc.resetTime("You've hit your session limit · resets 4:40pm", local), new Date(2026, 11, 19, 16, 41).getTime());
+  assert.strictEqual(fc.resetTime("resets 9am", local), new Date(2026, 11, 20, 9, 1).getTime(), "tomorrow when it has passed");
+  assert.strictEqual(fc.classify("session limit · resets 4:40pm", local).until - local, 131 * 60000, "2 h 11 min, in any time zone");
   // A failed job is worded in the page language.
   const html = aiPage.aiRenderJob({ id: "j", kind: "split", state: "failed", note: { id: "n", label: "N" }, error: "raw english", cause: c }, "x", T(loadLang("fr")));
   assert.match(html, /limite d’utilisation/);

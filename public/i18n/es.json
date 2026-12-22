@@ -1044,6 +1044,7 @@
   "cause.usage-limit": "La IA alcanzó su límite de uso; volverá a estar disponible a las {time}.",
   "cause.usage-limit-later": "La IA alcanzó su límite de uso o su crédito; inténtalo más tarde.",
   "cause.auth": "La IA rechazó la clave o el inicio de sesión: corrígelo en los ajustes de la IA.",
+  "cause.busy": "La IA está ocupada en este momento; inténtalo de nuevo en un minuto.",
   "cause.timeout": "La IA tardó demasiado en responder.",
   "cause.unreachable": "No se pudo contactar con la IA (red).",
   "cause.split-too-small": "La IA no encontró nada que dividir: propuso menos de 2 partes.",

@@ -1044,6 +1044,7 @@
   "cause.usage-limit": "AI 已达到使用上限；将在 {time} 恢复可用。",
   "cause.usage-limit-later": "AI 已达到使用上限或额度；请稍后再试。",
   "cause.auth": "AI 拒绝了密钥或登录：请在 AI 设置中修正。",
+  "cause.busy": "AI 目前繁忙，请一分钟后重试。",
   "cause.timeout": "AI 响应时间过长。",
   "cause.unreachable": "无法连接到 AI（网络）。",
   "cause.split-too-small": "AI 没有找到可拆分之处：它提出的部分少于 2 个。",
