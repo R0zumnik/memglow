@@ -186,10 +186,14 @@ test("the page: the sentence and the sky, the timeline and the week beside the d
   const html = C.controlRender(data({ issues }), T, {}, NOW, "en");
   const order = ['id="overview"', 'class="sky"', 'class="cols"', 'class="told"', 'id="maintenance"', 'id="issues"', 'id="workers"', 'id="savings"', 'id="provider"', 'id="settings"', 'class="foot"'].map((x) => html.indexOf(x));
   assert.ok(order.every((x, i) => x >= 0 && (i === 0 || x > order[i - 1])), "in this order: " + order.join(" "));
-  assert.match(html, /<span class="state state--ok">.*?All good<\/span><span class="lead__date">Saturday, December 19<\/span>/);
+  // S13: one attempt failed in the last 24 hours — the badge does not say "All good" over it.
+  assert.match(html, /<span class="state state--warn">Worth a look<\/span><span class="lead__date">Saturday, December 19<\/span>/);
+  const calm = C.controlRender(data({ events: { autoSplit: [] } }), T, {}, NOW, "en");
+  assert.match(calm, /<span class="state state--ok">.*?All good<\/span>/, "said when it is true");
+  assert.match(calm, /<li class="fig"><b>0<\/b><span>errors<\/span><\/li>/, "0 errors, plural");
   assert.match(html, /<p class="lead__lede">Nothing was deleted\. Next pass /);
   // The conclusion first: one main action, what stays true if it is ignored, three figures.
-  assert.match(html, /<a class="cta" href="#issues">Review the 1 suggestion<\/a><p class="cta__keep">Or leave it all: nothing changes\.<\/p><ul class="figs"><li class="fig fig--warn"><b>1<\/b><span>to review<\/span><\/li><li class="fig fig--crit"><b>1<\/b><span>errors<\/span><\/li>/);
+  assert.match(html, /<a class="cta" href="#issues">Review the 1 suggestion<\/a><p class="cta__keep">Or leave it all: nothing changes\.<\/p><ul class="figs"><li class="fig fig--warn"><b>1<\/b><span>to review<\/span><\/li><li class="fig fig--warn"><b>1<\/b><span>error<\/span><\/li>/);
   assert.match(html, /<p class="lead__meta"><span class="lead__fact">Last pass 02:40<\/span><span class="lead__fact">5 AI calls<\/span><span class="lead__fact">1 attempt did not go through; nothing was changed\.<\/span>/);
   // A decision is a card: whose it is, what, why, what to do, and three actions.
   assert.match(html, /<li class="issue issue--warn"><span class="issue__bar" aria-hidden="true"><\/span><div><p class="issue__eye">Yours to decide<\/p><h4>Orphan note, nothing leads to it <span class="tag">R5<\/span><\/h4>/);
@@ -254,4 +258,52 @@ test("the shell and the stylesheet: the viewer's bar, the shared tokens, one bre
   assert.match(css, /body::before \{[^}]*z-index: -1;[^}]*radial-gradient/);
   // The owner's rule.
   for (const [name, text] of [["panel.css", css], ["panel.html", html], ["control.js", js]]) assert.doesNotMatch(text, /\bstar(s|field|ry)?\b|étoile|✦|✧|★|☆|⭐/i, name + ": no stars");
+});
+
+// S10 of the 12-21 critique: a usage-limit pause of auto-split was invisible in Night Shift.
+test("auto-split waits for its AI: said under the conclusion and on its card, with the cause and the hour; stuck notes say why and when next", () => {
+  const T = C.defaultControlT;
+  const d = data({ events: { autoSplit: [
+    { t: at(30), kind: "split", note: "trip-japan", detail: "2 part(s): a, b" },
+    { t: at(2), kind: "split-paused", note: "big-note", detail: "The AI has reached its usage limit; it can be used again at 4:40pm (UTC). Waiting until 2026-12-19 16:41 UTC." },
+  ] } });
+  const as = d.setup.control.memoryMaintenance.autoSplit;
+  as.paused = { until: NOW + 2 * 3600000, cause: { code: "usage-limit", params: { time: "4:40pm (UTC)" }, plain: "The AI has reached its usage limit; it can be used again at 4:40pm (UTC)." } };
+  as.stuck = [
+    { note: "memory/project/big-note.md", scans: 3, message: "ai-error: timed out", cause: { code: "timeout", params: {}, plain: "The AI took too long to answer." }, nextTryAt: NOW + 86400000 },
+    { note: "memory/x/flat.md", scans: 4, message: "cannot-split: fewer than 2 parts", cause: { code: "split-too-small", params: {}, plain: "The AI found nothing to divide: it proposed fewer than 2 parts." }, nextTryAt: null },
+  ];
+  const m = C.controlModel(d, NOW);
+  assert.strictEqual(m.kind, "ok", "a wait is not a failure: nothing to fix");
+  assert.strictEqual(m.aiWait.worker, "split");
+  assert.strictEqual(m.aiWait.until, NOW + 2 * 3600000);
+  assert.strictEqual(m.paused.length, 0, "not one of the workers stopped on a bad key");
+  const story = C.controlStory(m);
+  assert.strictEqual(story.counts.errors, 0, "a wait is not counted as an error");
+  assert.ok(story.week.some((x) => x.e.kind === "split-paused"), "but the story tells it");
+  const without = C.controlStory(C.controlModel(data({ events: { autoSplit: [{ t: at(30), kind: "split", note: "trip-japan", detail: "2 part(s): a, b" }] } }), NOW));
+  assert.strictEqual(story.counts.ai, without.counts.ai + 1, "the call that met the limit was made");
+  const html = C.controlRender(d, T, {}, NOW, "en");
+  assert.match(html, /<span class="state state--warn">Worth a look<\/span>/, "not 'All good' while a worker waits");
+  assert.match(html, /<p class="lead__wait" role="status"><b>Automatic splitting waits until [^<]+\.<\/b> The AI has reached its usage limit; it can be used again at 4:40pm \(UTC\)\. Nothing is lost: the notes stay in the queue\.<\/p>/);
+  const card = html.slice(html.indexOf('data-worker="split"'), html.indexOf('data-worker="structure"'));
+  assert.match(card, /chip--warn[^>]*>.*?Waiting/);
+  assert.match(card, /<p class="wwait"><b>Automatic splitting waits until/);
+  assert.match(card, /<div class="wstuck"><p><b>2 notes cannot be split for now<\/b><\/p><ul><li><b>big-note<\/b> The AI took too long to answer\. <span class="wstuck__next">Next try: [^<]+\.<\/span><\/li><li><b>flat<\/b> The AI found nothing to divide: it proposed fewer than 2 parts\. <span class="wstuck__next">Tried again when the note changes\.<\/span><\/li>/);
+  assert.match(card, /class="events__wait"><time>[^<]*<\/time><span>big-note: Waiting for the AI\. Nothing was changed\./);
+  // In French, the cause comes from the page's own `cause.*` words.
+  const fr = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "public", "i18n", "fr.json"), "utf8"));
+  const Tfr = (k, p) => C.resolveTextControl(fr, k, p);
+  const htmlFr = C.controlRender(d, Tfr, {}, NOW, "fr");
+  assert.match(htmlFr, /Le découpage automatique attend jusqu’à [^<]+\.<\/b> L’IA a atteint sa limite d’utilisation ; elle sera de nouveau disponible à 4:40pm \(UTC\)\./);
+  assert.match(htmlFr, /En attente de l’IA\. Rien n’a été modifié\. L’IA a atteint sa limite d’utilisation ; elle sera de nouveau disponible à 4:40pm \(UTC\)\./, "the log line too");
+  assert.doesNotMatch(htmlFr, /The AI has reached/);
+  // Once the time has come, nothing is said any more.
+  assert.strictEqual(C.controlModel(d, NOW + 3 * 3600000).aiWait, null);
+  // The viewer lets both fields through, validated (lib/setup.js), and the week counts the call.
+  const src = fs.readFileSync(path.join(__dirname, "..", "lib", "setup.js"), "utf8");
+  assert.match(src, /paused: isObject\(j\.autoSplit\.paused\) && Number\.isFinite\(j\.autoSplit\.paused\.until\)/);
+  const weekly = require("../lib/weekly-report");
+  const w = weekly.buildWeeklyReport ? weekly.buildWeeklyReport({ autoSplitEvents: [{ t: NOW - 1000, kind: "split-paused", note: "n", detail: "x" }], structureEvents: [], archiveEvents: [] }, NOW) : null;
+  if (w) { assert.strictEqual(w.aiCalls, 1); assert.strictEqual(w.errors, 0); }
 });

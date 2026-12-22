@@ -653,6 +653,7 @@
   "panel.tallyFixes": { "one": "構造修正 {n} 件", "other": "構造修正 {n} 件" },
   "panel.tallyArchived": { "one": "{n} 件のセクションをアーカイブ", "other": "{n} 件のセクションをアーカイブ" },
   "panel.verdictOk": "問題なし",
+  "panel.verdictWatch": "要確認",
   "panel.verdictNeeds": "対応が必要",
   "panel.verdictSetup": "未設定",
   "panel.verdictOkText": "何も削除されていません。次回の実行: {when}。",

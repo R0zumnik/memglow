@@ -653,6 +653,7 @@
   "panel.tallyFixes": { "one": "구조 수정 {n}건", "other": "구조 수정 {n}건" },
   "panel.tallyArchived": { "one": "섹션 {n}개 보관", "other": "섹션 {n}개 보관" },
   "panel.verdictOk": "모두 정상",
+  "panel.verdictWatch": "확인 필요",
   "panel.verdictNeeds": "확인 필요",
   "panel.verdictSetup": "아직 설정 안 됨",
   "panel.verdictOkText": "삭제된 것은 없습니다. 다음 실행: {when}.",

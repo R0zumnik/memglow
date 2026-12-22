@@ -653,6 +653,7 @@
   "panel.tallyFixes": { "one": "结构修正 {n} 项", "other": "结构修正 {n} 项" },
   "panel.tallyArchived": { "one": "归档 {n} 个章节", "other": "归档 {n} 个章节" },
   "panel.verdictOk": "一切正常",
+  "panel.verdictWatch": "值得留意",
   "panel.verdictNeeds": "需要你处理",
   "panel.verdictSetup": "尚未设置",
   "panel.verdictOkText": "没有删除任何内容。下次运行：{when}。",

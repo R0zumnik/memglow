@@ -125,7 +125,7 @@ var EN_CONTROL = {
   "panel.ctaReview": { one: "Review the {n} suggestion", other: "Review the {n} suggestions" },
   "panel.ctaKeep": "Or leave it all: nothing changes.",
   "panel.figReview": "to review",
-  "panel.figErrors": "errors",
+  "panel.figErrors": { one: "error", other: "errors" },
   "panel.figTidied": "tidied (7 d)",
   "panel.verdictNeedsText": { one: "{n} worker is paused. Nothing in your memory was changed.", other: "{n} workers are paused. Nothing in your memory was changed." },
   "panel.verdictNeedsLink": "Check the AI provider",
@@ -402,6 +402,14 @@ var EN_CONTROL = {
   "panel.did.fixFailed": "A fix could not be applied. Nothing was changed.",
   "panel.did.archiveFailed": "Could not be archived. Nothing was changed.",
   "panel.did.authError": "The AI key was refused. Nothing was changed.",
+  "panel.did.splitPaused": "Waiting for the AI. Nothing was changed.",
+  "panel.verdictWatch": "Worth a look",
+  "panel.statusWaiting": "Waiting",
+  "panel.splitWaits": "Automatic splitting waits until {when}.",
+  "panel.splitWaitsKeep": "Nothing is lost: the notes stay in the queue.",
+  "panel.stuckTitle": { one: "{n} note cannot be split for now", other: "{n} notes cannot be split for now" },
+  "panel.stuckNext": "Next try: {when}.",
+  "panel.stuckWhenChanged": "Tried again when the note changes.",
   "panel.evWhy": "Why",
   "panel.evAi": "Decided with the AI",
   "panel.evParts": "Its parts",
@@ -1074,8 +1082,9 @@ function controlRenderSky(m, T, lang, story) {
  */
 /** Three figures under the conclusion: what waits for you, what went wrong, what was tidied. */
 function controlFigures(m, story, T, lang) {
-  var f = function (n, key, cls) { return '<li class="fig' + (cls ? " fig--" + cls : "") + '"><b>' + cEsc(cNum(n, lang)) + '</b><span>' + cEsc(T(key)) + '</span></li>'; };
-  return '<ul class="figs">' + f(m.review, "panel.figReview", m.review ? "warn" : "") + f(story.counts.errors || 0, "panel.figErrors", story.counts.errors ? "crit" : "") + f(m.tidied || 0, "panel.figTidied") + '</ul>';
+  // The label follows its number ("1 error", "2 errors"). An attempt that failed changed nothing: amber, not red.
+  var f = function (n, key, cls) { return '<li class="fig' + (cls ? " fig--" + cls : "") + '"><b>' + cEsc(cNum(n, lang)) + '</b><span>' + cEsc(T(key, { n: Number(n) || 0 })) + '</span></li>'; };
+  return '<ul class="figs">' + f(m.review, "panel.figReview", m.review ? "warn" : "") + f(story.counts.errors || 0, "panel.figErrors", story.counts.errors ? "warn" : "") + f(m.tidied || 0, "panel.figTidied") + '</ul>';
 }
 
 function controlRenderHead(m, T, lang, story) {
@@ -1099,7 +1108,10 @@ function controlRenderHead(m, T, lang, story) {
     lede = T("panel.verdictUnreachableText", { error: cReach(m.mm.error, T) });
     door("#setup-steps", T("panel.verdictSetupLink"));
   } else {
-    state = '<span class="state state--ok">' + cIcon("check", 15, 2.8) + cEsc(T("panel.verdictOk")) + '</span>';
+    // "All good" is said only when it is: not over a failed attempt, not while a worker waits for its AI.
+    state = story.counts.errors || m.aiWait
+      ? '<span class="state state--warn">' + cEsc(T("panel.verdictWatch")) + '</span>'
+      : '<span class="state state--ok">' + cIcon("check", 15, 2.8) + cEsc(T("panel.verdictOk")) + '</span>';
     title = controlStorySentence(m, T, lang, story);
     lede = m.nextPass != null ? T("panel.verdictOkText", { when: cWhen(m.nextPass, m.now, lang) }) : T("panel.verdictOkTextNoNext");
   }

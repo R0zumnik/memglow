@@ -653,6 +653,7 @@
   "panel.tallyFixes": { "one": "{n} Strukturkorrektur", "other": "{n} Strukturkorrekturen" },
   "panel.tallyArchived": { "one": "{n} Abschnitt archiviert", "other": "{n} Abschnitte archiviert" },
   "panel.verdictOk": "Alles gut",
+  "panel.verdictWatch": "Einen Blick wert",
   "panel.verdictNeeds": "Braucht dich",
   "panel.verdictSetup": "Nicht eingerichtet",
   "panel.verdictOkText": "Nichts wurde gelöscht. Nächster Lauf: {when}.",
