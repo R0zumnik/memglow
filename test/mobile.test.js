@@ -304,7 +304,7 @@ test("search across languages: a French query finds notes named in English, by n
   assert.deepStrictEqual(ids("chauff"), ["ha-boiler"], "four letters that begin a word of the table already stand for it");
   assert.deepStrictEqual(ids("sécurité"), ["sec"], "accents are folded");
   assert.deepStrictEqual(ids("securite"), ["sec"]);
-  assert.deepStrictEqual(ids("mot de passe"), ["pw", "sec"], "an expression is one idea, found in a description (shortest name first)");
+  assert.deepStrictEqual(ids("mot de passe"), ["pw", "sec"], "an expression is one idea, found in a description (the one that says it earliest first)");
   assert.deepStrictEqual(ids("maison"), ["ha-boiler"], "the group's name, as the reader wrote it");
   assert.deepStrictEqual(ids("voiture"), ["bike"], "the folder (vehicles); and car is not career");
   assert.deepStrictEqual(ids("pare-feu réseau"), ["sec"], "every idea of the query must be there");
@@ -318,6 +318,72 @@ test("search across languages: a French query finds notes named in English, by n
   for (const line of app.MOTS_EQUIVALENTS) assert.strictEqual(line, app.plierTexte(line), line);
   // The eight languages say "nothing for …" with the words typed.
   for (const l of ["en", "fr", "de", "es", "pt-BR", "ja", "ko", "zh-CN"]) assert.match(JSON.parse(read("public/i18n/" + l + ".json"))["search.none"], /\{q\}/, l);
+});
+
+// M2 of the 12-21 critique: the FR ↔ EN table put unrelated notes first. It is now a fallback with
+// one idea per line; these are the queries that went wrong on the real memory.
+test("search across languages: the table is a tight fallback, and the first rows are the right notes", () => {
+  const N = (id, label, description, subtheme, theme) => ({ id, label, description: description || "", subtheme: subtheme || "general", theme: theme || "tech" });
+  const nodes = [
+    N("plan", "Nx audit cleanup plan", "Read-only cleanup plan for the automations."),
+    N("map", "Family documents archive map", "Where each paper is filed.", "admin-finance", "family"),
+    N("ha-admin", "Nx access and admin", "Admin accounts of Home Assistant."),
+    N("works", "Orchard listing watch how it works", "How the watch works, step by step."),
+    N("reno", "Renovation neighbour 12", "The neighbour's renovation."),
+    N("banner", "Live graph split banner", "The auto-split banner and the auto mode."),
+    N("bike", "Cargo bike", "", "vehicles", "family"),
+    N("facts", "Lot b archived yaml", "Key facts and key points of the lot."),
+    N("clean", "Photo clean up lot 7", "The clean-up list."),
+    N("ssh", "Office network ssh", "SSH keys per machine.", "network"),
+    N("job", "Job requests 2026", "Roles applied for.", "career", "work"),
+    N("health", "Nx health review", "Whole-house health review of the system."),
+    N("mac", "Mac", "Summary of the Mac's set-up."),
+    N("gate", "Security incident gate", "The gate opened alone."),
+    N("gate-parts", "Security incident gate followups", "What was done after."),
+    N("hub", "R0zumnik hub", "The family's web page.", "portal"),
+    N("nas-layout", "Nas home layout", "Folders of volume1."),
+    N("flight", "Zed airways claim 2026", "Paris-Milan flight, closed."),
+  ];
+  const names = { family: "Moi & famille", work: "Pro", tech: "Tech & Claude" };
+  const o = { theme: (n) => names[n.theme], sous: (n) => n.subtheme.replace(/-/g, " "), liens: (n) => (n.id === "hub" ? 9 : 1) };
+  const ids = (q) => app.chercherNotes(nodes, q, 9, o).map((n) => n.id);
+  assert.deepStrictEqual(ids("carte"), ["map"], "a map, not a plan");
+  assert.deepStrictEqual(ids("papiers"), ["map"], "documents, not Home Assistant's admin");
+  assert.deepStrictEqual(ids("travaux"), ["reno"], "not 'how it works'");
+  assert.deepStrictEqual(ids("voiture"), ["bike"], "not auto-split");
+  assert.deepStrictEqual(ids("clé"), ["ssh"], "keys; neither 'key facts' nor 'clean up'");
+  assert.deepStrictEqual(ids("travail"), ["job"], "the job, and the Pro group's folder; 'work' is not 'works'");
+  assert.deepStrictEqual(ids("poste"), ["job"]);
+  assert.deepStrictEqual(ids("santé"), [], "the system's health is not one's health: nothing is better than noise");
+  assert.deepStrictEqual(ids("résumé"), [], "'summary' is in any description");
+  assert.deepStrictEqual(ids("portail"), ["gate", "hub", "gate-parts"], "the gate and the portal; a part waits behind the whole notes");
+  assert.deepStrictEqual(ids("vol"), ["flight"], "three letters are a whole word: not volume1");
+  // One idea per line: none of the words that glued two ideas is back.
+  const line = (w) => app.MOTS_EQUIVALENTS.filter((l) => (" " + l + " ").includes(" " + w + " "));
+  for (const w of ["plan", "admin", "administratif", "auto", "works", "key", "health", "summary", "doctor"]) assert.deepStrictEqual(line(w), [], w);
+  assert.strictEqual(line("portal").length, 1);
+});
+
+test("search across languages: what was typed first; the table only when fewer than three names hold it", () => {
+  const nodes = [
+    { id: "a", label: "Plan of the week" }, { id: "b", label: "Garden plan" }, { id: "c", label: "Planning 2026" },
+    { id: "m", label: "World map" }, { id: "d", label: "Other", description: "A map of the attic." },
+  ];
+  const ids = (q, list) => app.chercherNotes(list || nodes, q, 9).map((n) => n.id);
+  assert.deepStrictEqual(ids("map"), ["m", "d"], "typed: the name, then the description");
+  assert.deepStrictEqual(ids("carte"), ["m", "d"], "nothing typed is found: the table (carte = map), the name before the description");
+  const cartes = nodes.concat([{ id: "x", label: "Carte grise" }, { id: "y", label: "Carte bancaire" }, { id: "z", label: "Carte vitale" }]);
+  assert.deepStrictEqual(ids("carte", cartes), ["y", "x", "z"], "three names hold the word: the table is not used");
+  // A description reached only through the table never fills the list next to three better notes.
+  const many = [{ id: "f1", label: "Family tree" }, { id: "f2", label: "Family rules" }, { id: "f3", label: "The family" }, { id: "f4", label: "Recipes", description: "What the family cooks." }];
+  assert.deepStrictEqual(ids("famille", many), ["f3", "f1", "f2"]);
+  assert.deepStrictEqual(ids("famille", many.slice(2)), ["f3", "f4"], "with fewer than three, it helps");
+  // Descriptions: the one that says it earliest comes first, not the shortest name.
+  const desc = [{ id: "late", label: "Zed", description: "Routers, switches and, last, each password." }, { id: "early", label: "A long name here", description: "Password vault." }];
+  assert.deepStrictEqual(ids("mot de passe", desc), ["early", "late"]);
+  // Folders: the most linked note first.
+  const dossier = [{ id: "p1", label: "Alpha", subtheme: "vehicles" }, { id: "p2", label: "Beta long", subtheme: "vehicles" }];
+  assert.deepStrictEqual(app.chercherNotes(dossier, "voiture", 9, { sous: (n) => n.subtheme, liens: (n) => (n.id === "p2" ? 5 : 1) }).map((n) => n.id), ["p2", "p1"]);
 });
 
 test("phone search: matching notes ranked for a list of rows; the list exists only in the phone layout", () => {

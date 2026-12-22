@@ -427,37 +427,42 @@ function setupSearchFold(o) {
   return { open: open, close: close, isOpen: estOuvert };
 }
 /* ---- Search across languages ----
-   Notes are named in English ("The family"), the reader often types French ("famille"). Besides the
-   name and the id, a query is matched on the note's description, its folder (sub-theme) and the
-   name of its group — which is the reader's own word for it ("Maison") — and each word is also
-   tried through this small table of everyday FR ↔ EN equivalents. One line = one idea; the terms
-   on it stand for each other. Written without accents (the query and the notes are folded too). */
+   Notes are named in English ("The family"), the reader often types French ("famille"). What is
+   typed is looked for first, as typed: in the name, the id, the folder, the group's name (the
+   reader's own word for it, "Maison") and the description. This small table of everyday FR ↔ EN
+   equivalents is only a fallback, used when fewer than three names hold the typed words
+   (chercherNotes below). One line = ONE idea; the terms on it stand for each other, so a word with
+   two meanings stays off ("carte" is a map, not a plan; "auto", "works", "key", "health",
+   "summary", "admin" matched too much that had nothing to do with the query). Written without
+   accents (the query and the notes are folded too). */
 var MOTS_EQUIVALENTS = [
   "famille familial family", "enfant enfants kids children child", "femme epouse wife", "mari epoux husband", "parents parent",
   "anniversaire birthday", "cadeau cadeaux gift gifts", "maison logement domicile home house housing", "appartement appartements flat flats apartment apartments",
   "immeuble batiment building", "location locatif loue rental rent rented", "loyer loyers rent", "locataire locataires tenant tenants", "achat acheter acquisition purchase buy",
-  "vente ventes vendre sale sales sell", "travaux renovation chantier works", "voisin voisins neighbour neighbor", "jardin garden", "cuisine kitchen", "garage",
+  "vente ventes vendre sale sales sell", "travaux renovation chantier", "voisin voisins neighbour neighbor", "jardin garden", "cuisine kitchen", "garage",
   "cave cellar basement", "meuble meubles furnished furniture", "chauffage chaudiere heating boiler heat", "climatisation clim climate air conditioning", "temperature thermostat",
-  "energie energy", "electricite courant electricity power", "eau water", "fuite leak", "adoucisseur softener", "vanne valve", "volet volets shutter shutters cover covers",
-  "lumiere lumieres eclairage light lights lighting", "portail gate", "alarme alarm alarmo", "camera cameras", "enregistrement enregistrements recording recordings",
-  "securite security safety", "domotique home assistant automation automations", "capteur capteurs sensor sensors", "tableau de bord dashboard dashboards",
-  "voiture auto vehicule vehicules car vehicle vehicles", "moto motorbike motorcycle", "impot impots fiscal fiscalite tax taxes dgfip", "banque bancaire bank",
+  "energie energy", "electricite electricity power", "eau water", "fuite leak", "adoucisseur softener", "vanne valve", "volet volets shutter shutters cover covers",
+  "lumiere lumieres eclairage light lights lighting", "portail gate portal", "alarme alarm alarmo", "camera cameras", "enregistrement enregistrements recording recordings",
+  "securite security safety", "domotique home assistant ha automation automations", "capteur capteurs sensor sensors", "tableau de bord dashboard dashboards",
+  "voiture vehicule vehicules car vehicle vehicles", "moto motorbike motorcycle", "impot impots fiscal fiscalite tax taxes dgfip", "banque bancaire bank",
   "epargne placement placements savings", "pret emprunt credit loan financing", "assurance assurances insurance", "comptable comptabilite accountant accounting",
-  "facture factures invoice invoices bill", "argent finances finance budget money", "cout couts prix cost price", "salaire paie pay salary", "notaire notary",
-  "sinistre claim", "contrat contrats contract contracts", "papiers documents document administratif admin", "sante medecin health doctor",
-  "vacances conges holiday holidays vacation", "voyage voyages trip travel", "vol avion flight airlines", "noel christmas", "ecole school",
-  "travail boulot emploi poste job work", "carriere career", "candidature candidatures application applications", "entretien interview", "reunion meeting",
-  "strategie strategy", "partenaire partenaires partner partners", "client clients customer customers lead leads", "marche market", "presentation deck decks slides",
+  "facture factures invoice invoices bill", "argent finances finance budget money", "cout couts prix cost price", "salaire paie salary payroll", "notaire notary",
+  "sinistre claim", "contrat contrats contract contracts", "papiers documents document paperwork papers", "sante medecin medical",
+  "vacances conges holiday holidays vacation", "voyage voyages trip travel", "vol avion flight flights airlines airways", "noel christmas", "ecole school",
+  "travail boulot emploi job work", "poste job", "carriere career", "candidature candidatures application applications", "entretien interview", "reunion meeting",
+  "strategie strategy", "partenaire partenaires partner partners", "client clients customer customers leads", "marche market", "presentation deck decks slides",
   "reseau wifi network", "pare feu parefeu firewall", "routeur router", "serveur server nas", "sauvegarde sauvegardes backup backups", "stockage storage",
-  "mot de passe mots de passe identifiants password passwords credentials", "acces access", "cle cles key keys", "courriel courrier mail email", "ordinateur mac computer",
+  "mot de passe mots de passe identifiants password passwords credentials", "acces access", "cle cles clef clefs keys", "courriel courrier mail email", "ordinateur mac computer",
   "telephone phone", "mise a jour mises a jour update updates upgrade firmware", "panne incident incidents outage", "depannage diagnostic troubleshooting",
   "correctif correction corrections fix fixes", "bogue bug bugs", "installation configuration reglage reglages setup config settings", "nettoyage menage cleanup",
   "memoire memory", "regle regles consigne consignes rule rules conventions", "methode method working", "habitude habitudes preference preferences",
   "retour feedback", "profil profile", "projet projets project projects", "idee idees idea ideas", "tache taches todo backlog", "feuille de route roadmap",
-  "decision decisions", "journal historique log history", "recherche research", "analyse analysis", "revue bilan review audit", "resume synthese summary",
-  "etape etapes step steps", "procedure marche a suivre", "archive archives ancien anciens archived old", "russie russia", "carte plan map", "photo photos",
-  "lancement launch", "version versions release releases", "conception design", "portail web portal", "nuit night", "agent agents", "modele model"
+  "decision decisions", "journal historique log history", "recherche research", "analyse analysis", "revue bilan review audit", "resume synthese",
+  "etape etapes step steps", "procedure marche a suivre", "archive archives ancien anciens archived old", "russie russia", "carte map", "photo photos",
+  "lancement launch", "version versions release releases", "conception design", "nuit night", "agent agents", "modele model"
 ];
+/* Equivalents that must be the exact word: "work" (travail) is not "how it works". */
+var SANS_PLURIEL = { work: 1 };
 /** What is compared: lower case, accents folded (é → e), œ → oe. */
 function plierTexte(s) {
   s = String(s == null ? "" : s).toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae");
@@ -476,7 +481,7 @@ function equivalents() {
   var parMot = {}, groupes = [];
   // A line is words, and expressions of several words: a word that never stands alone in the
   // table of single words below is glued to its neighbours ("mot de passe", "home assistant").
-  var EXPRESSIONS = ["pare feu", "mot de passe", "mots de passe", "mise a jour", "mises a jour", "tableau de bord", "home assistant", "air conditioning", "feuille de route", "marche a suivre", "portail web"];
+  var EXPRESSIONS = ["pare feu", "mot de passe", "mots de passe", "mise a jour", "mises a jour", "tableau de bord", "home assistant", "air conditioning", "feuille de route", "marche a suivre"];
   MOTS_EQUIVALENTS.forEach(function(ligne) {
     var reste = " " + ligne + " ", termes = [];
     EXPRESSIONS.forEach(function(x) {
@@ -517,62 +522,117 @@ function autresTermes(cles, mot) {
   });
   return out;
 }
-/** Is the term in the text (as motsDe gives it)? What was typed counts from the start of a word
-    ("secur" finds "security"); an equivalent from the table must be the whole word, or its plural
-    — "car" (voiture) is not "career". */
-function termeDans(texte, terme, tape) {
+/** Where the term is in the text (as motsDe gives it), or -1. What was typed counts from the start
+    of a word ("secur" finds "security") once it has four letters — "vol" is not "volume", "cle" is
+    not "cleanup"; an equivalent from the table must be the whole word, or
+    its plural — "car" (voiture) is not "career" — and not the first word of another expression
+    of the table: "home" (maison) is not "home assistant". */
+function termeDans(texte, terme, tape, sauf) {
   var p = texte.indexOf(" " + terme);
   while (p >= 0) {
-    if (tape) return true;
-    var fin = texte.substr(p + 1 + terme.length, 3);
-    if (fin.charAt(0) === " " || fin.substr(0, 2) === "s " || fin === "es ") return true;
+    if (tape && (terme.length >= 4 || texte.charAt(p + 1 + terme.length) === " ")) return p;
+    if (tape) { p = texte.indexOf(" " + terme, p + 1); continue; }
+    var apres = p + 1 + terme.length, fin = texte.substr(apres, 3);
+    var entier = fin.charAt(0) === " " || (!SANS_PLURIEL[terme] && (fin.substr(0, 2) === "s " || fin === "es "));
+    if (entier && !debutExpression(texte, p, terme, sauf)) return p;
     p = texte.indexOf(" " + terme, p + 1);
+  }
+  return -1;
+}
+function debutExpression(texte, p, terme, sauf) {
+  var xs = equivalents().expressions;
+  for (var i = 0; i < xs.length; i++) {
+    var x = xs[i];
+    if (x.length > terme.length && x.indexOf(terme + " ") === 0 && texte.substr(p, x.length + 2) === " " + x + " " && !(sauf && sauf.indexOf(x) >= 0)) return true;
   }
   return false;
 }
-function ideeDans(texte, idee) {
-  if (termeDans(texte, idee.mot, true)) return 2;
-  for (var i = 0; i < idee.autres.length; i++) if (termeDans(texte, idee.autres[i], false)) return 1;
-  return 0;
+/** Position of the idea in the text, as typed (etendre false) or through the table too; -1 = absent. */
+function ideeDans(texte, idee, etendre) {
+  if (!etendre) return termeDans(texte, idee.mot, true);
+  for (var i = 0; i < idee.autres.length; i++) {
+    var p = termeDans(texte, idee.autres[i], false, idee.autres);
+    if (p >= 0) return p;
+  }
+  return -1;
 }
 /** Notes matching what is typed, best first.
-    As before: a name that starts with it (0), a word of the name that starts with it (1), a name
-    or an id that contains it (2); then, across languages and fields, every idea of the query found
-    in the name (3), in the name, the folder or the group (4), or with the description's help (5).
-    Alphabetical inside the first three ranks; in the others the shortest name first (the note
-    that IS the subject before its parts). nodes = [{ id, label, description, subtheme }];
-    o = { theme(n) → its group's name, sous(n) → its folder's name } (optional).
+    What was typed, in the name: a name that starts with it (0), a word of the name that starts
+    with it (1), a name or an id that contains it (2), every word of the query in the name (3).
+    Then, each idea of the query placed where it is best found — the worst place of the ideas
+    ranks the note: an equivalent of the table in the name (4); the folder, typed (5) or through
+    the table (6); the group's name, typed (7) or through the table (8); the description, typed (9)
+    or through the table (10).
+    The table is a fallback: with three names or more holding what was typed (at the start of
+    a word), it is not used at all. And a description reached only through the table (10) is shown only when fewer than
+    three better notes exist — it never fills the list next to real matches.
+    The whole notes come before the parts of a note that is itself found as well or better (names,
+    folders and groups first, then descriptions).
+    Order inside a rank: alphabetical for 0–2; names (3–4) the shortest first (the note that IS
+    the subject before its parts); folder and group (5–8) the most linked note first, when
+    o.liens tells; descriptions (9–10) the one that says it earliest.
+    nodes = [{ id, label, description, subtheme }]; o = { theme(n) → its group's name, sous(n) →
+    its folder's name, liens(n) → how many links it has } (all optional).
     → at most `max` of them ([] for an empty query). */
+var CHERCHE_DIRECTS = 3;
 function chercherNotes(nodes, q, max, o) {
   q = String(q || "").trim().toLowerCase();
   if (!q) return [];
-  var trouves = [], idees = ideesDe(q), qp = plierTexte(q);
-  for (var i = 0; i < nodes.length; i++) {
+  var idees = ideesDe(q), qp = plierTexte(q), fiches = [], directs = 0, i, k;
+  for (i = 0; i < nodes.length; i++) {
     var n = nodes[i], a = String(n.label == null ? "" : n.label).toLowerCase(), b = String(n.id == null ? "" : n.id).toLowerCase();
     var ap = plierTexte(a);
     var p = a.indexOf(q), rang = -1;
-    if (p < 0) p = ap.indexOf(qp);
+    // Folded only ("clé" in "clean up"): typed with its accent, it is a whole word, not a start.
+    if (p < 0) { p = ap.indexOf(qp); if (p >= 0 && qp !== q && /[a-z0-9]/.test(ap.charAt(p + qp.length))) p = -1; }
     if (p === 0) rang = 0;
     else if (p > 0 && /[^a-z0-9\u00c0-\uffff]/.test(a.charAt(p - 1))) rang = 1;
     else if (p > 0 || b.indexOf(q) >= 0) rang = 2;
+    var f = { n: n, a: a, rang: rang, etendu: -1, cle: 0 };
     if (rang < 0 && idees.length) {
-      var nom = motsDe(a + " " + b);
-      var lieu = motsDe((n.subtheme || "") + " " + (o && o.sous ? o.sous(n) || "" : "") + " " + (o && o.theme ? o.theme(n) || "" : ""));
-      var desc = n.description ? motsDe(n.description) : " ";
-      var dansNom = 0, dansLieu = 0, partout = 0;
-      for (var k = 0; k < idees.length; k++) {
-        var x = ideeDans(nom, idees[k]), y = x || ideeDans(lieu, idees[k]), z = y || ideeDans(desc, idees[k]);
-        if (x) dansNom++;
-        if (y) dansLieu++;
-        if (z) partout++;
+      var champs = [motsDe(a + " " + b), motsDe((n.subtheme || "") + " " + (o && o.sous ? o.sous(n) || "" : "")), motsDe(o && o.theme ? o.theme(n) || "" : ""), n.description ? motsDe(n.description) : " "];
+      // place of an idea = 2 × field (name, folder, group, description) + (0 typed, 1 through the table)
+      var pireTape = 0, pireTout = 0, posTape = 0, posTout = 0;
+      for (k = 0; k < idees.length; k++) {
+        var tape = -1, tout = -1, pt = 0, pe = 0;
+        for (var c = 0; c < 4 && tout < 0; c++) {
+          var x = ideeDans(champs[c], idees[k], false);
+          if (x >= 0) { tape = tout = 2 * c; pt = pe = x; break; }
+          x = ideeDans(champs[c], idees[k], true);
+          if (x >= 0) { tout = 2 * c + 1; pe = x; }
+        }
+        if (tout >= 0 && tape < 0) for (c = (tout >> 1) + 1; c < 4; c++) { var y = ideeDans(champs[c], idees[k], false); if (y >= 0) { tape = 2 * c; pt = y; break; } }
+        if (tape < 0) pireTape = -1; else if (pireTape >= 0 && tape >= pireTape) { pireTape = tape; posTape = pt; }
+        if (tout < 0) pireTout = -1; else if (pireTout >= 0 && tout >= pireTout) { pireTout = tout; posTout = pe; }
+        if (pireTout < 0) break;
       }
-      if (dansNom === idees.length) rang = 3;
-      else if (dansLieu === idees.length) rang = 4;
-      else if (partout === idees.length) rang = 5;
+      if (pireTape >= 0) { f.rang = 3 + pireTape; f.cle = posTape; }
+      if (pireTout >= 0) { f.etendu = 3 + pireTout; f.cleEtendu = posTout; }
     }
-    if (rang >= 0) trouves.push({ n: n, rang: rang, a: a });
+    if (f.rang === 0 || f.rang === 1 || f.rang === 3) directs++;
+    if (f.rang >= 0 || f.etendu >= 0) fiches.push(f);
   }
-  trouves.sort(function(u, v) { return u.rang - v.rang || (u.rang > 2 ? u.a.length - v.a.length : 0) || (u.a < v.a ? -1 : u.a > v.a ? 1 : 0); });
+  var etendre = directs < CHERCHE_DIRECTS, trouves = [], mieux = 0;
+  fiches.forEach(function(f) {
+    if (etendre && f.etendu >= 0 && (f.rang < 0 || f.etendu < f.rang)) { f.rang = f.etendu; f.cle = f.cleEtendu; }
+    if (f.rang < 0) return;
+    if (f.rang < 10) mieux++;
+    trouves.push(f);
+  });
+  if (mieux >= CHERCHE_DIRECTS) trouves = trouves.filter(function(f) { return f.rang < 10; });
+  trouves.forEach(function(f) {
+    if (f.rang <= 4) f.cle = 0;
+    else if (f.rang <= 8) f.cle = -(o && o.liens ? o.liens(f.n) || 0 : 0);
+  });
+  // A part of a note that is itself found, and found at least as well ("X" and "X details"), waits
+  // behind the whole notes: six rows then show six subjects, not one note and five of its parts.
+  var noms = {};
+  trouves.forEach(function(f) { if (!(noms[f.a] <= f.rang)) noms[f.a] = f.rang; });
+  trouves.forEach(function(f) {
+    f.bande = f.rang <= 8 ? 0 : 2;
+    for (var e = f.a.indexOf(" "); e > 0; e = f.a.indexOf(" ", e + 1)) if (noms[f.a.slice(0, e)] <= f.rang) { f.bande++; break; }
+  });
+  trouves.sort(function(u, v) { return u.bande - v.bande || u.rang - v.rang || (u.rang > 2 ? u.cle - v.cle || u.a.length - v.a.length : 0) || (u.a < v.a ? -1 : u.a > v.a ? 1 : 0); });
   return trouves.slice(0, max || 6).map(function(t) { return t.n; });
 }
 /** Glow by density, phone layout: the same memory drawn in a fifth of the pixels piles its halos
@@ -4013,7 +4073,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     });
   }
   // Where a query is looked for besides a note's name: its group and its folder, as the reader names them.
-  var OU_CHERCHER = { theme: function(n) { return NOM_THEME[themeDe(n)] || ""; }, sous: function(n) { return n.subtheme ? nomSousTheme(n.subtheme) : ""; } };
+  var OU_CHERCHER = { theme: function(n) { return NOM_THEME[themeDe(n)] || ""; }, sous: function(n) { return n.subtheme ? nomSousTheme(n.subtheme) : ""; }, liens: function(n) { return degre[n.id] || 0; } };
   function trouver(q) {
     q = String(q || "").trim().toLowerCase();
     if (!q) return null;
