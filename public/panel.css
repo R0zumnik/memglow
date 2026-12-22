@@ -378,6 +378,14 @@ a.ev__open:hover .ev__note { text-decoration: underline; text-decoration-thickne
 .events .events__none { display: block; color: var(--ink-3); }
 .werr { font-size: .87rem; padding: 10px 12px; border-radius: var(--r-sm); background: var(--crit-soft); color: var(--ink); overflow-wrap: anywhere; }
 .werr b { color: var(--crit); }
+.wwait { font-size: .87rem; padding: 10px 12px; border-radius: var(--r-sm); background: var(--warn-soft); color: var(--ink); overflow-wrap: anywhere; }
+.wwait b, .events__wait span { color: var(--warn); }
+.wstuck { font-size: .87rem; }
+.wstuck p { margin: 0 0 4px; }
+.wstuck ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.wstuck li { padding-left: 10px; border-left: 2px solid var(--line-2); color: var(--ink-2); overflow-wrap: anywhere; }
+.wstuck li b { color: var(--ink); }
+.wstuck__next { color: var(--ink-3); }
 
 /* ---- savings ---- */
 .savehero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px; }

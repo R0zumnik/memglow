@@ -526,7 +526,34 @@ function cIcon(name, size, sw) {
 function controlEventClass(kind) {
   if (kind === "split" || kind === "fix" || kind === "archived") return "act";
   if (/fail|error/.test(String(kind))) return "err";
+  // 0.7.11: the AI said "not now" (usage limit, busy) and the worker waits: not an error, not nothing.
+  if (kind === "split-paused") return "wait";
   return "minor";
+}
+/** `autoSplit.paused` of /api/maintenance ({ until, cause }) while its time has not come, else null. */
+function cWaitOf(p, now) {
+  var until = p ? cTimeOf(p.until) : null;
+  if (until == null || until <= now) return null;
+  return { until: until, cause: p.cause && typeof p.cause === "object" ? p.cause : null };
+}
+/** `autoSplit.stuck`: the notes that failed the same way three scans in a row, with their cause and next try. */
+function cStuckOf(list) {
+  return (Array.isArray(list) ? list : []).filter(function (s) { return s && s.note; }).map(function (s) {
+    return { note: String(s.note), scans: Number(s.scans) || 0, message: String(s.message || ""), cause: s.cause && typeof s.cause === "object" ? s.cause : null, nextTryAt: cTimeOf(s.nextTryAt) };
+  });
+}
+/** A cause from lib/failure-cause.js ({ code, params, plain }) in the page language; its English
+ *  sentence when the page has no words for that code. */
+function cCause(cause, T) {
+  if (!cause || typeof cause.code !== "string" || !/^[a-z][a-z-]*$/.test(cause.code)) return cause && cause.plain ? String(cause.plain) : "";
+  var k = "cause." + cause.code, v = T(k, cause.params || {});
+  return v && v !== k ? v : String(cause.plain || "");
+}
+/** The cause a "split-paused" log line tells (the worker logs the English sentence): read back into its code. */
+function cCauseOfLine(detail) {
+  var d = String(detail || ""), x = /it can be used again at (.+?)\. Waiting/.exec(d);
+  if (x) return { code: "usage-limit", params: { time: x[1] }, plain: d };
+  return { code: /is busy/.test(d) ? "busy" : "usage-limit-later", params: {}, plain: d };
 }
 function cEvents(arr) {
   var out = [];
@@ -557,7 +584,7 @@ function controlModel(d, now) {
   var scS = sc.structure || {}, stAi = scS.ai && scS.ai.enabled ? scS.ai : null;
   var errOf = function (x) { var t = x && x.lastError ? cTimeOf(x.lastError.t) : null; return x && x.lastError ? { t: t, message: String(x.lastError.message || "") } : null; };
   var workers = [
-    { id: "split", on: !!as.enabled, err: errOf(as), provider: as.provider || "", model: as.model || "", keySet: !!as.keySet,
+    { id: "split", on: !!as.enabled, err: errOf(as), wait: cWaitOf(as.paused, now), stuck: cStuckOf(as.stuck), provider: as.provider || "", model: as.model || "", keySet: !!as.keySet,
       last: cTimeOf((sc.autoSplit || {}).lastScanAt), next: cTimeOf((sc.autoSplit || {}).nextScanAt), pending: as.pendingCount || 0, events: cEvents(ev && ev.autoSplit) },
     { id: "structure", on: !!st.enabled, err: errOf(st), provider: stAi ? stAi.provider || "" : "", model: stAi ? stAi.model || "" : "", keySet: null,
       last: cTimeOf(scS.lastScanAt), next: cTimeOf(scS.nextScanAt), issues: st.issues || 0, needsReview: scS.needsReview || 0, events: cEvents(ev && ev.structure) },
@@ -567,6 +594,9 @@ function controlModel(d, now) {
   workers.forEach(function (w, i) { w.name = WORKERS[i].name; w.desc = WORKERS[i].desc; w.icon = WORKERS[i].icon; });
   var paused = workers.filter(function (w) { return w.on && w.err; });
   var running = workers.filter(function (w) { return w.on && !w.err; });
+  // A worker that waits for its AI (usage limit, busy provider): nothing to fix, it resumes by itself.
+  var aiWait = null;
+  workers.forEach(function (w) { if (!aiWait && w.on && !w.err && w.wait) aiWait = { worker: w.id, until: w.wait.until, cause: w.wait.cause }; });
   var anyOn = workers.some(function (w) { return w.on; });
   var auth = null;
   paused.forEach(function (w) { if (!auth || (w.err.t != null && (auth.t == null || w.err.t < auth.t))) auth = { t: w.err.t, message: w.err.message }; });
@@ -614,7 +644,7 @@ function controlModel(d, now) {
   if (!byDay.length && ct && ct.byLever) Object.keys(ct.byLever).forEach(function (k) { saved7 += Number(ct.byLever[k].tokens) || 0; });
   return {
     now: now, kind: kind, mm: mm, ms: ms, up: up, hasEvents: !!ev, eventsError: d.events && d.events.configured && !d.events.ok ? d.events.error || "" : "",
-    workers: workers, paused: paused, running: running, anyOn: anyOn, auth: auth, prov: prov, provState: provState,
+    workers: workers, paused: paused, running: running, anyOn: anyOn, auth: auth, aiWait: aiWait, prov: prov, provState: provState,
     weekly: wk, days: (ev && ev.days) || [], tidied: tidied, issues: issues, dismissed: dismissed, review: review, lastPass: lastPass, nextPass: nextPass,
     suggestions: d.maintenance && Array.isArray(d.maintenance.items) ? d.maintenance.items.length : 0,
     waiting: review + (auth ? 1 : 0),
@@ -684,7 +714,7 @@ function controlLanesSvg(o) {
       if (e.t < o.from || e.t > o.to) return;
       var cx = x(e.t).toFixed(1);
       var title = T(r.name) + ", " + cWhen(e.t, o.to, lang), body = cEventText(e, T, r.id, o.model);
-      if (e.cls === "minor") {
+      if (e.cls === "minor" || e.cls === "wait") {
         s += '<circle cx="' + cx + '" cy="' + cy + '" r="2" fill="var(--w-' + r.id + ')" fill-opacity=".45"><title>' + cEsc(title + ". " + body) + '</title></circle>';
       } else if (e.cls === "err") {
         s += '<g class="dot"' + cTipAttrs(title, body) + '><circle cx="' + cx + '" cy="' + cy + '" r="12" fill="transparent"/><circle cx="' + cx + '" cy="' + cy + '" r="6.5" fill="var(--c-bg)" stroke="var(--crit)" stroke-width="2.4"/>' +
@@ -827,7 +857,7 @@ function cPartName(m, id, parent) {
 var STORY_SHOWN = 7, STORY_MAX = 150, PARTS_SHOWN = 6;
 // What a worker logs only after asking its AI (same list as lib/weekly-report.js).
 var AI_KINDS = {
-  split: ["split", "split-failed", "split-aborted", "auth-error"],
+  split: ["split", "split-failed", "split-aborted", "split-paused", "auth-error"],
   structure: ["ai-call", "ai-failed"],
   archive: ["archived", "left", "ask-failed", "archive-aborted", "archive-failed", "auth-error"],
 };
@@ -854,7 +884,7 @@ function controlStory(m) {
       if (recent && (AI_KINDS[w.id] || []).indexOf(e.kind) >= 0) c.ai++;
       if (e.cls === "minor") return;
       week.push({ w: w.id, e: e });
-      if (!recent) return;
+      if (!recent || e.cls === "wait") return; // a wait is told in the story, and counted nowhere
       if (e.cls === "err") c.errors++;
       else if (e.kind === "split") c.split++;
       else if (e.kind === "fix") c.fixes++;
@@ -926,7 +956,10 @@ function controlStorySentence(m, T, lang, story) {
 function cDid(w, e, T) {
   var d = String(e.detail || ""), cut = d.length >= 300, x;
   var o = { what: "", parts: [], more: 0, archive: "", why: "", msg: "", ai: false, tag: "" };
-  if (e.cls === "err") {
+  if (e.cls === "wait") {
+    o.what = T("panel.did.splitPaused");
+    o.msg = cCause(cCauseOfLine(d), T);
+  } else if (e.cls === "err") {
     o.what = T(e.kind === "auth-error" ? "panel.did.authError" : w === "split" ? "panel.did.splitFailed" : w === "structure" ? "panel.did.fixFailed" : "panel.did.archiveFailed");
     o.msg = /^(success|\d{3})?$/.test(d.trim()) ? "" : cSentence(d);
   } else if (e.kind === "split") {
@@ -1045,7 +1078,7 @@ function controlRenderSky(m, T, lang, story) {
   story = story || controlStory(m);
   var from = story.from, to = story.now, slot = (to - from) / SKY_SLOTS, bins = {}, top = 4;
   story.week.forEach(function (x, i) {
-    if (x.e.t < from) return;
+    if (x.e.t < from || x.e.cls === "wait") return;
     var s = Math.min(SKY_SLOTS - 1, Math.floor((x.e.t - from) / slot));
     var b = bins[s] || (bins[s] = { first: i, n: 0, split: 0, structure: 0, archive: 0, err: 0, sections: 0 });
     b.first = Math.min(b.first, i); b.n++;
@@ -1087,6 +1120,11 @@ function controlFigures(m, story, T, lang) {
   return '<ul class="figs">' + f(m.review, "panel.figReview", m.review ? "warn" : "") + f(story.counts.errors || 0, "panel.figErrors", story.counts.errors ? "warn" : "") + f(m.tidied || 0, "panel.figTidied") + '</ul>';
 }
 
+/** A worker waits for its AI: until when, and why, in the page's words. Nothing to do: it resumes by itself. */
+function cWaitLine(m, T, lang) {
+  if (!m.aiWait || (m.kind !== "ok" && m.kind !== "needs")) return "";
+  return '<p class="lead__wait" role="status"><b>' + cEsc(T("panel.splitWaits", { when: cWhen(m.aiWait.until, m.now, lang) })) + '</b> ' + cEsc(cCause(m.aiWait.cause, T)) + ' ' + cEsc(T("panel.splitWaitsKeep")) + '</p>';
+}
 function controlRenderHead(m, T, lang, story) {
   T = T || defaultControlT;
   story = story || controlStory(m);
@@ -1126,7 +1164,7 @@ function controlRenderHead(m, T, lang, story) {
     if (story.counts.errors) facts.push(T("panel.storyErrors", { n: story.counts.errors }));
   }
   return '<p class="lead__eyebrow">' + state + '<span class="lead__date">' + cEsc(cLongDay(m.now, lang)) + '</span></p>' +
-    '<h1 id="heroTitle">' + title + '</h1><p class="lead__lede">' + cEsc(lede) + '</p>' + cta +
+    '<h1 id="heroTitle">' + title + '</h1><p class="lead__lede">' + cEsc(lede) + '</p>' + cWaitLine(m, T, lang) + cta +
     (m.kind === "ok" || m.kind === "needs" ? controlFigures(m, story, T, lang) : "") +
     (doors.length || facts.length ? '<p class="lead__meta">' + doors.join("") + facts.map(function (f) { return '<span class="lead__fact">' + cEsc(f) + '</span>'; }).join("") + '</p>' : "");
 }
@@ -1275,7 +1313,16 @@ function controlRenderIssues(m, T, lang) {
 function controlRenderWorkers(m, T, lang) {
   T = T || defaultControlT;
   return '<div class="workers">' + m.workers.map(function (w) {
-    var state = !w.on ? cChip("off", cEsc(T("panel.statusOff"))) : w.err ? cChip("crit", cEsc(T("panel.statusPaused"))) : cChip("ok", cEsc(T("panel.statusRunning")));
+    var state = !w.on ? cChip("off", cEsc(T("panel.statusOff"))) : w.err ? cChip("crit", cEsc(T("panel.statusPaused"))) : w.wait ? cChip("warn", cEsc(T("panel.statusWaiting"))) : cChip("ok", cEsc(T("panel.statusRunning")));
+    // Waiting for the AI (usage limit, busy): until when and why. Stuck notes: which, why, and the next try.
+    var wait = w.on && !w.err && w.wait
+      ? '<p class="wwait"><b>' + cEsc(T("panel.splitWaits", { when: cWhen(w.wait.until, m.now, lang) })) + '</b> ' + cEsc(cCause(w.wait.cause, T)) + ' ' + cEsc(T("panel.splitWaitsKeep")) + '</p>' : "";
+    var stuck = w.on && w.stuck && w.stuck.length
+      ? '<div class="wstuck"><p><b>' + cEsc(T("panel.stuckTitle", { n: w.stuck.length })) + '</b></p><ul>' + w.stuck.slice(0, 5).map(function (s) {
+        var id = s.note.replace(/^.*\//, "").replace(/\.md$/, ""), n = cNote(m, id);
+        return '<li><b>' + cEsc(n ? n.label : id) + '</b> ' + cEsc(cCause(s.cause, T) || cSentence(s.message)) + ' <span class="wstuck__next">' +
+          cEsc(s.nextTryAt != null && s.nextTryAt > m.now ? T("panel.stuckNext", { when: cWhen(s.nextTryAt, m.now, lang) }) : T("panel.stuckWhenChanged")) + '</span></li>';
+      }).join("") + '</ul></div>' : "";
     var err = w.on && w.err
       ? '<p class="werr"><b>' + cEsc(T("panel.workerStopped", { when: w.err.t != null ? cAt(w.err.t, m.now, T, lang) : "" })) + '</b> ' + cEsc(T("panel.workerStoppedRest", { message: cSentence(w.err.message) })) + ' <a href="#provider">' + cEsc(T("panel.bannerAuthBtn")) + '</a></p>' : "";
     var kv = "";
@@ -1284,15 +1331,15 @@ function controlRenderWorkers(m, T, lang) {
       var queue = w.id === "split" ? T("panel.queueSplit", { n: w.pending || 0 }) : w.id === "structure" ? T("panel.queueStructure", { n: w.issues || 0, review: w.needsReview || 0 }) : T("panel.queueArchive", { n: w.keepDays || "?" });
       kv = '<dl class="kv"><dt>' + cEsc(T("panel.kvAi")) + '</dt><dd>' + cEsc(ai) + '</dd>' +
         '<dt>' + cEsc(T("panel.kvLast")) + '</dt><dd>' + cEsc(w.last != null ? cWhen(w.last, m.now, lang) + ", " + controlAgo(m.now - w.last, T) : T("panel.never")) + '</dd>' +
-        '<dt>' + cEsc(T("panel.kvNext")) + '</dt><dd>' + cEsc(w.err ? T("panel.nextAfterFix") : w.next != null ? cWhen(w.next, m.now, lang) : T("panel.nextUnknown")) + '</dd>' +
+        '<dt>' + cEsc(T("panel.kvNext")) + '</dt><dd>' + cEsc(w.err ? T("panel.nextAfterFix") : w.wait ? cWhen(w.wait.until, m.now, lang) : w.next != null ? cWhen(w.next, m.now, lang) : T("panel.nextUnknown")) + '</dd>' +
         '<dt>' + cEsc(T("panel.kvQueue")) + '</dt><dd>' + cEsc(queue) + '</dd></dl>';
     }
     var shown = w.events.filter(function (e) { return e.cls !== "minor"; }).slice(-3).reverse();
     var evs = w.on ? '<ul class="events">' + (shown.length ? shown.map(function (e) {
-      return '<li' + (e.cls === "err" ? ' class="events__err"' : "") + '><time>' + cEsc(cWhen(e.t, m.now, lang)) + '</time><span>' + cEsc(cEventText(e, T, w.id, m)) + '</span></li>';
+      return '<li' + (e.cls === "err" ? ' class="events__err"' : e.cls === "wait" ? ' class="events__wait"' : "") + '><time>' + cEsc(cWhen(e.t, m.now, lang)) + '</time><span>' + cEsc(cEventText(e, T, w.id, m)) + '</span></li>';
     }).join("") : '<li class="events__none">' + cEsc(T("panel.noEvents")) + '</li>') + '</ul>' : "";
     return '<article class="card worker' + (w.on ? "" : " worker--off") + '" data-worker="' + w.id + '"><div class="worker__head"><span class="worker__icon" style="--wc:var(--w-' + w.id + ')">' + cIcon(w.icon, 18, 2) + '</span><h4>' + cEsc(T(w.name)) + '</h4>' + state + '</div>' +
-      '<p class="worker__desc">' + cEsc(T(w.desc)) + '</p>' + err + kv + evs + '</article>';
+      '<p class="worker__desc">' + cEsc(T(w.desc)) + '</p>' + err + wait + kv + stuck + evs + '</article>';
   }).join("") + '</div>';
 }
 
@@ -1342,7 +1389,7 @@ function controlRenderWorkersFold(m, T, lang) {
   T = T || defaultControlT;
   var on = m.workers.filter(function (w) { return w.on; });
   var say = !on.length ? T("panel.workersOff") : m.paused.length ? T("panel.workersPaused", { n: m.paused.length, total: on.length }) : T("panel.workersRunning", { n: on.length, total: on.length });
-  var chips = m.workers.map(function (w) { return cChip(!w.on ? "off" : w.err ? "crit" : "ok", cDot(w.id) + cEsc(T(w.name))); }).join("");
+  var chips = m.workers.map(function (w) { return cChip(!w.on ? "off" : w.err ? "crit" : w.wait ? "warn" : "ok", cDot(w.id) + cEsc(T(w.name))); }).join("");
   var lanes = !m.up || !m.anyOn ? "" : '<div class="card"><div class="card__head"><h3>' + cEsc(T("panel.lanesTitle")) + '</h3><span class="hint">' + cEsc(T("panel.lanesHint")) + '</span></div>' +
     (!m.hasEvents ? '<p class="empty empty--soft">' + cEsc(T("panel.lanesUnavailable")) + '</p>'
       : m.workers.some(function (w) { return w.events.length; }) ? '<div class="chartbox" data-chart="lanes"></div>'

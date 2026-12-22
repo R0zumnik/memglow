@@ -485,6 +485,7 @@ test("worker (0.7.11): the same AI failure on the same text backs off 1, 3 then 
     assert.strictEqual(st.stuck.length, 1, "surfaced as stuck");
     assert.strictEqual(st.stuck[0].cause.code, "timeout");
     assert.match(st.stuck[0].cause.plain, /too long/);
+    assert.strictEqual(st.stuck[0].nextTryAt, t0 + 11 * DAY + 7 * DAY, "and when the worker will ask again by itself (S10)");
     assert.ok(w.recentEvents().some((e) => /Next try in 3 day/.test(e.detail)), "the log says when it will try again");
     // An edit changes the text: a fresh start.
     const f = path.join(srv.store.root, "memory/a.md");

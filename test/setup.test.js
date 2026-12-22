@@ -391,7 +391,8 @@ test("setup: memoryMaintenanceStatus (0.5.4) — not configured, bad answer, a f
     const r = await setup.memoryMaintenanceStatus({ url, token: "s3cret" });
     assert.deepStrictEqual(r, {
       configured: true, ok: true,
-      autoSplit: { enabled: true, provider: "anthropic", model: "claude-haiku-4-5", keySet: true, pendingCount: 3, lastError: { t: "2026-10-27T12:00:00.000Z", message: "Failed to authenticate. API Error: 401 Invalid bearer token" } },
+      // 0.7.11: `paused` / `stuck` default to null / [] when the memory server sends neither.
+      autoSplit: { enabled: true, provider: "anthropic", model: "claude-haiku-4-5", keySet: true, pendingCount: 3, lastError: { t: "2026-10-27T12:00:00.000Z", message: "Failed to authenticate. API Error: 401 Invalid bearer token" }, paused: null, stuck: [] },
       structure: { enabled: false, issues: 2, issueList: [], lastError: null },
       // 0.5.6: the fake answer above carries no "archive"/"duplicates" at all (an older memory
       // server) — both default to a harmless, fully-off shape, never an error.
