@@ -96,6 +96,7 @@
               <button type="button" class="mem-options__lien" id="mem-zones" data-i18n="hub.groups">Groups and folders</button>
               <button type="button" class="mem-options__lien" id="mem-llmset" data-i18n="settings.aiSettings">AI settings</button>
               <button type="button" class="mem-options__lien" id="mem-assist" data-i18n="ai.title">Assistant</button>
+              <button type="button" class="mem-options__lien" id="mem-display" data-i18n="settings.display">Display</button>
             </div>
             <fieldset class="mem-options__section">
               <legend data-i18n="settings.display">Display</legend>
@@ -318,11 +319,36 @@
       </div>
     </div>
     <div class="mg-hub__pane" id="mg-hub-display" role="tabpanel" aria-labelledby="mg-hub-tab-display" hidden>
-      <article class="mg-hub__card">
-        <h3 class="mg-hub__card-title" data-i18n="settings.display">Display</h3>
-        <p class="mg-hub__card-text" data-i18n="settings.help">Drag a bubble to move it; double-click it to release it, double-click the background to recenter. The view (settings, layout, camera) is saved on this memglow instance: every browser and device that opens it gets the same view. “Rearrange” starts again from a fresh layout and keeps the settings.</p>
-        <div class="mg-hub__card-btns"><button type="button" class="bn-btn mg-zones__save" id="mg-hub-display-open" data-i18n="hub.open">Open</button></div>
-      </article>
+      <!-- Two levels. Simple: a mood (three presets that set several values at once), the theme, the
+           essentials. Advanced: the stage's own controls (public/app.js listens to them by id; public/hub.js
+           moves them here at load), folded. -->
+      <section class="mg-set" aria-labelledby="mg-set-mood-l">
+        <h3 class="mg-set__eyebrow" id="mg-set-mood-l" data-i18n="settings.mood">Mood</h3>
+        <div class="mg-seg" role="radiogroup" id="mg-set-presets" aria-labelledby="mg-set-mood-l">
+          <button type="button" class="mg-seg__b" role="radio" aria-checked="false" data-preset="calm" data-i18n="settings.presetCalm">Calm</button>
+          <button type="button" class="mg-seg__b" role="radio" aria-checked="false" data-preset="balanced" data-i18n="settings.presetBalanced">Balanced</button>
+          <button type="button" class="mg-seg__b" role="radio" aria-checked="false" data-preset="detailed" data-i18n="settings.presetDetailed">Detailed</button>
+        </div>
+        <p class="mg-set__note" id="mg-set-note" aria-live="polite"></p>
+      </section>
+      <section class="mg-set mg-set__rows" data-i18n-attr="aria-label:settings.essentials" aria-label="Essentials">
+        <div class="mem-reglage mg-set__row" id="mg-set-theme">
+          <span data-i18n="settings.theme">Theme</span>
+          <div class="mg-seg mg-seg--sm" role="radiogroup" data-i18n-attr="aria-label:settings.theme" aria-label="Theme">
+            <button type="button" class="mg-seg__b" role="radio" aria-checked="false" data-theme-pick="light" data-i18n="settings.themePaper">Paper</button>
+            <button type="button" class="mg-seg__b" role="radio" aria-checked="false" data-theme-pick="dark" data-i18n="settings.themeInk">Ink</button>
+          </div>
+        </div>
+        <div id="mg-set-slot-essentials" class="mg-set__slot"></div>
+      </section>
+      <details class="mg-set__adv" id="mg-set-adv">
+        <summary class="mg-set__adv-s"><span data-i18n="settings.advanced">Advanced settings</span><small data-i18n="settings.advancedHint">forces, links, opacity…</small></summary>
+        <div class="mg-set__adv-body" id="mg-set-slot-advanced"></div>
+      </details>
+      <section class="mg-set" aria-labelledby="mg-set-tools-l">
+        <h3 class="mg-set__eyebrow" id="mg-set-tools-l" data-i18n="settings.tools">Tools</h3>
+        <div id="mg-set-slot-tools" class="mg-set__tools"></div>
+      </section>
     </div>
     </div>
   </section>
