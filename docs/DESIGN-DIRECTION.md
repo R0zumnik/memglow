@@ -282,6 +282,7 @@ memglow.t(key, params, enFallback)    memglow.ago(then, now) → { key, n }
 | `activity` | app.js, per live event (and per replayed one, `past: true`) | `{ type: read|search|write, ids, t, source, who, machine, channel, theme, label, past, diff }` |
 | `change` | app.js, a note added / changed / removed on disk | `{ type, id, node }` |
 | `stream` | app.js | `{ open, closed? }` — the live connection |
+| `hub` | hub.js, each time the Settings drawer opens or closes (it is the only Settings: the gear, `stage.settings()` and the phone's tab all open it) | `{ open, section? }` |
 | `stage:settings` | app.js, once its controls hold the saved view (it sets them without DOM events) | `{}` |
 | `stage:background` | app.js, the Background setting | `{ mode, light }` |
 | `theme` | core.js, once `<html data-theme>` is set — the stage re-derives its colours in the same call | `{ theme, live: true }` |
