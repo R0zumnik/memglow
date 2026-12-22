@@ -736,7 +736,7 @@ test("maintenance items: title and reason follow the page language; en identical
       assert.notStrictEqual(costPage.costMaintText(it, "w", T(loadLang(lang))), it.why, lang);
     }
   }
-  assert.match(costPage.costMaintText(items[0], "w", T(loadLang("fr"))), /5000 jetons.*split_plan propose 2 partie/);
+  assert.match(costPage.costMaintText(items[0], "w", T(loadLang("fr"))), /5000 tokens.*split_plan propose 2 partie/);
   assert.strictEqual(costPage.costMaintText({ title: "T", why: "W" }, "t", T(loadLang("fr"))), "T", "no code: English");
   assert.strictEqual(typeof M.computeMaintenance, "function");
 });
