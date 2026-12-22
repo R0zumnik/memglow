@@ -196,7 +196,9 @@ test("phone: 44 px under the thumb, nothing under the home indicator, no zoom on
   assert.match(rule(".ph-more__btn"), /min-height: var\(--mg-tap\)/);
   assert.match(rule(".ph-bar"), /padding: 0 var\(--ph-safe-r\) var\(--ph-safe-b\) var\(--ph-safe-l\)/);
   assert.match(css, /--ph-safe-b: env\(safe-area-inset-bottom, 0px\)/);
-  assert.match(rule(".mg-shell .mem-panneau .mem-panneau__fermer"), /bottom: calc\(var\(--mg-s-4\) \+ var\(--ph-safe-b\)\)/);
+  // S7 of the 12-21 critique: Close is in the note's bar, not a pill floating over the text.
+  assert.match(rule(".mg-shell .mem-panneau .mem-panneau__fermer"), /position: static;[^}]*min-height: var\(--mg-tap\)/);
+  assert.ok(!/bottom:/.test(rule(".mg-shell .mem-panneau .mem-panneau__fermer")), "nothing floats over the last lines");
   assert.match(rule(".mg-phone.ph-search .mem-cherche-dd"), /bottom: calc\(max\(var\(--ph-kb, 0px\), var\(--ph-safe-b\)\) \+ var\(--mg-s-3\)\)/, "the field sits on the keyboard");
   assert.match(css, /\.mg-shell :is\(input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):not\(\[type="range"\]\), select, textarea\) \{ font-size: 16px; \}/);
   // Nothing under 12 px, and no size written in px under the scale's smallest.

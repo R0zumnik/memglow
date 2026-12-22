@@ -294,10 +294,12 @@
   .mg-shell .mem-panneau .bn-title { font-size: var(--mg-t-xl); }
   .mg-shell .mem-panneau__desc { font-size: var(--mg-t-md); }
   .mg-shell .mem-panneau__meta { font-size: var(--mg-t-xs); }
+  /* Close sits in the page's own bar, which stays at the top while one reads: a quiet 44 px button,
+     never a pill floating over the last lines of the text. The page also closes by a pull on its
+     handle and by the back gesture. */
   .mg-shell .mem-panneau .mem-panneau__fermer {
-    right: max(var(--mg-s-4), var(--ph-safe-r)); bottom: calc(var(--mg-s-4) + var(--ph-safe-b)); z-index: 2;
-    min-width: 104px; min-height: 48px; border-radius: var(--mg-r-pill);
-    background: var(--mg-accent); border-color: var(--mg-accent); color: var(--mg-on-accent); font-size: var(--mg-t-sm); box-shadow: var(--mg-e-3);
+    position: static; flex: none; min-width: 0; min-height: var(--mg-tap); padding: 0 var(--mg-s-4); border-radius: var(--mg-r-pill);
+    background: transparent; border-color: var(--mg-line-2); color: var(--mg-ink); font-size: var(--mg-t-xs); font-weight: 600; box-shadow: none;
   }
 
   /* ---- 3b. Settings: the stage's sheet, over everything ---- */
