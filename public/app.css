@@ -1200,6 +1200,7 @@ a.bn-btn { text-decoration: none; }
     display: flex; flex-wrap: wrap; align-items: center; gap: var(--mg-s-1) var(--mg-s-2); margin: var(--mg-s-2) 0 0; padding: var(--mg-s-2) var(--mg-s-3) var(--mg-s-1);
     border-top: 1px solid var(--mg-line); color: var(--mg-ink-3); font-size: var(--mg-t-2xs);
   }
+  .mg-shell .mem-cherche__aide kbd svg { display: block; margin: 1px auto; }
   .mg-shell .mem-cherche__aide kbd { min-width: 20px; box-sizing: border-box; padding: 2px 5px; border: 1px solid var(--mg-line-2); border-radius: 5px; background: var(--mg-surface-2); color: var(--mg-ink-2); font: 600 var(--mg-t-2xs)/1.2 var(--mg-f-mono); text-align: center; }
   .mg-shell .mem-cherche__aide span { margin-right: var(--mg-s-3); }
   /* The scene steps back a little behind the palette (one flat layer; nothing is blurred). */

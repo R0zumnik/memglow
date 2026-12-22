@@ -4197,7 +4197,14 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     paletteAide.setAttribute("aria-hidden", "true");
     [["↑↓", "stage.paletteMove"], ["↵", "stage.paletteOpen"], ["esc", "stage.paletteClose"]].forEach(function(k) {
       var kb = document.createElement("kbd"), sp = document.createElement("span");
-      kb.textContent = k[0];
+      // The Enter key is drawn (U+21B5 is missing from many monospace fonts: it showed as an empty box).
+      if (k[0] === "↵" && document.createElementNS) {
+        var NS = "http://www.w3.org/2000/svg", sv = document.createElementNS(NS, "svg"), pa = document.createElementNS(NS, "path");
+        sv.setAttribute("viewBox", "0 0 24 24"); sv.setAttribute("width", "12"); sv.setAttribute("height", "12"); sv.setAttribute("fill", "none"); sv.setAttribute("stroke", "currentColor");
+        sv.setAttribute("stroke-width", "2.4"); sv.setAttribute("stroke-linecap", "round"); sv.setAttribute("stroke-linejoin", "round"); sv.setAttribute("aria-hidden", "true");
+        pa.setAttribute("d", "M9 10l-4 4 4 4M5 14h10a4 4 0 0 0 4-4V5");
+        sv.appendChild(pa); kb.appendChild(sv);
+      } else kb.textContent = k[0];
       sp.textContent = T(k[1]);
       sp.setAttribute("data-i18n", k[1]);
       paletteAide.appendChild(kb);
@@ -4399,13 +4406,6 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (b) { if (mo) mo.countTo(b, donnees.links.length, appNum); else b.textContent = appNum(donnees.links.length); }
     if (wa) wa.textContent = T("stats.notesWord", { n: donnees.nodes.length });
     if (wb) wb.textContent = T("stats.linksWord", { n: donnees.links.length });
-  }
-  function eclore(id) {
-    var n = parId[id];
-    if (!n) return;
-    n.mtime = Date.now();
-    var ancien = n.__mesh;
-    graphe.nodeThreeObject(objetNoeud);
     // The groups' counts must add up to the total: what belongs to no group (the index, an unknown
     // theme) is said beside it — "406 notes · 867 links · 77 in no group". Nothing when there is none.
     var hors = document.getElementById("mem-hors");
@@ -4414,6 +4414,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       hors.textContent = dehors ? " · " + appNum(dehors) + " " + T("stats.outside") : "";
       hors.hidden = !dehors;
     }
+  }
+  function eclore(id) {
+    var n = parId[id];
+    if (!n) return;
+    n.mtime = Date.now();
+    var ancien = n.__mesh;
+    graphe.nodeThreeObject(objetNoeud);
     if (reduit) return;
     setTimeout(function() {
       activer(id, 1.2);
