@@ -142,7 +142,9 @@ function hook(agent, payload, args, env) {
     p.stdin.end(JSON.stringify(payload));
   });
 }
-const waitFor = async (fn, ms = 4000) => { const t = Date.now(); while (!fn() && Date.now() - t < ms) await new Promise((r) => setTimeout(r, 25)); };
+// 15 s, not 4: the hook test starts three detached Node senders, and a cold Node start on a loaded
+// machine (load 12–17 seen on the NAS) can take longer than 4 s. It returns as soon as `fn` is true.
+const waitFor = async (fn, ms = 15000) => { const t = Date.now(); while (!fn() && Date.now() - t < ms) await new Promise((r) => setTimeout(r, 25)); };
 
 test("hook scripts: expected stdout, exit 0, one POST with ids only", async () => {
   const { srv, got, url } = await receiver();
