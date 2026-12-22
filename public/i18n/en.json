@@ -117,7 +117,7 @@
   "settings.presetCalm": "Calm",
   "settings.presetBalanced": "Balanced",
   "settings.presetDetailed": "Detailed",
-  "settings.presetNote.calm": "Soft glow, hidden links, slow turning: the memory at rest.",
+  "settings.presetNote.calm": "Soft glow, hidden links, no turning: the memory at rest.",
   "settings.presetNote.balanced": "The default view: subtle links, a gentle glow.",
   "settings.presetNote.detailed": "Every note named, links in plain sight, ambient flow.",
   "settings.presetNote.custom": "Your own mix of the settings below.",

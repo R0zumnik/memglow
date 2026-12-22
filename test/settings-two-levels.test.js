@@ -138,3 +138,18 @@ test("settings: the stage announces its restored settings before graph:ready", (
   const a = app.indexOf('emettre("stage:settings"'), b = app.indexOf('emettre("graph:ready"');
   assert.ok(a > 0 && a < b);
 });
+
+// S4 of the 12-21 critique: the sentence under a mood says what the mood does, with the controls' own words.
+test("settings: Calm turns rotation off and says so; Detailed names the ambient flow as its switch does", () => {
+  assert.strictEqual(hub.HUB_PRESETS.calm.rotation, false);
+  assert.strictEqual(hub.HUB_PRESETS.detailed.influx, true);
+  const fr = JSON.parse(fs.readFileSync(path.join(PUBLIC, "i18n", "fr.json"), "utf8"));
+  const en = JSON.parse(fs.readFileSync(path.join(PUBLIC, "i18n", "en.json"), "utf8"));
+  assert.match(fr["settings.presetNote.calm"], /sans rotation/);
+  assert.match(en["settings.presetNote.calm"], /no turning/);
+  LANGS.forEach((l) => {
+    const d = JSON.parse(fs.readFileSync(path.join(PUBLIC, "i18n", l + ".json"), "utf8"));
+    assert.ok(!/lente|slow|langsam|lento|ゆっくり|느린|缓慢/i.test(d["settings.presetNote.calm"]), l + ": no 'slow turning' for a rotation that is off");
+    assert.ok(d["settings.presetNote.detailed"].toLowerCase().includes(d["settings.ambientFlow"].toLowerCase()), l + ": the flow is named as on its control");
+  });
+});
