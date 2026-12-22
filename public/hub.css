@@ -169,6 +169,10 @@
   .mem-options__memoire { order: -1; }
   .mem-options__lien { min-height: 52px; font-size: var(--mg-t-sm); }
   .mg-seg__b { min-height: var(--mg-tap); }
+  /* "Advanced settings" and what it holds, on two lines: the hint was cut after "opac…". */
+  .mg-set__adv-s { flex-wrap: wrap; row-gap: 2px; padding-top: var(--mg-s-3); padding-bottom: var(--mg-s-3); }
+  .mg-set__adv-s::after { margin-left: auto; }
+  .mg-set__adv-s small { order: 2; flex: 1 0 100%; margin-left: 0; white-space: normal; }
   .mg-seg--sm .mg-seg__b { min-height: 40px; }
 }
 @media (max-height: 500px) and (orientation: landscape) { .mg-hub__panel { height: 100vh; height: 100dvh; border-radius: 0; } }

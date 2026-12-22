@@ -153,3 +153,25 @@ test("settings: Calm turns rotation off and says so; Detailed names the ambient 
     assert.ok(d["settings.presetNote.detailed"].toLowerCase().includes(d["settings.ambientFlow"].toLowerCase()), l + ": the flow is named as on its control");
   });
 });
+
+// S5 of the 12-21 critique: "Theme" is the one setting for paper or ink; the old Background list only picks which ink.
+test("settings: under Advanced the background is the ink's, its 'Light' entry is not offered, and the section is not a second 'Display'", () => {
+  assert.match(html, /<label class="mem-reglage" id="mg-set-fond"><span data-i18n="settings\.inkBackground">/);
+  assert.ok(!html.includes('<legend data-i18n="settings.display">'), "no 'Display' section inside the Display tab");
+  assert.match(html, /<legend data-i18n="settings\.appearance">/);
+  const p = fakeHubPage();
+  const fond = p.els["mem-fond"], clair = { value: "clair", hidden: false, disabled: false };
+  fond.options = [{ value: "profond" }, { value: "uni" }, { value: "nuit" }, clair];
+  p.bus.emit("stage:settings", {});
+  assert.strictEqual(clair.hidden, true, "ink: Light is the Paper theme, not a background of the ink");
+  assert.strictEqual(fond.disabled, false);
+  fond.value = "clair";
+  p.bus.emit("stage:settings", {});
+  assert.strictEqual(fond.disabled, true, "paper: nothing to choose");
+  assert.strictEqual(clair.hidden, false, "and the list still shows what is on");
+  LANGS.forEach((l) => {
+    const d = JSON.parse(fs.readFileSync(path.join(PUBLIC, "i18n", l + ".json"), "utf8"));
+    ["settings.inkBackground", "settings.appearance", "settings.helpTouch"].forEach((k) => assert.ok(d[k] && d[k].trim(), l + " " + k));
+    assert.ok(!/double|doppel|doble|duas vezes|ダブル|더블|双击/i.test(d["settings.helpTouch"]), l + ": no double-click on a touch screen");
+  });
+});

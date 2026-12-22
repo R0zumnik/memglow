@@ -263,6 +263,19 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
     if (note) note.textContent = T("settings.presetNote." + (m || "custom"), m ? "" : "Your own mix.");
     var th = BUS && BUS.theme && BUS.theme.get ? BUS.theme.get() : document.documentElement.getAttribute("data-theme");
     Array.prototype.forEach.call(hub.querySelectorAll("[data-theme-pick]"), function (b) { b.setAttribute("aria-checked", b.getAttribute("data-theme-pick") === th ? "true" : "false"); });
+    paintInkBackground(th);
+  }
+  /** "Theme" is the one setting for paper or ink. The old Background list, under Advanced, only picks
+      WHICH ink (deep, plain, night): its "Light" entry is the Paper theme, so it is not offered there,
+      and the list rests while the page is on paper. */
+  function paintInkBackground(th) {
+    var f = ctl("fond");
+    if (!f || !f.options) return;
+    var paper = th === "light" || f.value === "clair";
+    Array.prototype.forEach.call(f.options, function (o) { if (o.value === "clair") { o.hidden = !paper; o.disabled = !paper; } });
+    f.disabled = paper;
+    var row = f.closest ? f.closest("label") : null;
+    if (row && row.classList) row.classList.toggle("mem-reglage--rest", paper);
   }
   /** Paper = the stage's "Light" background (core.js then switches the page); ink = any other one. */
   function pickTheme(t) {
