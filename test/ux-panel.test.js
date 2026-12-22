@@ -295,7 +295,7 @@ test("auto-split waits for its AI: said under the conclusion and on its card, wi
   const fr = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "public", "i18n", "fr.json"), "utf8"));
   const Tfr = (k, p) => C.resolveTextControl(fr, k, p);
   const htmlFr = C.controlRender(d, Tfr, {}, NOW, "fr");
-  assert.match(htmlFr, /Le découpage automatique attend jusqu’à [^<]+\.<\/b> L’IA a atteint sa limite d’utilisation ; elle sera de nouveau disponible à 4:40pm \(UTC\)\./);
+  assert.match(htmlFr, /La division automatique attend jusqu’à [^<]+\.<\/b> L’IA a atteint sa limite d’utilisation ; elle sera de nouveau disponible à 4:40pm \(UTC\)\./);
   assert.match(htmlFr, /En attente de l’IA\. Rien n’a été modifié\. L’IA a atteint sa limite d’utilisation ; elle sera de nouveau disponible à 4:40pm \(UTC\)\./, "the log line too");
   assert.doesNotMatch(htmlFr, /The AI has reached/);
   // Once the time has come, nothing is said any more.
