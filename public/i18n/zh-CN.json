@@ -32,6 +32,8 @@
 
   "stats.notesWord": "条笔记",
   "stats.linksWord": "条链接",
+  "stats.outside": "未分组",
+  "stats.outsideTitle": "不属于任何分组的笔记（索引、未知主题）：计入总数，但不计入各分组的数量。",
 
   "search.label": "查找笔记",
   "search.placeholder": "查找笔记…",

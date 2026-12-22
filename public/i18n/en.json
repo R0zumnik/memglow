@@ -32,6 +32,8 @@
 
   "stats.notesWord": { "one": "note", "other": "notes" },
   "stats.linksWord": { "one": "link", "other": "links" },
+  "stats.outside": "in no group",
+  "stats.outsideTitle": "Notes that belong to none of your groups (the index, an unknown theme): they are in the total, not in the groups' counts.",
 
   "search.label": "Find a note",
   "search.placeholder": "Find a note…",

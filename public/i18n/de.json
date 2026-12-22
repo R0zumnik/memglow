@@ -32,6 +32,8 @@
 
   "stats.notesWord": { "one": "Notiz", "other": "Notizen" },
   "stats.linksWord": { "one": "Verweis", "other": "Verweise" },
+  "stats.outside": "ohne Gruppe",
+  "stats.outsideTitle": "Notizen, die zu keiner Ihrer Gruppen gehören (der Index, ein unbekanntes Thema): Sie zählen zur Gesamtzahl, nicht zu den Gruppen.",
 
   "search.label": "Notiz finden",
   "search.placeholder": "Notiz finden…",

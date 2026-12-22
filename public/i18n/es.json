@@ -32,6 +32,8 @@
 
   "stats.notesWord": { "one": "nota", "other": "notas" },
   "stats.linksWord": { "one": "enlace", "other": "enlaces" },
+  "stats.outside": "sin grupo",
+  "stats.outsideTitle": "Notas que no pertenecen a ninguno de sus grupos (el índice, un tema desconocido): cuentan en el total, no en los grupos.",
 
   "search.label": "Buscar una nota",
   "search.placeholder": "Buscar una nota…",

@@ -32,6 +32,8 @@
 
   "stats.notesWord": "件のノート",
   "stats.linksWord": "件のリンク",
+  "stats.outside": "グループなし",
+  "stats.outsideTitle": "どのグループにも属さないノート（インデックス、不明なテーマ）：合計には含まれますが、グループの件数には含まれません。",
 
   "search.label": "ノートを検索",
   "search.placeholder": "ノートを検索…",

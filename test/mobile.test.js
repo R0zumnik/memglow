@@ -491,3 +491,14 @@ test("the viewer page has its tab icon (the panel's dot) and paints the browser 
   const csp = read("server.js").match(/"Content-Security-Policy": "[^"]+"/g);
   assert.ok(csp.length >= 2 && csp.every((c) => /img-src 'self' data:/.test(c)));
 });
+
+// S8 of the 12-21 critique: 36 + 38 + 163 + 84 + 8 = 329 under "406 notes". The rest is said.
+test("groups: the notes in no group are counted beside the total, so the groups add up", () => {
+  assert.strictEqual(app.notesHorsGroupes(406, [{ notes: 36 }, { notes: 38 }, { notes: 163 }, { notes: 84 }, { notes: 8 }]), 77);
+  assert.strictEqual(app.notesHorsGroupes(10, [{ notes: 4 }, { notes: 6 }]), 0, "nothing to say when they add up");
+  assert.strictEqual(app.notesHorsGroupes(3, [{ notes: 5 }]), 0, "never negative");
+  assert.strictEqual(app.notesHorsGroupes(7, null), 7);
+  assert.match(read("public/index.html"), /<span class="mem-hud__hors" id="mem-hors" data-i18n-attr="title:stats\.outsideTitle"[^>]* hidden><\/span><\/p>/);
+  assert.match(read("public/app.js"), /hors\.textContent = dehors \? " · " \+ appNum\(dehors\) \+ " " \+ T\("stats\.outside"\) : "";/);
+  for (const l of ["en", "fr", "de", "es", "pt-BR", "ja", "ko", "zh-CN"]) assert.ok(JSON.parse(read("public/i18n/" + l + ".json"))["stats.outside"], l);
+});

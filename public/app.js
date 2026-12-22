@@ -635,6 +635,11 @@ function chercherNotes(nodes, q, max, o) {
   trouves.sort(function(u, v) { return u.bande - v.bande || u.rang - v.rang || (u.rang > 2 ? u.cle - v.cle || u.a.length - v.a.length : 0) || (u.a < v.a ? -1 : u.a > v.a ? 1 : 0); });
   return trouves.slice(0, max || 6).map(function(t) { return t.n; });
 }
+/** How many notes are in none of the groups: the total minus the groups' own counts (never negative). */
+function notesHorsGroupes(total, groupes) {
+  var dans = (groupes || []).reduce(function(s, g) { return s + (Number(g && g.notes) || 0); }, 0);
+  return Math.max(0, (Number(total) || 0) - dans);
+}
 /** Glow by density, phone layout: the same memory drawn in a fifth of the pixels piles its halos
     on top of each other, and the centre of the cluster burns to white. → factor for the strength
     of the glow: 1 when each note has 1600 px² of screen or more (a computer screen with this many
@@ -1429,7 +1434,7 @@ var EN_APP = {
   "error.connectionLost": "Connection lost. Check your network and retry.",
   "error.unauthorized": "Unauthorized. Reload the page to sign in again.",
   "error.serverError": "Server error. Please retry.",
-  "stats.notesWord": { one: "note", other: "notes" }, "stats.linksWord": { one: "link", other: "links" }
+  "stats.notesWord": { one: "note", other: "notes" }, "stats.linksWord": { one: "link", other: "links" }, "stats.outside": "in no group"
 };
 /** Same interpolation/plural rule as public/i18n.js (resolveText), duplicated on purpose: every
     page script here is self-contained (see esc()/costEsc()/aiEsc(), each its own copy too). */
@@ -1722,7 +1727,7 @@ function mgClearBanner(els) {
 
 if (typeof module !== "undefined" && module.exports) module.exports = {
   creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
-  COMPACT_QUERY, setupSheet, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, ideesDe, plierTexte, MOTS_EQUIVALENTS, lueurDensite,
+  COMPACT_QUERY, setupSheet, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, ideesDe, plierTexte, MOTS_EQUIVALENTS, lueurDensite, notesHorsGroupes,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, basAstuce, distanceVisee, VISEE_DISTANCE, liensMontres, LIENS_PLIES, lignesNote, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, filSurvol, LIENS_PART_CLAIR, TEINTE_FIL, dureeComete, niveauLien, ecrireNappe, creerCollision,
   margeEffective, FONDS, fondValide, PLAQUE_NOM, ENCRE_NOM, fondPourTheme, decalageVue, pageSurScene, rangPalette, touchePalette, notesRecentes, souffleLueur, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, masquesIsoles, masquesBascule, compterGroupes, RAYON_INDEX,
@@ -4401,6 +4406,14 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     n.mtime = Date.now();
     var ancien = n.__mesh;
     graphe.nodeThreeObject(objetNoeud);
+    // The groups' counts must add up to the total: what belongs to no group (the index, an unknown
+    // theme) is said beside it — "406 notes · 867 links · 77 in no group". Nothing when there is none.
+    var hors = document.getElementById("mem-hors");
+    if (hors) {
+      var dehors = notesHorsGroupes(donnees.nodes.length, groupes());
+      hors.textContent = dehors ? " · " + appNum(dehors) + " " + T("stats.outside") : "";
+      hors.hidden = !dehors;
+    }
     if (reduit) return;
     setTimeout(function() {
       activer(id, 1.2);

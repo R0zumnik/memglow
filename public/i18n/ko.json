@@ -32,6 +32,8 @@
 
   "stats.notesWord": "개 노트",
   "stats.linksWord": "개 링크",
+  "stats.outside": "그룹 없음",
+  "stats.outsideTitle": "어느 그룹에도 속하지 않는 노트(인덱스, 알 수 없는 테마): 합계에는 포함되지만 그룹 수에는 포함되지 않습니다.",
 
   "search.label": "노트 찾기",
   "search.placeholder": "노트 찾기…",
