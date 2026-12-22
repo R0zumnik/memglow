@@ -91,7 +91,8 @@
                  close button, besides Escape and a tap on the dimmed background. -->
             <div class="mem-options__poignee" id="mem-options-poignee" aria-hidden="true"></div>
             <button type="button" class="bn-btn mem-options__fermer" id="mem-options-fermer" data-i18n="settings.close">Close settings</button>
-            <!-- The memory's own settings, first: each row opens its section of the drawer (public/hub.js). -->
+            <!-- Never shown while the drawer exists (public/hub.js takes the gear's click, 0.7.11): these
+                 rows stay as the buttons zones.js and setup.js listen to, and as the fallback without it. -->
             <div class="mem-options__memoire" role="group" data-i18n-attr="aria-label:phone.memory" aria-label="Memory">
               <button type="button" class="mem-options__lien" id="mem-zones" data-i18n="hub.groups">Groups and folders</button>
               <button type="button" class="mem-options__lien" id="mem-llmset" data-i18n="settings.aiSettings">AI settings</button>
@@ -314,7 +315,7 @@
         </div>
       </article>
       <div class="mg-hub__card-btns mg-hub__more">
-        <a class="bn-btn" href="/panel" data-i18n="panel.nightShift">Night Shift</a>
+        <a class="bn-btn mg-hub__more-night" href="/panel" data-i18n="panel.nightShift">Night Shift</a>
         <button type="button" class="bn-btn" data-hub-click="mem-setup-again" data-i18n="setup.again">First-run setup</button>
       </div>
     </div>
@@ -351,6 +352,9 @@
       </section>
     </div>
     </div>
+    <!-- The drawer's foot: empty on a computer (Night Shift is in the page's header there); the
+         phone area puts its Night Shift row here (public/phone.js), under whatever section is shown. -->
+    <div class="mg-hub__foot" id="mg-hub-foot"></div>
   </section>
 </div>
 <!-- The phone's own mount (public/phone.js): empty and hidden until the phone area fills it. -->

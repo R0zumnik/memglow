@@ -277,7 +277,7 @@
   .ph-groups__fn { flex: none; color: var(--mg-ink-3); font-size: var(--mg-t-xs); font-variant-numeric: tabular-nums; }
   .ph-groups__hint { margin: var(--mg-s-3) 0 0; color: var(--mg-ink-3); font-size: var(--mg-t-xs); line-height: 1.5; }
   /* Night Shift, a row of the Settings sheet (a link, among the stage's own rows). */
-  .mg-phone .mem-options__memoire .ph-night, .mg-shell.mg-phone .mem-options__memoire a.ph-night { display: flex; box-sizing: border-box; color: var(--mg-ink); text-decoration: none; }
+  .mg-phone .mg-hub__foot .ph-night, .mg-shell.mg-phone .mg-hub__foot a.ph-night { display: flex; box-sizing: border-box; color: var(--mg-ink); text-decoration: none; }
 
   /* ---- 3a. A note: the reading sheet, a page that rises ---- */
   .mg-shell .mem-panneau {

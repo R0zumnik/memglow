@@ -26,8 +26,13 @@ test("phone: the thumb bar has four destinations whose names fit; Night Shift is
   assert.deepStrictEqual(phone.PHONE_NIGHT, { key: "phone.night", href: "/panel" });
   for (const t of phone.PHONE_TABS) assert.ok(phone.PHONE_EN[t.key], "an English name for " + t.id);
   assert.match(css, /grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/, "four columns");
-  assert.match(js, /group\.appendChild\(nightLink\("mem-options__lien ph-night"\)\)/, "its row is added to the memory's own settings");
-  assert.match(js, /if \(!nightInSettings\) more\.appendChild\(nightLink\(/, "or, without that group, at the foot of the open sheet");
+  assert.match(js, /foot\.appendChild\(nightLink\("mg-hub__row ph-night"\)\)/, "its row is at the foot of the Settings drawer");
+  assert.match(read("public/index.html"), /<div class="mg-hub__foot" id="mg-hub-foot"><\/div>\s*<\/section>/, "the drawer has that foot, under its sections");
+  assert.match(js, /if \(!nightInSettings\) more\.appendChild\(nightLink\(/, "or, without the drawer, at the foot of the open sheet");
+  // One hop (S1 of the 12-21 critique): the tab opens the drawer itself, and follows it on the bus.
+  assert.match(js, /function openSettings\(\) \{\s*if \(hub\(\)\) \{ hub\(\)\.open\(\); return; \}/, "the Settings tab opens the drawer, not a sheet of links to it");
+  assert.match(js, /BUS\.on\("hub", function \(d\) \{/, "the bar's state follows the drawer");
+  assert.match(js, /layerOpened\("settings", function \(\) \{ if \(hub\(\)\) hub\(\)\.close\(\); \}\)/, "the back gesture closes it");
   // The second tab says what its sheet tells: the last 24 hours.
   assert.strictEqual(phone.PHONE_TABS[1].key, "home.tab24");
 });
@@ -215,11 +220,11 @@ test("phone: only its own mount is built, nothing of a note reaches innerHTML, a
   assert.ok(!/innerHTML|insertAdjacentHTML|document\.write/.test(js));
   // Every element made here goes into #mg-phone (the scrim, the bar, the row of what lies further down,
   // the "My groups" sheet and its rows) — but one: the Night Shift row, a link added to the
-  // memory's own settings of the stage's sheet ("group").
+  // foot the Settings drawer keeps for it ("foot", #mg-hub-foot).
   const appended = Array.from(js.matchAll(/(\w+)\.appendChild\((\w+)\)/g)).map((m) => m[1]);
   const own = ["mount", "bar", "more", "b", "s", "a", "d", "head", "name", "txt", "row", "li", "fi", "sub", "list"];
   for (const parent of appended) assert.ok(own.includes(parent), "appends into " + parent);
-  assert.strictEqual((js.match(/group\.appendChild\(/g) || []).length, 1);
+  assert.strictEqual((js.match(/foot\.appendChild\(/g) || []).length, 1);
   assert.ok(!/getElementById\("mg-(?:today|pulse|live)/.test(js), "the live area's mounts are not touched");
   for (const f of [js, css]) assert.ok(!/\bstar(s|field|ry)?\b|étoile/i.test(f));
 });

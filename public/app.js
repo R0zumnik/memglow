@@ -4359,6 +4359,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         },
         // Opens Settings; settings(false) closes them (and hands the focus back, as their own button does).
         settings: function(open) {
+          // The drawer (public/hub.js) is Settings; the card below is what is left without it.
+          var tiroir = BUS && BUS.hub;
+          if (tiroir && typeof tiroir.open === "function") { if (open !== false) tiroir.open(); else tiroir.close(); return; }
           if (!panneauOptions) return;
           if (open !== false) { panneauOptions.open = true; return; }
           if (feuille) feuille.close(); else panneauOptions.open = false;

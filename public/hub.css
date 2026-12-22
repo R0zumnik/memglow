@@ -62,6 +62,16 @@
 .mg-hub__card-btns [hidden] { display: none; }
 .mg-hub__more { padding-top: var(--mg-s-2); }
 
+/* The foot: one quiet row to another page (the phone's Night Shift), under every section. */
+.mg-hub__foot { flex: none; display: none; }
+.mg-hub__row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--mg-s-3); width: 100%; min-height: 52px; padding: 0 var(--mg-s-4);
+  border: 1px solid var(--mg-line); border-radius: var(--mg-r-md); background: var(--mg-surface-2); color: var(--mg-ink);
+  font: 600 var(--mg-t-sm)/1.3 var(--mg-f-body); text-decoration: none;
+}
+.mg-hub__row::after { content: ""; flex: none; width: 7px; height: 7px; border-right: 2px solid var(--mg-ink-3); border-top: 2px solid var(--mg-ink-3); transform: rotate(45deg); }
+.mg-hub__row:hover { background: var(--mg-surface-3); }
+
 /* The bar's door to the drawer. */
 .mg-shell .mg-head__hub { gap: var(--mg-s-2); }
 .mg-shell .mg-head__hub svg { width: 16px; height: 16px; flex: none; color: var(--mg-accent-ink); }
@@ -138,7 +148,10 @@
   .mg-hub__head { padding: var(--mg-s-4) var(--mg-s-4) var(--mg-s-3); }
   .mg-hub__tabs { padding: 0 var(--mg-s-4) var(--mg-s-3); }
   .mg-hub__tab { min-height: var(--mg-tap); font-size: var(--mg-t-sm); }
-  .mg-hub__body { padding: var(--mg-s-4) var(--mg-s-4) calc(var(--mg-s-6) + env(safe-area-inset-bottom, 0px)); }
+  .mg-hub__body { padding: var(--mg-s-4) var(--mg-s-4) var(--mg-s-6); }
+  .mg-hub__foot { display: block; padding: var(--mg-s-3) var(--mg-s-4) calc(var(--mg-s-3) + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--mg-line); }
+  .mg-hub__foot:empty { padding-top: 0; border-top: 0; }
+  .mg-shell .mg-hub .mg-hub__more-night { display: none; } /* the foot's row is the phone's door to Night Shift */
   .mg-hub__card { padding: var(--mg-s-4); }
   .mg-hub__card-text, .mg-shell .mg-hub .mg-cost__sub { font-size: var(--mg-t-sm); }
   .mg-shell .mg-hub .bn-btn { min-height: var(--mg-tap); }

@@ -12,7 +12,9 @@
  * (same requests as 0.7.7), asked through the buttons they already listen to (#mem-zones,
  * #mem-llmset). A form shown by its owner (first run, the "#ai-settings" link of the panel, step 3
  * of the set-up) opens the drawer on its section; one closed by its owner closes the drawer.
- * On the bus: memglow.hub.open(section?) / .close() / .section().
+ * On the bus: memglow.hub.open(section?) / .close() / .section(), and the event "hub"
+ * ({ open, section }) each time it opens or closes. It is the only Settings there is: the stage's
+ * gear, memglow.stage.settings() and the phone's Settings tab all open it (0.7.11).
  */
 var HUB_SECTIONS = ["groups", "ai", "assistant", "display"];
 /** The section to show: the asked one when it exists, else the last one shown, else the first. */
@@ -130,6 +132,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
       document.body.classList.add("mg-hub-open");
     }
     select(section, !was);
+    if (!was && BUS && BUS.emit) BUS.emit("hub", { open: true, section: current });
   }
   function close() {
     if (!isOpen()) return;
@@ -141,6 +144,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
     var back = opener && document.contains(opener) && opener.getClientRects().length ? opener : $("mg-hub-open");
     opener = null;
     if (back && back.getClientRects().length) back.focus({ preventScroll: true });
+    if (BUS && BUS.emit) BUS.emit("hub", { open: false });
   }
   /** Out of the drawer, to a tile under the first screen (Memory cost, the assistant). */
   function goTo(id) {
@@ -163,6 +167,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
   });
   var doorBtn = $("mg-hub-open"), closeBtn = $("mg-hub-close"), scrim = $("mg-hub-scrim");
   if (doorBtn) doorBtn.addEventListener("click", function () { open(); });
+  // One door: the stage's gear opens this drawer too (on the section last shown), not a popover that
+  // only listed the drawer's four sections again. Its <details> never opens while the drawer exists.
+  var gear = $("mem-options") && $("mem-options").querySelector ? $("mem-options").querySelector("summary") : null;
+  if (gear) gear.addEventListener("click", function (e) { e.preventDefault(); open(); });
   if (closeBtn) closeBtn.addEventListener("click", close);
   if (scrim) scrim.addEventListener("click", close);
   var assist = $("mem-assist");

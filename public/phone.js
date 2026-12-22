@@ -411,12 +411,29 @@ if (typeof module !== "undefined" && module.exports) {
     root.style.setProperty("--ph-kb", k + "px");
   }
 
-  /* ---- Settings: the stage's own sheet, opened from the bar ---- */
+  /* ---- Settings: the drawer (public/hub.js), opened from the bar on the section last shown ----
+     One hop: the sheet that listed the drawer's sections again is gone (0.7.11). Without the
+     drawer, the stage's own sheet is the fallback. */
+  function hub() { return BUS && BUS.hub && typeof BUS.hub.open === "function" ? BUS.hub : null; }
   function openSettings() {
+    if (hub()) { hub().open(); return; }
     if (BUS && BUS.stage && typeof BUS.stage.settings === "function") { BUS.stage.settings(); return; }
     if (options && !options.open) options.open = true;
   }
+  function closeSettings() {
+    if (hub()) { hub().close(); return; }
+    if (options) { var c = document.getElementById("mem-options-fermer"); if (c) c.click(); else options.open = false; }
+  }
   function setupSettings() {
+    if (BUS && typeof BUS.on === "function") BUS.on("hub", function (d) {
+      var open = !!(d && d.open);
+      if (open === S.settings) return;
+      S.settings = open;
+      paint();
+      if (!phone()) return;
+      if (open) layerOpened("settings", function () { if (hub()) hub().close(); });
+      else layerClosed("settings");
+    }, true);
     if (!options) return;
     options.addEventListener("toggle", function () {
       S.settings = !!options.open;
@@ -430,8 +447,8 @@ if (typeof module !== "undefined" && module.exports) {
   }
 
   /* ---- Night Shift: another page, one row of Settings away ----
-     The row is the phone's own, added to the stage's sheet where the memory's own settings are; if
-     that group is not there, the door is at the foot of the open sheet instead (.ph-more). */
+     The row is the phone's own, at the foot of the Settings drawer (#mg-hub-foot, whatever its
+     section); if the drawer is not there, the door is at the foot of the open sheet instead (.ph-more). */
   function nightLink(cls) {
     var a = el("a", cls);
     a.href = PHONE_NIGHT.href;
@@ -441,9 +458,9 @@ if (typeof module !== "undefined" && module.exports) {
     return a;
   }
   function setupNight() {
-    var group = options ? options.querySelector(".mem-options__memoire") : null;
-    if (!group) return false;
-    if (!group.querySelector(".ph-night")) group.appendChild(nightLink("mem-options__lien ph-night"));
+    var foot = document.getElementById("mg-hub-foot");
+    if (!foot) return false;
+    if (!foot.querySelector(".ph-night")) foot.appendChild(nightLink("mg-hub__row ph-night"));
     return true;
   }
 
@@ -610,7 +627,7 @@ if (typeof module !== "undefined" && module.exports) {
     var wasHome = !S.sheet && !S.search && !S.settings && !S.below && !S.note && !S.groups;
     if (S.groups) setGroups(false);
     if (S.search) closeSearch();
-    if (S.settings && options) { var c = document.getElementById("mem-options-fermer"); if (c) c.click(); else options.open = false; }
+    if (S.settings) closeSettings();
     if (S.sheet) setSheet(false);
     toTop();
     if (wasHome) { var r = document.getElementById("mem-recentrer"); if (r) r.click(); }

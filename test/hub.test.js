@@ -42,7 +42,7 @@ test("hub: the page holds the drawer, its four sections and the two forms of 0.7
   // The assistant: a door to Memory cost, one to the assistant's tile, Night Shift and the set-up.
   assert.match(inside, /data-hub-goto="cost"/);
   assert.match(inside, /data-hub-goto="assistant"/);
-  assert.match(inside, /<a class="bn-btn" href="\/panel"/);
+  assert.match(inside, /<a class="bn-btn mg-hub__more-night" href="\/panel"/);
   assert.match(inside, /data-hub-click="mem-setup-again"/);
   assert.strictEqual((html.match(/id="mg-zones"/g) || []).length, 1);
   assert.strictEqual((html.match(/id="mg-llmset"/g) || []).length, 1);
@@ -57,6 +57,15 @@ test("hub: three doors — the bar's button, and the memory's rows first in the 
   // public/hub.js moves them into the drawer's Display tab, folded under "Advanced".
   assert.ok(first > rows, "the memory's rows come before the display controls");
   ["mem-zones", "mem-llmset", "mem-assist", "mem-display"].forEach((id) => assert.ok(corps.slice(rows, first).includes(`id="${id}"`), id));
+});
+
+test("hub: one door to Settings — the gear and stage.settings() open the drawer, which says so on the bus", () => {
+  const js = fs.readFileSync(path.join(__dirname, "..", "public", "hub.js"), "utf8");
+  assert.match(js, /gear\.addEventListener\("click", function \(e\) \{ e\.preventDefault\(\); open\(\); \}\)/, "the gear's popover never opens");
+  assert.match(js, /BUS\.emit\("hub", \{ open: true, section: current \}\)/);
+  assert.match(js, /BUS\.emit\("hub", \{ open: false \}\)/);
+  const app = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.match(app, /if \(tiroir && typeof tiroir\.open === "function"\) \{ if \(open !== false\) tiroir\.open\(\); else tiroir\.close\(\); return; \}/);
 });
 
 test("hub: no address is built in the script — the forms keep their owners' requests (relayed viewers)", () => {
