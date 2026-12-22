@@ -92,9 +92,14 @@
 .mg-shell .mem-panneau .bn-title { margin: var(--mg-s-4) 0 var(--mg-s-3); font: 700 var(--mg-t-2xl)/var(--mg-lh-tight) var(--mg-f-display); letter-spacing: var(--mg-track-display); text-wrap: balance; overflow-wrap: anywhere; outline: none; }
 .mg-shell .mem-panneau__desc { margin: 0 0 var(--mg-s-4); color: var(--mg-ink-2); font: 1.1875rem/1.5 var(--mg-f-read); text-wrap: pretty; }
 /* The eyebrow above the title: when it was written, how long it reads — in the group's colour. */
-.note-meta { display: flex; flex-wrap: wrap; gap: 2px var(--mg-s-2); margin: var(--mg-s-4) 0 0; color: var(--th-ink, var(--mg-accent-ink)); font: 600 var(--mg-t-2xs)/1.5 var(--mg-f-body); letter-spacing: var(--mg-track-caps); text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.note-meta { display: flex; flex-wrap: wrap; gap: 2px 0; overflow: hidden; margin: var(--mg-s-4) 0 0; color: var(--th-ink, var(--mg-accent-ink)); font: 600 var(--mg-t-2xs)/1.5 var(--mg-f-body); letter-spacing: var(--mg-track-caps); text-transform: uppercase; font-variant-numeric: tabular-nums; }
+/* Each fact carries its dot before it, pulled out of the line's left edge and clipped there: a wrapped
+   line starts clean and none ends on a dangling "·". */
+.note-fact { position: relative; margin-left: -1.5em; margin-right: 1.5em; padding-left: 1.5em; }
+.note-fact::before { content: "·"; position: absolute; left: .5em; width: .5em; text-align: center; color: var(--mg-line-2); }
+/* Phone only (below): the quiet line after the description, and the age in the bar. */
+.note-facts, .note-crumb__when { display: none; }
 .mg-shell .mem-panneau .note-meta + .bn-title { margin-top: var(--mg-s-2); }
-.note-meta__sep { color: var(--mg-line-2); }
 .note-jump { display: flex; flex-wrap: wrap; gap: var(--mg-s-2); margin: var(--mg-s-4) 0 0; }
 .mg-shell .note-jump__a {
   display: inline-flex; align-items: center; gap: var(--mg-s-2); min-height: 30px; padding: 0 var(--mg-s-3); border: 1px solid var(--mg-line); border-radius: var(--mg-r-pill);
@@ -242,6 +247,14 @@ ol.note-list > li::marker { color: var(--mg-ink-3); font: 600 .82em var(--mg-f-d
   .note-back { width: var(--mg-tap); height: var(--mg-tap); margin-left: -6px; }
   .mg-shell .note-crumb__hub { display: inline-flex; align-items: center; min-height: var(--mg-tap); }
   .mg-shell .mem-panneau__desc { font-size: var(--mg-t-md); }
+  /* One eyebrow, one line: "● Moi & famille · 13 min" in the bar (the folder's name gives way to the
+     age). How long it reads and what it weighs come after the description, in quiet ink — not a
+     second and a third line of green capitals above the title. */
+  .note-meta, .note-crumb__sub { display: none; }
+  .note-crumb__when { display: inline; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; font: 600 var(--mg-t-2xs)/1.4 var(--mg-f-body); letter-spacing: var(--mg-track-caps); text-transform: uppercase; font-variant-numeric: tabular-nums; }
+  .note-crumb__when::before { content: "· "; }
+  .note-facts { display: flex; flex-wrap: wrap; gap: 2px 0; overflow: hidden; margin: calc(-1 * var(--mg-s-2)) 0 var(--mg-s-4); color: var(--mg-ink-3); font: 400 var(--mg-t-xs)/1.5 var(--mg-f-body); font-variant-numeric: tabular-nums; }
+  .note-facts--aged .note-fact--when { display: none; }
   .mg-shell .note-jump__a, .note-tab, .note-toc__sum, .note-more, .note-changed__see, .note-code__copy { min-height: var(--mg-tap); min-width: var(--mg-tap); }
   .mg-shell .note-toc__a { display: flex; align-items: center; min-height: var(--mg-tap); padding: 0; }
   .note-end { margin-top: var(--mg-s-6); }

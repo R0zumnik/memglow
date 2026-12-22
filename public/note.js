@@ -18,6 +18,8 @@ var EN_NOTE = {
   "note.where": "Where this note sits",
   "note.back": "Back to {note}",
   "note.readTime": { one: "{n} min read", other: "{n} min read" },
+  "home.min": "{n} min", "home.hour": "{n} h", "home.day": "{n} d",
+  "note.moreCount": "+ {n} more",
   "note.tabs": "Text or changes",
   "note.tabText": "Text",
   "note.tabChanges": "What changed",
@@ -392,6 +394,14 @@ function noteParseLines(lines, depth) {
 }
 
 /** Minutes to read a text, one at least. */
+/** A note's age in a few letters for the phone's one-line eyebrow ("13 min", "3 h", "2 d"): { key, n }. */
+function noteShortAge(ms) {
+  var m = Math.floor(Math.max(0, ms) / 60000);
+  if (m < 1) return { key: "shell.justNow" };
+  if (m < 60) return { key: "home.min", n: m };
+  if (m < 1440) return { key: "home.hour", n: Math.floor(m / 60) };
+  return { key: "home.day", n: Math.floor(m / 1440) };
+}
 function noteReadMinutes(body) {
   var words = String(body == null ? "" : body).split(/\s+/).filter(function (w) { return /[0-9A-Za-z\u00C0-\uFFFF]/.test(w); }).length;
   return Math.max(1, Math.round(words / NOTE_WORDS_PER_MIN));
@@ -660,7 +670,7 @@ function noteRender(blocks, doc, parent, opt) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     EN_NOTE: EN_NOTE, NOTE_PHONE_QUERY: NOTE_PHONE_QUERY, noteThemeClass: noteThemeClass, noteSafeHref: noteSafeHref, noteSlug: noteSlug,
-    noteInline: noteInline, noteBlocks: noteBlocks, noteText: noteText, noteCells: noteCells, noteReadMinutes: noteReadMinutes,
+    noteInline: noteInline, noteBlocks: noteBlocks, noteText: noteText, noteCells: noteCells, noteReadMinutes: noteReadMinutes, noteShortAge: noteShortAge,
     noteRelations: noteRelations, noteShortLabel: noteShortLabel, noteDiff: noteDiff, noteHunks: noteHunks, noteRender: noteRender
   };
 }
@@ -692,6 +702,9 @@ if (typeof module !== "undefined" && module.exports) {
      (#mem-p-dossier, -meta, -liens, -corps): with .note-on they are not shown, this page is. ---- */
   var bar = el("div", "note-bar"), back = el("button", "note-back"), crumb = el("nav", "note-crumb"), echo = el("span", "note-bar__title");
   var progress = el("span", "note-progress"), meta = el("p", "note-meta"), jump = el("p", "note-jump");
+  // Phone: the eyebrow is ONE line in the bar (group · age); reading time and size follow the
+  // description, in quiet ink (note.css shows `meta` on a computer, `facts` on a phone).
+  var facts = el("p", "note-facts");
   var changed = el("div", "note-changed"), tabs = el("div", "note-tabs"), tabText = el("button", "note-tab"), tabDiff = el("button", "note-tab");
   var toc = el("details", "note-toc"), body = el("article", "note-body"), diffView = el("section", "note-diff"), end = el("footer", "note-end");
   var sheet = el("div", "note-sheet"); // everything that cross-fades when one note follows another
@@ -716,7 +729,7 @@ if (typeof module !== "undefined" && module.exports) {
   title.setAttribute("tabindex", "-1");
   card.insertBefore(bar, card.firstChild);
   card.insertBefore(sheet, title);
-  [meta, title, desc, jump, changed, tabs, toc, body, diffView, end].forEach(function (e) { sheet.appendChild(e); });
+  [meta, title, desc, facts, jump, changed, tabs, toc, body, diffView, end].forEach(function (e) { sheet.appendChild(e); });
   // A whole note is not something to read aloud each time it opens: the focus goes to its title instead.
   card.setAttribute("aria-live", "off");
   card.setAttribute("aria-labelledby", "mem-p-titre");
@@ -783,6 +796,10 @@ if (typeof module !== "undefined" && module.exports) {
     var th = el("span", "note-crumb__theme", d.themeName || T("theme.note"));
     crumb.appendChild(th);
     if (n.subtheme && n.subtheme !== "general") crumb.appendChild(el("span", "note-crumb__sub", String(n.subtheme).replace(/[-_]+/g, " ")));
+    // Phone only (note.css): the age beside the group, when no path to a hub needs the room.
+    var inBar = !rel.hub && typeof n.mtime === "number";
+    if (inBar) { var sa = noteShortAge(Date.now() - n.mtime); crumb.appendChild(el("span", "note-crumb__when", T(sa.key, sa.n === undefined ? undefined : { n: sa.n }))); }
+    facts.classList.toggle("note-facts--aged", inBar);
     if (rel.hub) {
       crumb.appendChild(el("span", "note-crumb__sep", "›")).setAttribute("aria-hidden", "true");
       var a = el("a", "note-crumb__hub", labelOf(rel.hub));
@@ -803,13 +820,15 @@ if (typeof module !== "undefined" && module.exports) {
 
   function renderMeta(d) {
     var n = d.note, parts = [];
-    meta.textContent = "";
-    if (typeof n.mtime === "number") parts.push(T("panel.written", { when: ago(n.mtime) }));
-    if (d.showBody && typeof n.body === "string" && n.body) { var mins = noteReadMinutes(n.body); parts.push(T("note.readTime", { n: mins })); }
-    if (typeof n.tokens === "number") { var tk = Math.round(n.tokens); parts.push(T("panel.tokens", { n: tk, show: num(tk) })); }
-    parts.forEach(function (p, i) {
-      if (i) meta.appendChild(el("span", "note-meta__sep", "·")).setAttribute("aria-hidden", "true");
-      meta.appendChild(el("span", null, p));
+    meta.textContent = ""; facts.textContent = "";
+    if (typeof n.mtime === "number") parts.push(["when", T("panel.written", { when: ago(n.mtime) })]);
+    if (d.showBody && typeof n.body === "string" && n.body) { var mins = noteReadMinutes(n.body); parts.push(["read", T("note.readTime", { n: mins })]); }
+    if (typeof n.tokens === "number") { var tk = Math.round(n.tokens); parts.push(["size", T("panel.tokens", { n: tk, show: num(tk) })]); }
+    // The dot between two facts is drawn by CSS before each one and clipped at the start of a line:
+    // a line never ends on a dangling "·".
+    parts.forEach(function (p) {
+      meta.appendChild(el("span", "note-fact note-fact--" + p[0], p[1]));
+      facts.appendChild(el("span", "note-fact note-fact--" + p[0], p[1]));
     });
   }
 

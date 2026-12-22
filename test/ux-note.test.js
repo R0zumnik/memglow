@@ -272,3 +272,25 @@ test("note: the stylesheet — a reading face at 17 px / 1.68, 44 px controls on
   for (const s of selectors) for (const one of s.split(",")) assert.match(one, /\.mem-panneau|\.note-|\.mem-lien|\.mem-corps__/, "note.css styles " + one.trim());
   for (const f of ["note.css", "note.js"]) assert.ok(!/\bstar(s|field|ry)?\b|étoile/i.test(read("public/" + f)), f);
 });
+
+// S6 of the 12-21 critique: on a phone the note's header was two lines of green capitals, the second
+// ending on a dangling "·". One eyebrow in the bar (group · age), the rest after the description.
+test("note header on a phone: one eyebrow line (group · short age); reading time and size after the description, quiet; no dangling dot", () => {
+  const css = fs.readFileSync(path.join(__dirname, "..", "public", "note.css"), "utf8");
+  const js = fs.readFileSync(path.join(__dirname, "..", "public", "note.js"), "utf8");
+  assert.deepStrictEqual(note.noteShortAge(13 * 60000), { key: "home.min", n: 13 });
+  assert.deepStrictEqual(note.noteShortAge(3 * 3600000 + 5), { key: "home.hour", n: 3 });
+  assert.deepStrictEqual(note.noteShortAge(50 * 3600000), { key: "home.day", n: 2 });
+  assert.deepStrictEqual(note.noteShortAge(20000), { key: "shell.justNow" });
+  const phone = css.slice(css.indexOf("/* ---- 4. The phone"));
+  assert.match(phone, /\.note-meta, \.note-crumb__sub \{ display: none; \}/, "no caps lines above the title");
+  assert.match(phone, /\.note-crumb__when \{ display: inline;/, "the age joins the group in the bar");
+  assert.match(phone, /\.note-facts \{ display: flex;[^}]*color: var\(--mg-ink-3\);[^}]*font: 400 /, "quiet ink, no capitals");
+  assert.ok(!/\.note-facts \{[^}]*text-transform/.test(phone));
+  assert.match(css, /\.note-facts, \.note-crumb__when \{ display: none; \}/, "a computer keeps its one-line eyebrow");
+  assert.match(js, /\[meta, title, desc, facts, jump,/, "after the description");
+  // The separator is drawn before each fact and clipped at a line's start: no element holds a "·" any more.
+  assert.match(css, /\.note-fact::before \{ content: "·";/);
+  assert.match(css, /\.note-meta \{[^}]*overflow: hidden;/);
+  assert.ok(!/note-meta__sep/.test(js + css));
+});
