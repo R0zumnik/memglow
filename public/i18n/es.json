@@ -115,6 +115,7 @@
   "settings.help": "Arrastre una burbuja para moverla; haga doble clic para liberarla, haga doble clic en el fondo para recentrar. La vista (ajustes, disposición, cámara) se guarda en esta instancia de memglow: cualquier navegador o dispositivo que la abra verá la misma vista. «Reorganizar» parte de una disposición nueva y conserva los ajustes.",
   "settings.mood": "Ambiente",
   "settings.presetCalm": "Calmo",
+  "settings.helpTouch": "Arrastre una burbuja para moverla. La vista (ajustes, disposición, cámara) se guarda en esta instancia de memglow: cualquier navegador o dispositivo que la abra verá la misma vista. «Reorganizar» parte de una disposición nueva y conserva los ajustes.",
   "settings.presetBalanced": "Equilibrado",
   "settings.presetDetailed": "Detallado",
   "settings.presetNote.calm": "Brillo suave, enlaces ocultos, sin rotación: la memoria en reposo.",

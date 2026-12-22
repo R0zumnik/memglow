@@ -115,6 +115,7 @@
   "settings.help": "Drag a bubble to move it; double-click it to release it, double-click the background to recenter. The view (settings, layout, camera) is saved on this memglow instance: every browser and device that opens it gets the same view. “Rearrange” starts again from a fresh layout and keeps the settings.",
   "settings.mood": "Mood",
   "settings.presetCalm": "Calm",
+  "settings.helpTouch": "Drag a bubble to move it. The view (settings, layout, camera) is saved on this memglow instance: every browser and device that opens it gets the same view. “Rearrange” starts again from a fresh layout and keeps the settings.",
   "settings.presetBalanced": "Balanced",
   "settings.presetDetailed": "Detailed",
   "settings.presetNote.calm": "Soft glow, hidden links, no turning: the memory at rest.",

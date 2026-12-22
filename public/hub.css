@@ -139,6 +139,15 @@
 .mg-set__tools .mem-options__boutons { display: flex; flex-wrap: wrap; gap: var(--mg-s-2); margin: 0; }
 .mg-set__tools .mem-options__aide { margin: var(--mg-s-3) 0 0; color: var(--mg-ink-3); font-size: var(--mg-t-2xs); line-height: 1.5; max-width: 62ch; }
 .mg-hub .mg-seg__b:focus-visible { outline: 2px solid var(--mg-focus); outline-offset: 2px; }
+/* The ink's background has nothing to choose while the page is on paper (public/hub.js). */
+.mg-hub .mem-reglage--rest { color: var(--mg-ink-3); }
+.mg-hub .mem-reglage--rest select { opacity: .6; }
+/* The help under Tools: without the mouse gestures on a touch screen. */
+.mem-options__aide--touch { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .mem-options__aide--mouse { display: none; }
+  .mem-options__aide--touch { display: block; }
+}
 
 @media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
   .mg-shell .mg-head__hub { display: none; } /* the thumb bar's Settings tab is the door on a phone */

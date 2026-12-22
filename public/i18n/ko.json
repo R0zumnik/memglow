@@ -115,6 +115,7 @@
   "settings.help": "버블을 드래그하면 이동하고, 더블클릭하면 고정이 풀립니다. 배경을 더블클릭하면 중앙으로 돌아갑니다. 보기 설정(설정, 배치, 카메라)은 이 memglow 인스턴스에 저장되어, 어떤 브라우저나 기기에서 열어도 같은 화면을 보게 됩니다. “재배치”는 배치만 새로 시작하고 설정은 그대로 유지합니다.",
   "settings.mood": "분위기",
   "settings.presetCalm": "차분함",
+  "settings.helpTouch": "버블을 드래그하면 이동합니다. 보기 설정(설정, 배치, 카메라)은 이 memglow 인스턴스에 저장되어, 어떤 브라우저나 기기에서 열어도 같은 화면을 보게 됩니다. “재배치”는 배치만 새로 시작하고 설정은 그대로 유지합니다.",
   "settings.presetBalanced": "균형",
   "settings.presetDetailed": "자세히",
   "settings.presetNote.calm": "은은한 빛, 숨긴 링크, 회전 없음: 쉬고 있는 기억.",

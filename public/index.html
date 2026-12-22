@@ -200,7 +200,9 @@
               <a class="bn-btn" id="mem-control" href="/panel" data-i18n="settings.control">Control</a>
               <button type="button" class="bn-btn" id="mem-setup-again" data-i18n="setup.again">First-run setup</button>
             </div>
-            <p class="mem-options__aide" data-i18n="settings.help">Drag a bubble to move it; double-click it to release it, double-click the background to recenter. The view (settings, layout, camera) is saved on this memglow instance: every browser and device that opens it gets the same view. “Rearrange” starts again from a fresh layout and keeps the settings.</p>
+            <p class="mem-options__aide mem-options__aide--mouse" data-i18n="settings.help">Drag a bubble to move it; double-click it to release it, double-click the background to recenter. The view (settings, layout, camera) is saved on this memglow instance: every browser and device that opens it gets the same view. “Rearrange” starts again from a fresh layout and keeps the settings.</p>
+            <!-- The same without the mouse gestures, shown instead on a touch screen (public/hub.css). -->
+            <p class="mem-options__aide mem-options__aide--touch" data-i18n="settings.helpTouch">Drag a bubble to move it. The view (settings, layout, camera) is saved on this memglow instance: every browser and device that opens it gets the same view. “Rearrange” starts again from a fresh layout and keeps the settings.</p>
           </div>
         </details>
         <!-- Dimmed background behind the options sheet (phone only, CSS): a tap closes the sheet. -->

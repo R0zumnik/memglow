@@ -115,6 +115,7 @@
   "settings.help": "Arraste uma bolha para movê-la; clique duas vezes nela para soltá-la, clique duas vezes no fundo para recentralizar. A visualização (configurações, disposição, câmera) é salva nesta instância do memglow: qualquer navegador ou dispositivo que a abrir verá a mesma visualização. “Reorganizar” recomeça com uma disposição nova e mantém as configurações.",
   "settings.mood": "Clima",
   "settings.presetCalm": "Calmo",
+  "settings.helpTouch": "Arraste uma bolha para movê-la. A visualização (configurações, disposição, câmera) é salva nesta instância do memglow: qualquer navegador ou dispositivo que a abrir verá a mesma visualização. “Reorganizar” recomeça com uma disposição nova e mantém as configurações.",
   "settings.presetBalanced": "Equilibrado",
   "settings.presetDetailed": "Detalhado",
   "settings.presetNote.calm": "Brilho suave, links ocultos, sem rotação: a memória em repouso.",

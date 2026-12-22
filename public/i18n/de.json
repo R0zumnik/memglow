@@ -115,6 +115,7 @@
   "settings.help": "Ziehen Sie eine Blase, um sie zu verschieben; doppelklicken Sie darauf, um sie zu lösen, doppelklicken Sie auf den Hintergrund, um neu zu zentrieren. Die Ansicht (Einstellungen, Anordnung, Kamera) wird für diese memglow-Instanz gespeichert: Jeder Browser und jedes Gerät, das sie öffnet, sieht dieselbe Ansicht. „Neu anordnen“ beginnt wieder mit einer frischen Anordnung und behält die Einstellungen bei.",
   "settings.mood": "Stimmung",
   "settings.presetCalm": "Ruhig",
+  "settings.helpTouch": "Ziehen Sie eine Blase, um sie zu verschieben. Die Ansicht (Einstellungen, Anordnung, Kamera) wird für diese memglow-Instanz gespeichert: Jeder Browser und jedes Gerät, das sie öffnet, sieht dieselbe Ansicht. „Neu anordnen“ beginnt wieder mit einer frischen Anordnung und behält die Einstellungen bei.",
   "settings.presetBalanced": "Ausgewogen",
   "settings.presetDetailed": "Detailliert",
   "settings.presetNote.calm": "Sanftes Leuchten, versteckte Verbindungen, keine Drehung: der Speicher in Ruhe.",
