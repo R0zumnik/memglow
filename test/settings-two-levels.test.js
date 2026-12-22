@@ -64,3 +64,76 @@ test("settings: new texts exist in the eight languages, French in the tu voice",
   assert.strictEqual(fr["settings.presetBalanced"], "Équilibré");
   assert.strictEqual(fr["settings.presetDetailed"], "Détaillé");
 });
+
+// M1 of the 12-21 critique: the stage restores the saved view after hub.js's first paint and sets its
+// controls WITHOUT firing events. The mood shown must follow: on the stage's "stage:settings" event,
+// and each time the Display tab is shown.
+function fakeHubPage() {
+  const vm = require("vm");
+  const els = {}, docL = {};
+  const mk = (id, extra) => {
+    const L = {}, attrs = {};
+    const e = Object.assign({
+      id, hidden: false, value: "", checked: false, type: "", textContent: "", tabIndex: 0, children: [], scrollTop: 0,
+      classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+      getAttribute: (k) => (k in attrs ? attrs[k] : null), setAttribute: (k, v) => { attrs[k] = String(v); }, hasAttribute: (k) => k in attrs,
+      addEventListener: (t, f) => { (L[t] = L[t] || []).push(f); }, dispatchEvent: (ev) => { (L[ev.type] || []).forEach((f) => f(ev)); return true; },
+      click() { (L.click || []).forEach((f) => f({ target: e })); },
+      appendChild(c) { e.children.push(c); return c; }, querySelectorAll: () => [], querySelector: () => null, closest: () => null, contains: () => false,
+      focus() {}, scrollIntoView() {}, getClientRects: () => [1],
+    }, extra || {});
+    els[id] = e;
+    return e;
+  };
+  const presets = ["calm", "balanced", "detailed"].map((p) => { const b = mk("preset-" + p); b.setAttribute("data-preset", p); return b; });
+  const themes = ["light", "dark"].map((t) => { const b = mk("theme-" + t); b.setAttribute("data-theme-pick", t); return b; });
+  const hubEl = mk("mg-hub", { hidden: true, querySelectorAll: (sel) => (sel === "[data-preset]" ? presets : sel === "[data-theme-pick]" ? themes : []) });
+  ["mg-hub-panel", "mg-hub-body", "mg-set-note", "mg-set-slot-essentials", "mg-set-slot-advanced", "mg-set-slot-tools", "mg-hub-open", "mg-hub-close", "mg-hub-scrim"].forEach((id) => mk(id));
+  mk("mem-options-corps", { querySelectorAll: () => [], children: [] });
+  hub.HUB_SECTIONS.forEach((s) => { mk("mg-hub-tab-" + s); mk("mg-hub-" + s, { hidden: true }); });
+  ["lueur", "opacite-liens", "vitesse"].forEach((k) => mk("mem-" + k, { type: "range", value: String(hub.HUB_PRESETS.balanced[k]) }));
+  mk("mem-noms", { value: "aucun" }); mk("mem-liens", { value: "discrets" }); mk("mem-fond", { value: "profond" });
+  mk("mem-rotation", { checked: true }); mk("mem-influx", { checked: false });
+  const busL = {}, last = {};
+  const bus = {
+    on(n, f, replay) { (busL[n] = busL[n] || []).push(f); if (replay && n in last) f(last[n]); },
+    emit(n, d) { last[n] = d; (busL[n] || []).forEach((f) => f(d)); },
+    t: (k) => k, theme: { get: () => "dark", set() {} },
+  };
+  const document = {
+    getElementById: (id) => els[id] || null, body: { classList: { add() {}, remove() {} } }, activeElement: null, contains: () => true,
+    documentElement: { getAttribute: () => "dark" }, addEventListener: (t, f) => { (docL[t] = docL[t] || []).push(f); },
+  };
+  const window = { memglow: bus, setTimeout, matchMedia: null };
+  vm.runInNewContext(fs.readFileSync(path.join(PUBLIC, "hub.js"), "utf8"), { window, document, Event: function (type) { this.type = type; } });
+  const shown = () => presets.filter((b) => b.getAttribute("aria-checked") === "true").map((b) => b.getAttribute("data-preset")).join(",");
+  const setCalm = () => { els["mem-lueur"].value = "0.6"; els["mem-opacite-liens"].value = "0.8"; els["mem-vitesse"].value = "0.6"; els["mem-liens"].value = "masques"; els["mem-rotation"].checked = false; };
+  return { els, bus, shown, setCalm };
+}
+
+test("settings: the mood follows values the stage set without an event (saved view restored after the first paint)", () => {
+  const p = fakeHubPage();
+  assert.strictEqual(p.shown(), "balanced", "first paint: the defaults");
+  p.setCalm(); // what the stage does once /api/view has answered: values, no input/change event
+  assert.strictEqual(p.shown(), "balanced", "nothing told the drawer yet");
+  p.bus.emit("stage:settings", {});
+  assert.strictEqual(p.shown(), "calm", "repainted on the stage's event");
+  assert.strictEqual(p.els["mg-set-note"].textContent, "settings.presetNote.calm");
+});
+
+test("settings: the mood is read again each time the Display tab is shown", () => {
+  const p = fakeHubPage();
+  p.setCalm();
+  p.bus.hub.open("display");
+  assert.strictEqual(p.shown(), "calm");
+  p.els["mem-lueur"].value = "1.7";
+  p.els["mg-hub-tab-groups"].click();
+  p.els["mg-hub-tab-display"].click();
+  assert.strictEqual(p.shown(), "", "a custom mix lights no mood");
+});
+
+test("settings: the stage announces its restored settings before graph:ready", () => {
+  const app = fs.readFileSync(path.join(PUBLIC, "app.js"), "utf8");
+  const a = app.indexOf('emettre("stage:settings"'), b = app.indexOf('emettre("graph:ready"');
+  assert.ok(a > 0 && a < b);
+});

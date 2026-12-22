@@ -31,8 +31,9 @@ function hubArrow(current, key) {
   return null;
 }
 /* Display, level one: a mood sets several values at once. The keys are the stage's own controls
-   (#mem-<id>): "Balanced" is what a fresh install shows. Names, theme, language and "follow the
-   activity" are not part of a mood — they are the essentials, set one by one. */
+   (#mem-<id>): "Balanced" is what a fresh install shows. Theme, language and "follow the activity"
+   are not part of a mood — they are essentials, set one by one. Names are in both: a mood sets
+   them, the row under it changes them alone. */
 var HUB_PRESETS = {
   calm: { lueur: 0.6, noms: "aucun", liens: "masques", "opacite-liens": 0.8, rotation: false, influx: false, vitesse: 0.6 },
   balanced: { lueur: 0.9, noms: "aucun", liens: "discrets", "opacite-liens": 1, rotation: true, influx: false, vitesse: 1 },
@@ -113,6 +114,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
     // Its owner loads the form (fresh values at each visit) and shows it; see the observer below.
     if (f && f.tile && f.tile.hidden && f.ask) f.ask.click();
     if (section === "assistant") paintAssistant();
+    // The mood is read from the controls each time the tab is shown: the stage sets them without events.
+    if (section === "display") paintDisplay();
     if (tabs[section] && tabs[section].scrollIntoView) { try { tabs[section].scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) { /* old browser */ } }
     if (focus && tabs[section]) tabs[section].focus({ preventScroll: true });
     selecting = false;
@@ -239,7 +242,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
     paintDisplay();
   }
   function paintDisplay() {
-    if (!display.ready) return;
+    if (!display || !display.ready) return;
     var m = hubPresetMatch(readValues());
     Array.prototype.forEach.call(hub.querySelectorAll("[data-preset]"), function (b) { b.setAttribute("aria-checked", b.getAttribute("data-preset") === m ? "true" : "false"); });
     var note = $("mg-set-note");
@@ -281,6 +284,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
       });
     }
     if (BUS && BUS.on) BUS.on("theme", paintDisplay);
+    // The stage restores the saved view after this file's first paint (it waits for /api/view) and
+    // sets its controls without firing events: repaint when it says so (replayed if it came first).
+    if (BUS && BUS.on) BUS.on("stage:settings", paintDisplay, true);
     document.addEventListener("memglow:language", paintDisplay);
     paintDisplay();
   })();

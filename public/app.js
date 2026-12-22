@@ -4307,6 +4307,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         recenter: recentrer,
         reduced: !!reduit
       };
+      // The controls now hold the saved view (set without DOM events): the Display tab re-reads them.
+      emettre("stage:settings", {});
       emettre("graph:ready", { notes: g.nodes.length, links: g.links.length });
       try {
         document.dispatchEvent(new CustomEvent("memglow:pret"));
