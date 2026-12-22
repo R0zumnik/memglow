@@ -583,11 +583,12 @@ function chercherNotes(nodes, q, max, o) {
     var n = nodes[i], a = String(n.label == null ? "" : n.label).toLowerCase(), b = String(n.id == null ? "" : n.id).toLowerCase();
     var ap = plierTexte(a);
     var p = a.indexOf(q), rang = -1;
-    // Folded only ("clé" in "clean up"): typed with its accent, it is a whole word, not a start.
-    if (p < 0) { p = ap.indexOf(qp); if (p >= 0 && qp !== q && /[a-z0-9]/.test(ap.charAt(p + qp.length))) p = -1; }
+    // Folded only ("clé" in "clean up", in "socle"): typed with its accent, it is a whole word.
+    if (p < 0) { p = ap.indexOf(qp); if (p >= 0 && qp !== q && (/[a-z0-9]/.test(ap.charAt(p + qp.length)) || (p > 0 && /[a-z0-9]/.test(ap.charAt(p - 1))))) p = -1; }
+    var parId = b.indexOf(q) >= 0 || (qp === q && plierTexte(b).indexOf(qp) >= 0);
     if (p === 0) rang = 0;
     else if (p > 0 && /[^a-z0-9\u00c0-\uffff]/.test(a.charAt(p - 1))) rang = 1;
-    else if (p > 0 || b.indexOf(q) >= 0) rang = 2;
+    else if (p > 0 || parId) rang = 2;
     var f = { n: n, a: a, rang: rang, etendu: -1, cle: 0 };
     if (rang < 0 && idees.length) {
       var champs = [motsDe(a + " " + b), motsDe((n.subtheme || "") + " " + (o && o.sous ? o.sous(n) || "" : "")), motsDe(o && o.theme ? o.theme(n) || "" : ""), n.description ? motsDe(n.description) : " "];
