@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.11 — unreleased
+
+**Calmer on a phone, plainer about the AI.** Night of 2026-12-21: audit, four tracks, an independent critique and its revision (docs/NIGHT-1221-*.md).
+
+- **Phone first screen**: a status pill, four whole tab names, the day as a sentence, "My groups" with their counts (and what belongs to no group).
+- **Settings**: one door — the phone tab and the gear open the drawer itself; four tabs that fit; moods (Calm / Balanced / Detailed) whose indicator follows the saved view; one Theme switch.
+- **Search**: a French query finds notes named in English; what was typed and the names come first, the FR ↔ EN table is a tight fallback.
+- **A note is a page**: one eyebrow line on a phone, Close in its bar, linked notes as chips.
+- **Night Shift**: conclusion first; the auto-split pause on a usage limit is shown with its cause and hour; "All good" only when it is.
+- **AI failures**: usage-limit pause, 1/3/7 day back-off, a busy provider waits a minute (not an hour), plain-word causes in 8 languages.
+- **"Keep as is"** for R4 structure items, remembered until the note changes.
+
 ## 0.7.10 — 2026-12-20
 
 **A calmer picture.** The viewer read as messy: a mat of lines on the graph, and two wide buttons under every note of Memory cost.
