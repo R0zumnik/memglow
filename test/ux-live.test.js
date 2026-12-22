@@ -105,6 +105,29 @@ test("live: a burst says one thing at a time — a write on screen is not pushed
   assert.strictEqual(live.liveMaySay({ type: "read", at: NOW }, null, NOW, hold), false);
 });
 
+test("home: the day is a sentence, not a count; ages are short and said once", () => {
+  const n = (id, ago) => ({ id, label: id, theme: "home", mtime: NOW - ago });
+  assert.deepStrictEqual(live.liveDaySentence([], 400, ""), { head: { key: "shell.todayNone" }, tail: null, note: null, who: "" });
+  const three = [n("The family", 1000), n("Heating", 5000), n("Career", 9000)];
+  assert.deepStrictEqual(live.liveDaySentence(three, 400, "Claude Code"), { head: { key: "home.moved", n: 3 }, tail: { key: "home.wrote" }, note: three[0], who: "Claude Code" });
+  assert.deepStrictEqual(live.liveDaySentence(three, 400, ""), { head: { key: "home.moved", n: 3 }, tail: { key: "home.latest" }, note: three[0], who: "" });
+  assert.deepStrictEqual(live.liveDaySentence(three.slice(0, 1), 400, "").tail, { key: "" }, "one note alone is simply named");
+  // Half of the memory at once (an import, a sync): said as such — "405 notes changed" meant nothing.
+  const many = Array.from({ length: 405 }, (_, i) => n("n" + i, i));
+  assert.deepStrictEqual(live.liveDaySentence(many, 406, "Claude Code"), { head: { key: "home.movedMost", n: 405 }, tail: null, note: null, who: "" });
+  assert.strictEqual(live.liveDaySentence(many.slice(0, 40), 406, "").head.key, "home.moved", "many, but not most of the memory");
+  assert.strictEqual(live.liveDaySentence(many.slice(0, 20), 30, "").head.key, "home.moved", "a small memory is not 'almost everything' at 20 notes");
+  assert.deepStrictEqual(live.liveShortAge(20 * 1000), { key: "shell.justNow" });
+  assert.deepStrictEqual(live.liveShortAge(23 * 60000 + 59000), { key: "home.min", n: 23 });
+  assert.deepStrictEqual(live.liveShortAge(3 * 3600000 + 1), { key: "home.hour", n: 3 });
+  assert.deepStrictEqual(live.liveShortAge(50 * 3600000), { key: "home.day", n: 2 });
+  assert.deepStrictEqual(live.liveOnce(["13 min", "3 h", "3 h", null, "3 h", "5 h", "5 h"]), ["13 min", "3 h", "", null, "3 h", "5 h", ""], "a heading starts a new run");
+  assert.strictEqual(live.LIVE_PHONE_QUERY, require("../public/phone.js").PHONE_QUERY, "one phone query");
+  // The bar on a phone: a pill on one line, never cut.
+  const css = read("public/phone.css");
+  assert.match(css, /\.mg-pulse\.mg-pulse--rest \{[^}]*white-space: nowrap; overflow: visible/);
+});
+
 test("live: the pulse names the other notes of an event (never for a search)", () => {
   assert.strictEqual(live.livePulseOf({ type: "read", who: "Codex", label: "Trip" }, "An assistant", 2).more, 2);
   assert.strictEqual(live.livePulseOf({ type: "read", who: "Codex", label: "Trip" }, "An assistant", 0).more, undefined);

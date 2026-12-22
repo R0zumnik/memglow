@@ -26,6 +26,13 @@ var EN_LIVE = {
   "live.toastWrite": "{who} is writing",
   "live.andMore": "{note} and {n} more",
   "live.restHint": "Reads, searches and writes show here as they happen.",
+  "home.moved": { one: "{n} note changed", other: "{n} notes changed" },
+  "home.movedMost": "Almost everything changed: {n} notes",
+  "home.wrote": "{who} wrote {note}",
+  "home.latest": "latest: {note}",
+  "home.min": "{n} min",
+  "home.hour": "{n} h",
+  "home.day": "{n} d",
   "cost.moreCount": "+ {n} more.",
   "common.minutesAgo": { one: "{n} minute ago", other: "{n} minutes ago" },
   "common.hoursAgo": { one: "{n} hour ago", other: "{n} hours ago" },
@@ -45,6 +52,38 @@ var LIVE_STACK = 4;        // marks piled in one column before it is full
 var LIVE_PRESENT_MS = 15 * 60 * 1000; // an assistant heard this recently is "here"
 var LIVE_ACTIVE_MS = 2 * 60 * 1000;   // … and one heard this recently is at work
 var LIVE_PRESENT_MAX = 4;
+var LIVE_MOST = 30;        // this many changes, and half of the memory: "almost everything", not a list
+// The phone layout: same query as COMPACT_QUERY (public/app.js) and PHONE_QUERY (public/phone.js).
+var LIVE_PHONE_QUERY = "(max-width: 640px), (max-height: 500px) and (orientation: landscape)";
+
+/** An age in a few characters, for the bar's pill and the rows: { key, n } ("23 min", "3 h", "2 d";
+    n absent under a minute: "just now"). */
+function liveShortAge(ms) {
+  var m = Math.floor(Math.max(0, ms) / 60000);
+  if (m < 1) return { key: "shell.justNow" };
+  if (m < 60) return { key: "home.min", n: m };
+  if (m < 1440) return { key: "home.hour", n: Math.floor(m / 60) };
+  return { key: "home.day", n: Math.floor(m / 1440) };
+}
+
+/** The day in one sentence, not a count. changed = the notes changed in the period, newest first;
+    total = how many notes the memory has; who = the assistant that signed the newest change ("" if none).
+    → { head: { key, n }, tail: { key } | null, note: the newest note or null, who }
+    Nothing: the resting sentence. A few: "3 notes changed · Claude Code wrote The family" (or
+    "· latest: The family"; one note alone is simply named). Half of the memory at once (a
+    re-import, a sync): said as such, without pretending one note matters more than the others. */
+function liveDaySentence(changed, total, who) {
+  var n = changed ? changed.length : 0;
+  if (!n) return { head: { key: "shell.todayNone" }, tail: null, note: null, who: "" };
+  if (n >= LIVE_MOST && total > 0 && n * 2 >= total) return { head: { key: "home.movedMost", n: n }, tail: null, note: null, who: "" };
+  return { head: { key: "home.moved", n: n }, tail: who ? { key: "home.wrote" } : n > 1 ? { key: "home.latest" } : { key: "" }, note: changed[0], who: who || "" };
+}
+
+/** Rows that follow each other with the same age say it once: ["3 h", "3 h", "5 h"] → ["3 h", "", "5 h"]. */
+function liveOnce(texts) {
+  var prev = null;
+  return (texts || []).map(function (t) { var same = t !== null && t === prev; prev = t; return same ? "" : t; });
+}
 
 /** The notes changed within the window, newest first (the index and notes without a date are left out). */
 function liveChanged(nodes, now, windowMs) {
@@ -147,6 +186,7 @@ function liveMaySay(shown, next, now, holdMs) {
 if (typeof module !== "undefined" && module.exports) module.exports = {
   EN_LIVE: EN_LIVE, liveChanged: liveChanged, liveLatest: liveLatest, livePulseOf: livePulseOf, liveVisit: liveVisit, livePeriod: livePeriod,
   liveRibbon: liveRibbon, liveAuthor: liveAuthor, liveStory: liveStory, livePresence: livePresence, liveFlash: liveFlash, liveMaySay: liveMaySay,
+  liveShortAge: liveShortAge, liveDaySentence: liveDaySentence, liveOnce: liveOnce, LIVE_PHONE_QUERY: LIVE_PHONE_QUERY, LIVE_MOST: LIVE_MOST,
   LIVE_SHOWN: LIVE_SHOWN, LIVE_DAY_MS: LIVE_DAY_MS, LIVE_SITTING_MS: LIVE_SITTING_MS, LIVE_PULSE_MS: LIVE_PULSE_MS, LIVE_SLOTS: LIVE_SLOTS, LIVE_STACK: LIVE_STACK, LIVE_PRESENT_MS: LIVE_PRESENT_MS
 };
 
@@ -168,6 +208,9 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
 
   function T(key, params) { return mg.t(key, params, EN_LIVE); }
   function ago(ms) { var a = mg.ago(ms, Date.now()); return T(a.key, a.n === undefined ? undefined : { n: a.n }); }
+  function shortAgo(ms) { var a = liveShortAge(Date.now() - ms); return T(a.key, a.n === undefined ? undefined : { n: a.n }); }
+  var phoneMq = window.matchMedia ? window.matchMedia(LIVE_PHONE_QUERY) : null;
+  function phone() { return !!(phoneMq && phoneMq.matches); }
   // The movements of one event start together, after everything it wrote: one layout, not one per movement.
   var plays = [];
   function play(node, cls) {
@@ -214,22 +257,37 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (title) title.removeAttribute("data-i18n");
   }
 
-  /** The sentence: the figure counts up, the words around it are the language's own. */
-  function renderSum(n, fresh, sinceMode) {
-    var text = n ? T("shell.todayCount", { n: n }) : T("shell.todayNone");
-    var tail = n && fresh && !sinceMode ? " · " + T("live.sinceCount", { n: fresh }) : "";
-    var at = n ? text.indexOf(String(n)) : -1;
-    if (at < 0) { sum.textContent = text + tail; count = null; return; }
-    if (!count || !count.isConnected || sum.getAttribute("data-shape") !== text.replace(String(n), "#") + "|" + tail) {
+  /** The sentence of the day (liveDaySentence): the figure counts up, the newest note is named in
+      its group's colour, the words around them are the language's own. */
+  function renderSum(changed, total) {
+    var newest = changed[0] || null;
+    var d = liveDaySentence(changed, total, newest ? liveAuthor(writes, newest, LIVE_AUTHOR_MS) : "");
+    var n = changed.length, head = T(d.head.key, d.head.n === undefined ? undefined : { n: d.head.n });
+    var NOTE = "\uE000", name = d.note ? d.note.label || d.note.id : "";
+    var tail = !d.tail ? "" : d.tail.key ? T(d.tail.key, { who: d.who, note: NOTE }) : NOTE;
+    var at = n ? head.indexOf(String(n)) : -1;
+    var shape = head.replace(String(n), "#") + "|" + tail + "|" + name + "|" + (d.note ? d.note.theme : "");
+    document.body.classList.toggle("mg-day-quiet", !d.note);
+    if (sum.getAttribute("data-shape") !== shape || (at >= 0 && (!count || !count.isConnected))) {
       var from = count ? count.getAttribute("data-n") : null;
       sum.textContent = "";
-      count = el("b", "mg-today__n"); if (from) count.setAttribute("data-n", from);
-      sum.appendChild(document.createTextNode(text.slice(0, at)));
-      sum.appendChild(count);
-      sum.appendChild(document.createTextNode(text.slice(at + String(n).length) + tail));
-      sum.setAttribute("data-shape", text.replace(String(n), "#") + "|" + tail);
+      count = null;
+      if (at < 0) sum.appendChild(document.createTextNode(head));
+      else {
+        count = el("b", "mg-today__n"); if (from) count.setAttribute("data-n", from);
+        sum.appendChild(document.createTextNode(head.slice(0, at)));
+        sum.appendChild(count);
+        sum.appendChild(document.createTextNode(head.slice(at + String(n).length)));
+      }
+      if (tail) {
+        var cut = tail.indexOf(NOTE);
+        sum.appendChild(document.createTextNode(" · " + tail.slice(0, cut)));
+        sum.appendChild(el("span", "mg-today__note " + th(d.note.theme), name));
+        sum.appendChild(document.createTextNode(tail.slice(cut + 1)));
+      }
+      sum.setAttribute("data-shape", shape);
     }
-    mg.motion.countTo(count, n);
+    if (count) mg.motion.countTo(count, n);
   }
 
   function renderRibbon(changed, now, period, flash) {
@@ -289,12 +347,15 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     var n = it.node, b = li.firstChild, who = liveAuthor(writes, n, LIVE_AUTHOR_MS), where = themeName(n);
     b.className = "mg-today__row " + th(n.theme);
     b._id = n.id;
-    var name = n.label || n.id, when = ago(n.mtime);
+    var name = n.label || n.id, when = it.when;
     if (b._name.textContent !== name) b._name.textContent = name;
     if (b._where.textContent !== where) b._where.textContent = where;
     if (b._who.textContent !== who) b._who.textContent = who;
     b._where.hidden = !where; b._who.hidden = !who; b._meta.hidden = !where && !who;
     if (b._when.textContent !== when) b._when.textContent = when;
+    // Said once for the rows that share it; each row still tells its own age to whoever asks.
+    var full = ago(n.mtime);
+    if (b._when.title !== full) b._when.title = full;
   }
   function makeItem(it) {
     var li = el("li");
@@ -331,13 +392,15 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     build();
     var now = Date.now(), period = livePeriod(visit.since, now);
     var changed = liveChanged(mg.stage.nodes(), now, period.windowMs);
-    var fresh = period.marker === null ? 0 : changed.filter(function (n) { return n.mtime > period.marker; }).length;
     if (title) title.textContent = T(period.sinceMode ? "live.sinceTitle" : "shell.today");
-    renderSum(changed.length, fresh, period.sinceMode);
+    renderSum(changed, mg.stage.nodes().length);
     renderRibbon(changed, now, period, flash);
     renderPresent(null);
 
     var story = liveStory(changed, period.marker, open ? changed.length : LIVE_SHOWN);
+    // The age of each row, in a few characters, said once per run of rows (a heading starts a new run).
+    var ages = liveOnce(story.map(function (it) { return it.kind === "row" ? shortAgo(it.node.mtime) : null; }));
+    story.forEach(function (it, i) { if (it.kind === "row") it.when = ages[i]; });
     var next = {}, order = [], born = [];
     story.forEach(function (it) {
       var li = items[it.key];
@@ -369,12 +432,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   function rest() {
     if (!pulse || !mg.stage) return;
     var n = liveLatest(mg.stage.nodes());
-    var text = T("shell.pulseCalm") + (n ? " · " + T("shell.pulseLast", { when: ago(n.mtime) }) : "");
+    // A phone has room for a pill, not a sentence: "At rest · 23 min", never cut.
+    var text = T("shell.pulseCalm") + (n ? " · " + (phone() ? shortAgo(n.mtime) : T("shell.pulseLast", { when: ago(n.mtime) })) : "");
     var was = pulse.classList.contains("mg-pulse--live");
     // Going back to rest is not news, and neither is a minute passing: a screen reader hears each event once.
     pulse.setAttribute("aria-live", "off");
     if (pulse.textContent !== text) pulse.textContent = text;
-    pulse.className = "mg-pulse";
+    pulse.className = "mg-pulse mg-pulse--rest";
     if (was) play(pulse, "mg-enter");
     shown = null;
   }
@@ -484,6 +548,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     hear(evt);
   });
   document.addEventListener("memglow:language", function () { if (ready) { renderToday(null); settle(); } });
+  if (phoneMq && phoneMq.addEventListener) phoneMq.addEventListener("change", function () { if (ready) settle(); });
   // The words age by themselves: "2 minutes ago" is redrawn every minute, nothing else moves.
   setInterval(function () { if (ready && !document.hidden) { saveVisit(); renderToday(null); settle(); } }, 60000);
 })();

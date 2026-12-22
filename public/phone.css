@@ -11,10 +11,12 @@
  * Rules under `.mg-phone` need phone.js (the class is its own): without the script the page keeps
  * the foundation's layout — the dock in the flow, the three floating tools — and stays usable.
  * Local tokens are prefixed --ph-. */
+/* The phone's own row in the stage's Settings sheet (Night Shift): nowhere else. */
+.ph-night { display: none; }
 @media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
   .mg-shell {
     --ph-tab: 60px;                                   /* the thumb bar, without the home indicator */
-    --ph-peek: 88px;                                  /* the sheet's strip at rest */
+    --ph-peek: 190px;                                 /* the sheet's strip at rest: the day's sentence and its two newest notes */
     --ph-safe-b: env(safe-area-inset-bottom, 0px);
     --ph-safe-l: env(safe-area-inset-left, 0px);
     --ph-safe-r: env(safe-area-inset-right, 0px);
@@ -23,13 +25,21 @@
     --ph-z-sheet: 20; --ph-z-bar: 22; --ph-z-note: 30; --ph-z-settings: 32; --ph-z-search: 34;
     -webkit-tap-highlight-color: transparent;
   }
+  /* Nothing changed today: the strip is only its sentence. */
+  .mg-shell.mg-day-quiet { --ph-peek: 104px; }
 
   /* ---- Foundation, script or not: the bar, the type, the fields ---- */
   .mg-shell .mg-head { padding: 0 max(var(--mg-s-3), var(--ph-safe-r)) 0 max(var(--mg-s-4), var(--ph-safe-l)); gap: var(--mg-s-2); }
   .mg-shell .mg-head h1 { font-size: var(--mg-t-md); }
   .mg-shell .bn-btn { min-height: var(--mg-tap); font-size: var(--mg-t-sm); }
   .mg-iconbtn { width: var(--mg-tap); min-width: var(--mg-tap); }
-  /* The bar's sentence is said whole: two lines when one is not enough ("Claude Code is writing …"). */
+  /* At rest the bar says it in a pill, on one line, never cut: "At rest · 23 min" (public/live.js). */
+  .mg-pulse.mg-pulse--rest {
+    flex: none; display: inline-flex; align-items: center; min-height: 30px; margin-left: auto; padding: 0 var(--mg-s-3);
+    border: 1px solid var(--mg-line); border-radius: var(--mg-r-pill); background: var(--mg-surface-2); color: var(--mg-ink-2);
+    white-space: nowrap; overflow: visible; -webkit-line-clamp: none; line-clamp: none; font-variant-numeric: tabular-nums;
+  }
+  /* What an assistant is doing is said whole: two lines when one is not enough ("Claude Code is writing …"). */
   .mg-pulse { font-size: var(--mg-t-xs); line-height: 1.25; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; text-wrap: balance; }
   .mg-shell .mem-canvas { height: calc(100vh - var(--mg-bar-h) - 88px); height: calc(100dvh - var(--mg-bar-h) - 88px); min-height: 320px; }
   .mg-shell .mem-stage { min-height: 320px; }
@@ -56,18 +66,47 @@
     min-height: 280px;
   }
   .mg-phone .mem-stage { min-height: 280px; }
-  .mg-phone .mem-hud__stat { top: var(--mg-s-3); left: max(var(--mg-s-4), var(--ph-safe-l)); font-size: var(--mg-t-xs); }
-  /* The tools row no longer holds anything in place: Search and Settings are in the thumb bar,
-     "Themes" stays on the scene, at its foot, under the thumb. */
+  /* The figures of the whole memory are said in "My groups"; each chip carries its own. */
+  .mg-phone .mem-hud__stat { display: none; }
+  /* The tools row no longer holds anything in place: Search and Settings are in the thumb bar.
+     "My groups": the reader's own groups, by name, on one line that scrolls sideways at the top of
+     the memory — no longer folded behind a "Themes" chip. The first chip opens the sheet (.ph-groups). */
   .mg-phone .mem-hud__outils { position: static; z-index: auto; display: block; }
-  .mg-phone .mem-legende-dd { position: absolute; left: max(var(--mg-s-3), var(--ph-safe-l)); bottom: calc(14px + var(--mg-s-3)); z-index: 2; }
-  .mg-phone .mem-legende-dd[open] > .mem-legende {
-    left: 0; right: auto; width: max-content; max-width: calc(100vw - 2 * var(--mg-s-3));
-    padding: var(--mg-s-2); border: 1px solid var(--mg-line-2); border-radius: var(--mg-r-md);
-    background: var(--mg-surface); color: var(--mg-ink); box-shadow: var(--mg-e-2);
-    animation: ph-rise var(--mg-d-2) var(--mg-e-out) both;
+  .mg-phone .mem-legende-dd { position: absolute; left: 0; right: 0; top: 0; z-index: 2; }
+  .mg-phone .mem-legende-dd > summary { display: none; }
+  .mg-phone .mem-legende-dd[open] > .mem-legende, .mg-phone .mem-stage--clair .mem-legende-dd[open] > .mem-legende {
+    position: static; display: flex; flex-wrap: nowrap; align-items: center; gap: var(--mg-s-2);
+    width: auto; max-width: none; margin: 0; padding: var(--mg-s-3) max(var(--mg-s-4), var(--ph-safe-r)) var(--mg-s-2) max(var(--mg-s-4), var(--ph-safe-l));
+    border: 0; border-radius: 0; background: none; box-shadow: none; animation: none;
+    overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    /* The line goes on under the right edge: its last chip fades instead of being cut. */
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
   }
-  .mg-phone .mem-chip, .mg-phone .mem-stage--clair .mem-chip { background: var(--mg-surface); border-color: var(--mg-line-2); color: var(--mg-ink); box-shadow: var(--mg-e-2); }
+  .mg-phone .mem-legende::-webkit-scrollbar { display: none; }
+  .mg-phone .mem-legende li { flex: none; }
+  .mg-phone .mem-legende li.mem-legende__tous { display: block; }
+  .mg-phone .mem-filtre, .mg-phone .mem-stage--clair .mem-filtre {
+    gap: var(--mg-s-2); min-height: 40px; padding: 0 14px 0 var(--mg-s-3); border: 1px solid var(--mg-line-2); border-radius: var(--mg-r-pill);
+    background: var(--mg-surface); color: var(--mg-ink); font: 600 14px/1 var(--mg-f-body); white-space: nowrap; text-shadow: none; box-shadow: var(--mg-e-2);
+  }
+  .mg-phone .mem-filtre::after { inset: -4px 0; }
+  .mg-phone .mem-filtre .mem-dot { width: 10px; height: 10px; margin: 0; background: var(--th, var(--mg-accent)); box-shadow: none; }
+  .mg-phone .mem-filtre__n { color: var(--mg-ink-3); font-size: var(--mg-t-xs); font-weight: 500; opacity: 1; }
+  .mg-phone .mem-filtre:active { transform: scale(.97); border-color: var(--th, var(--mg-accent)); }
+  /* A group that is not shown: its chip steps back, its dot is hollow. */
+  .mg-phone .mem-filtre[aria-pressed="false"], .mg-phone .mem-stage--clair .mem-filtre[aria-pressed="false"] {
+    border-style: solid; border-color: var(--mg-line); background: color-mix(in srgb, var(--mg-surface) 78%, transparent); color: var(--mg-ink-3); text-decoration: none; opacity: 1; box-shadow: none;
+  }
+  .mg-phone .mem-filtre[aria-pressed="false"] .mem-dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--mg-ink-3); }
+  .mg-phone .mem-groupes-btn {
+    position: relative; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: 0; padding: 0;
+    border: 1px solid var(--mg-line-2); border-radius: 50%; background: var(--mg-surface); color: var(--mg-ink-2); box-shadow: var(--mg-e-2); cursor: pointer;
+  }
+  .mg-phone .mem-groupes-btn::after { content: ""; position: absolute; inset: -4px; }
+  .mg-phone .mem-groupes-btn svg { width: 20px; height: 20px; fill: currentColor; }
+  .mg-phone .mem-groupes-btn:active { transform: scale(.94); }
+  .mg-phone .mem-groupes-btn:focus-visible, .mg-phone .mem-filtre:focus-visible { outline: 2px solid var(--mg-focus); outline-offset: 2px; }
+  .mem-groupes-btn__txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .mg-phone .mem-options > summary { position: absolute; width: 0; height: 0; min-width: 0; min-height: 0; padding: 0; border: 0; overflow: hidden; visibility: hidden; }
   .mg-phone .mem-icon-btn { display: none; }
 
@@ -94,16 +133,29 @@
     border-radius: var(--mg-r-lg) var(--mg-r-lg) 0 0;
   }
   .mg-phone .mg-dock > * + * { margin-top: var(--mg-s-5); }
-  .mg-phone .mg-today__title { font-size: var(--mg-t-lg); line-height: 1.2; }
-  .mg-phone .mg-today__sum { margin: 2px 0 var(--mg-s-4); font-size: 16px; line-height: 1.4; }
-  .mg-phone:not(.ph-sheet-open):not(.ph-dragging) .mg-today__sum { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The strip: the period in small, then the day's sentence — the one thing to read — then the rows. */
+  .mg-phone .mg-today__title { color: var(--mg-ink-3); font: 500 var(--mg-t-xs)/1.3 var(--mg-f-body); letter-spacing: 0; }
+  .mg-phone .mg-today__sum {
+    margin: 2px 0 var(--mg-s-2); color: var(--mg-ink); font: 650 19px/1.25 var(--mg-f-display); letter-spacing: var(--mg-track-display); text-wrap: balance;
+    min-height: 2.5em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  }
+  .mg-phone.mg-day-quiet .mg-today__sum { min-height: 0; }
+  .mg-phone.ph-sheet-open .mg-today__sum { display: block; overflow: visible; }
+  /* The ribbon and who is here belong to the open sheet: at rest they fold away, and the rows follow the sentence. */
+  .mg-phone .mg-ribbon, .mg-phone .mg-present {
+    max-height: 0; margin-bottom: 0; opacity: 0; overflow: hidden; visibility: hidden;
+    transition: max-height var(--ph-d) var(--ph-ease), margin-bottom var(--ph-d) var(--ph-ease), opacity var(--ph-d) var(--mg-e-out), visibility 0s linear var(--ph-d);
+  }
+  .mg-phone.ph-sheet-open .mg-ribbon, .mg-phone.ph-sheet-open .mg-present, .mg-phone.ph-dragging .mg-ribbon, .mg-phone.ph-dragging .mg-present {
+    max-height: 96px; margin-bottom: var(--mg-s-4); opacity: 1; visibility: visible; transition-delay: 0s;
+  }
   .mg-phone .mg-dock__about { margin-top: var(--mg-s-5); font-size: 14px; }
   .mg-phone .mg-dock .mem-journal__liste li { min-height: var(--mg-tap); font-size: 16px; }
   .mg-phone .mg-dock .mem-journal__h { font-size: var(--mg-t-xs); }
   /* At rest, what is under the strip is not there for a keyboard or a screen reader either. */
-  .mg-phone .mg-dock > :not(.mg-today), .mg-phone .mg-today__list { visibility: hidden; transition: visibility 0s linear var(--ph-d); }
-  .mg-phone.ph-sheet-open .mg-dock > *, .mg-phone.ph-sheet-open .mg-today__list,
-  .mg-phone.ph-dragging .mg-dock > *, .mg-phone.ph-dragging .mg-today__list { visibility: visible; transition-delay: 0s; }
+  .mg-phone .mg-dock > :not(.mg-today), .mg-phone .mg-today__list > :nth-child(n+3), .mg-phone .mg-today__hint { visibility: hidden; transition: visibility 0s linear var(--ph-d); }
+  .mg-phone.ph-sheet-open .mg-dock > *, .mg-phone.ph-sheet-open .mg-today__list > *, .mg-phone.ph-sheet-open .mg-today__hint,
+  .mg-phone.ph-dragging .mg-dock > *, .mg-phone.ph-dragging .mg-today__list > *, .mg-phone.ph-dragging .mg-today__hint { visibility: visible; transition-delay: 0s; }
 
   /* ---- 2b. The mount: the scrim, what lies further down, the thumb bar ---- */
   .ph-scrim {
@@ -112,12 +164,13 @@
   }
   .ph-dragging .ph-scrim { transition: none; }
   .ph-sheet-open .ph-scrim { opacity: var(--ph-open, 1); pointer-events: auto; }
+  .ph-groups-open .ph-scrim { z-index: var(--ph-z-sheet); opacity: 1; pointer-events: auto; }
   /* Searching is a place of its own: the page steps back further than behind a sheet. */
   .ph-search .ph-scrim { z-index: calc(var(--ph-z-search) - 1); background: color-mix(in srgb, var(--mg-bg) 88%, transparent); opacity: 1; pointer-events: auto; }
 
   .ph-bar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--ph-z-bar);
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
     height: calc(var(--ph-tab) + var(--ph-safe-b)); padding: 0 var(--ph-safe-r) var(--ph-safe-b) var(--ph-safe-l);
     background: var(--mg-surface); border-top: 1px solid var(--mg-line);
     transition: transform var(--ph-d) var(--ph-ease);
@@ -139,7 +192,7 @@
   .mg-shell a.ph-tab--night svg { color: var(--mg-ink-3); }
   /* The light under the lit tab glides from one to the next: a small thing under a finger, so it springs. */
   .ph-bar__ink {
-    position: absolute; top: 0; left: var(--ph-safe-l); width: calc((100% - var(--ph-safe-l) - var(--ph-safe-r)) / 5); height: var(--ph-tab);
+    position: absolute; top: 0; left: var(--ph-safe-l); width: calc((100% - var(--ph-safe-l) - var(--ph-safe-r)) / 4); height: var(--ph-tab);
     transform: translate3d(calc(var(--ph-i, 0) * 100%), 0, 0); pointer-events: none;
     transition: transform var(--ph-d) var(--mg-e-spring), opacity var(--mg-d-2) var(--mg-e-out);
   }
@@ -167,6 +220,64 @@
   .ph-more__btn svg { flex: none; width: 16px; height: 16px; color: var(--mg-ink-3); }
   .ph-more__btn:active { transform: scale(.97); border-color: var(--mg-accent); }
   .ph-more__btn:focus-visible { outline: 2px solid var(--mg-focus); outline-offset: 2px; }
+
+  /* ---- 2c. "My groups": the reader's own groups, by name (phone.js) ---- */
+  .ph-groups {
+    position: fixed; left: 0; right: 0; bottom: calc(var(--ph-tab) + var(--ph-safe-b)); z-index: calc(var(--ph-z-sheet) + 1);
+    max-height: calc(100vh - var(--mg-bar-h) - var(--ph-tab) - 44px); max-height: calc(100dvh - var(--mg-bar-h) - var(--ph-tab) - var(--ph-safe-b) - 44px);
+    padding: 0 max(var(--mg-s-5), var(--ph-safe-r)) var(--mg-s-4) max(var(--mg-s-5), var(--ph-safe-l));
+    border-top: 1px solid var(--mg-line); border-radius: var(--mg-r-lg) var(--mg-r-lg) 0 0; background: var(--mg-surface); color: var(--mg-ink);
+    box-shadow: 0 -14px 36px -18px rgba(0, 0, 0, .45); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+    animation: ph-sheet-up var(--ph-d) var(--ph-ease) both;
+  }
+  .ph-groups[hidden] { display: none; }
+  .ph-groups::before { content: ""; display: block; width: 40px; height: 5px; margin: 9px auto 10px; border-radius: var(--mg-r-pill); background: var(--mg-line-2); }
+  .ph-groups__head { display: flex; align-items: center; gap: var(--mg-s-2); }
+  .ph-groups__title { flex: 1 1 auto; min-width: 0; margin: 0; font: 700 22px/1.2 var(--mg-f-display); letter-spacing: var(--mg-track-display); outline: none; }
+  .ph-groups__all {
+    flex: none; min-height: 36px; padding: 0 var(--mg-s-3); border: 1px solid var(--mg-line-2); border-radius: var(--mg-r-pill);
+    background: none; color: var(--mg-accent-ink); font: 600 var(--mg-t-xs)/1 var(--mg-f-body); cursor: pointer;
+  }
+  .ph-groups__all[hidden] { display: none; }
+  .ph-groups__close { position: relative; flex: none; width: var(--mg-tap); height: var(--mg-tap); margin-right: calc(-1 * var(--mg-s-3)); border: 0; border-radius: 50%; background: none; color: var(--mg-ink-2); cursor: pointer; }
+  .ph-groups__close::before {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px;
+    background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat, linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+    transform: rotate(45deg);
+  }
+  .ph-groups__total { margin: 0 0 var(--mg-s-2); color: var(--mg-ink-3); font-size: var(--mg-t-xs); font-variant-numeric: tabular-nums; }
+  .ph-groups__list { list-style: none; margin: 0; padding: 0; }
+  .ph-groups__item { display: grid; grid-template-columns: minmax(0, 1fr) 48px; align-items: center; }
+  .ph-groups__item + .ph-groups__item { border-top: 1px solid var(--mg-line); }
+  .ph-groups__row {
+    display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 62px; margin: 0; padding: var(--mg-s-2) 0; border: 0; border-radius: var(--mg-r-sm);
+    background: none; color: var(--mg-ink); font: inherit; text-align: left; cursor: pointer;
+  }
+  .ph-groups__row:active { background: color-mix(in srgb, var(--th, var(--mg-accent)) 14%, transparent); }
+  .ph-groups__dot { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--th, var(--mg-ink-3)); }
+  .ph-groups__txt { display: grid; gap: 2px; min-width: 0; }
+  .ph-groups__name { font-size: 17px; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph-groups__line { color: var(--mg-ink-3); font-size: var(--mg-t-xs); line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .ph-groups__tag { margin-left: var(--mg-s-2); color: var(--mg-ink-3); font-size: var(--mg-t-xs); font-weight: 500; }
+  .ph-groups__tag::before { content: "· "; }
+  .ph-groups__row[aria-pressed="false"] .ph-groups__name { color: var(--mg-ink-3); }
+  .ph-groups__row[aria-pressed="false"] .ph-groups__dot { background: transparent; box-shadow: inset 0 0 0 2px var(--mg-ink-3); }
+  .ph-groups__more { position: relative; width: 48px; height: 48px; border: 0; border-radius: 50%; background: none; color: var(--mg-ink-3); cursor: pointer; }
+  .ph-groups__more::before {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -5px 0 0 -7px;
+    border-right: 2px solid currentColor; border-top: 2px solid currentColor; transform: rotate(45deg); transition: transform var(--mg-d-1) var(--mg-e-out);
+  }
+  .ph-groups__more[aria-expanded="true"]::before { margin: -8px 0 0 -5px; transform: rotate(135deg); }
+  .ph-groups__more:active { background: var(--mg-surface-2); }
+  .ph-groups__row:focus-visible, .ph-groups__more:focus-visible, .ph-groups__all:focus-visible, .ph-groups__close:focus-visible { outline: 2px solid var(--mg-focus); outline-offset: 2px; }
+  .ph-groups__folders { grid-column: 1 / -1; list-style: none; margin: 0 0 var(--mg-s-3); padding: 0 var(--mg-s-3) 0 28px; }
+  .ph-groups__folders[hidden] { display: none; }
+  .ph-groups__folders li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--mg-s-3); min-height: 30px; color: var(--mg-ink-2); font-size: var(--mg-t-sm); }
+  .ph-groups__fname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ph-groups__fn { flex: none; color: var(--mg-ink-3); font-size: var(--mg-t-xs); font-variant-numeric: tabular-nums; }
+  .ph-groups__hint { margin: var(--mg-s-3) 0 0; color: var(--mg-ink-3); font-size: var(--mg-t-xs); line-height: 1.5; }
+  /* Night Shift, a row of the Settings sheet (a link, among the stage's own rows). */
+  .mg-phone .mem-options__memoire .ph-night, .mg-shell.mg-phone .mem-options__memoire a.ph-night { display: flex; box-sizing: border-box; color: var(--mg-ink); text-decoration: none; }
 
   /* ---- 3a. A note: the reading sheet, a page that rises ---- */
   .mg-shell .mem-panneau {
@@ -236,6 +347,14 @@
   .mg-phone .mem-cherche__resultats li { min-height: 48px; border-radius: var(--mg-r-sm); }
   .mg-phone .mem-cherche__resultats li + li { border-top-color: var(--mg-line); }
   .mg-phone .mem-cherche__resultats li:active { background: var(--mg-accent-soft); }
+  /* Which group a match is in — the reason a French word found an English name. */
+  .mg-phone .mem-cherche__nom { flex: 1 1 auto; }
+  .mg-phone .mem-cherche__theme { display: block; flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mg-ink-3); font-size: var(--mg-t-xs); }
+  /* Nothing found: said here, in the list, with the words typed (no system bubble). */
+  .mg-phone .mem-cherche__resultats li.mem-cherche__rien { min-height: 48px; padding: var(--mg-s-3) var(--mg-s-4); color: var(--mg-ink-2); font-size: 15px; cursor: default; }
+  .mg-phone .mem-cherche__resultats li.mem-cherche__rien:active { background: none; }
+  /* While searching, nothing of the day's sheet shows under the field. */
+  .mg-phone.ph-search .mg-dock { visibility: hidden; }
   /* The keyboard is up: the bar gives its place. */
   .mg-phone.ph-search .ph-bar { transform: translate3d(0, 110%, 0); }
 
@@ -251,7 +370,7 @@
   .mg-phone .mg-main, .mg-phone .mg-foot { margin-left: calc(var(--ph-railw) + var(--ph-safe-l)); }
   .mg-phone .mem-canvas { height: calc(100vh - var(--mg-bar-h)); height: calc(100dvh - var(--mg-bar-h)); min-height: 220px; }
   .mg-phone .mem-stage { min-height: 220px; }
-  .mg-phone .mem-legende-dd { left: var(--mg-s-3); bottom: var(--mg-s-3); }
+  .ph-groups { left: calc(var(--ph-railw) + var(--ph-safe-l)); bottom: 0; max-height: calc(100vh - var(--mg-bar-h) - 8px); max-height: calc(100dvh - var(--mg-bar-h) - 8px); }
   .ph-bar {
     top: var(--mg-bar-h); right: auto; width: calc(var(--ph-railw) + var(--ph-safe-l)); height: auto;
     grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); padding: 0 0 var(--ph-safe-b) var(--ph-safe-l);
@@ -259,7 +378,7 @@
   }
   .ph-tab { height: auto; min-height: var(--mg-tap); padding: 0 2px; }
   .ph-tab svg { width: 22px; height: 22px; }
-  .ph-bar__ink { left: var(--ph-safe-l); width: var(--ph-railw); height: 20%; transform: translate3d(0, calc(var(--ph-i, 0) * 100%), 0); }
+  .ph-bar__ink { left: var(--ph-safe-l); width: var(--ph-railw); height: 25%; transform: translate3d(0, calc(var(--ph-i, 0) * 100%), 0); }
   .ph-bar__ink::before { top: 50%; width: 60px; height: 44px; margin: -22px 0 0 -30px; border-radius: var(--mg-r-md); }
   .mg-phone .mg-dock {
     left: calc(var(--ph-railw) + var(--ph-safe-l)); height: calc(100vh - var(--mg-bar-h) - 8px); height: calc(100dvh - var(--mg-bar-h) - 8px);
@@ -275,6 +394,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mg-shell { --ph-d: 0.01ms; }
-  .mg-phone .mg-dock, .ph-bar, .ph-bar__ink, .ph-tab svg, .ph-scrim, .ph-more, .mg-shell .mem-panneau.ph-settle { transition: none; }
-  .mg-shell .mem-panneau, .mg-phone .mem-options[open] > .mem-options__corps, .mg-phone.ph-search .mem-cherche-dd, .mg-phone .mem-legende-dd[open] > .mem-legende { animation: none; }
+  .mg-phone .mg-dock, .ph-bar, .ph-bar__ink, .ph-tab svg, .ph-scrim, .ph-more, .mg-shell .mem-panneau.ph-settle, .mg-phone .mg-ribbon, .mg-phone .mg-present, .ph-groups__more::before { transition: none; }
+  .mg-shell .mem-panneau, .mg-phone .mem-options[open] > .mem-options__corps, .mg-phone.ph-search .mem-cherche-dd, .ph-groups { animation: none; }
 }
