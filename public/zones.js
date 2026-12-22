@@ -1,7 +1,7 @@
 /*!
  * memglow — Protected groups (first-run screen and Settings). MIT License.
  *
- * "What are your big themes?": the big groups found in the notes (folders, `theme:` keys), each with
+ * "Your groups" (was "What are your big themes?"): the big groups found in the notes (folders, `theme:` keys), each with
  * a "Protect" box and its display name. Saved on the memglow server (PUT /api/zones, same guard as
  * the saved view: memglow's header + same origin), validated there. A protected group is never
  * crossed by the assistant: no note moved in or out, no note created in another group, no `theme`

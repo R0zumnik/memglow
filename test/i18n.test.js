@@ -621,7 +621,7 @@ test("i18n: no hardcoded English UI text remains outside the English fallback bl
   const index = read("public/index.html");
   for (const phrase of [
     "Loading the graph…", "Settings", "Find a note", "Release all bubbles", "Live activity",
-    "What are your big themes?", "Protected groups", "Not now", "Light",
+    "Your groups", "Protected groups", "Not now", "Light",
     "Set up memglow", "AI settings", "First-run setup", "Skip set-up",
   ]) {
     let i = index.indexOf(phrase);

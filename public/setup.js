@@ -531,7 +531,7 @@ if (typeof module !== "undefined" && module.exports) {
   function finishWizard() {
     return req("PUT", api, { wizardDone: true }).then(function () {
       wiz.hidden = true;
-      // Step 3: the existing "What are your big themes?" screen (public/zones.js).
+      // Step 3: the existing "Your groups" screen (public/zones.js).
       document.dispatchEvent(new CustomEvent("memglow:zones-open", { detail: { step: 3 } }));
     });
   }
