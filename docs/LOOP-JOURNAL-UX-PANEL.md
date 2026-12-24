@@ -10,7 +10,7 @@ what waits for a decision — a read, not a dashboard.
 
 ## Instruments
 
-`<scratch>/tmp/design/ux-panel/`: `serve.sh` (port 4883, this worktree, stopped by
+`~/.claude/jobs/02575a2b/tmp/design/ux-panel/`: `serve.sh` (port 4883, this worktree, stopped by
 PID), `pshoot.js` (the panel only, no WebGL: first screen + full page + the shared audit —
 overflow, contrast, small targets — plus what the first screen holds: the sentence, the events in
 view, their links, looping animations), `act.js` (the interactions one after the other), and two

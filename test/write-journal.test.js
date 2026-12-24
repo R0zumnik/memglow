@@ -45,7 +45,9 @@ function makeEnv(notes, { fsyncMode = "none" } = {}) {
   let srv = open(writerHooks);
   // The journal's own fs, dying with the disk.
   const fsp = new Proxy(fs.promises, { get: (t, k) => (k === "unlink" ? async (...a) => { if (fault.dead) throw Object.assign(new Error("EIO: the disk is gone"), { code: "EIO" }); return t.unlink(...a); } : t[k]) });
-  const journal = () => createWriteJournal({ store: srv.store, writer: srv.writer, dir: dataDir, fsp });
+  // 0.7.13: undoing goes through the trash, never an unlink: a dead disk refuses that too.
+  const writer = () => ({ ...srv.writer, trashFolder: async () => { if (fault.dead) throw Object.assign(new Error("EIO: the disk is gone"), { code: "EIO" }); return srv.writer.trashFolder(); } });
+  const journal = () => createWriteJournal({ store: srv.store, writer: writer(), dir: dataDir, fsp });
   return {
     root, dataDir, fault, journal,
     get srv() { return srv; },
@@ -112,7 +114,7 @@ test("split: a crash between the parts and the hub → the next start completes 
     env.fault.killAt = (rel) => rel === "memory/big-note.md"; // dies as the hub is about to be replaced
     const res = await split(env, { journal: env.journal() });
     assert.strictEqual(res.ok, false);
-    assert.match(res.errors.join(" "), /settled at the next start/);
+    assert.match(res.errors.join(" "), /settled at the next scan or start/);
     // The state a crash leaves: both parts written, the hub untouched — duplicated, and recorded.
     assert.strictEqual(env.read("memory/big-note.md"), BIG);
     assert.ok(env.exists("memory/big-note-alpha.md") && env.exists("memory/big-note-beta.md"));

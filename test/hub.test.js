@@ -11,9 +11,13 @@ const html = fs.readFileSync(path.join(PUBLIC, "index.html"), "utf8");
 const hub = require("../public/hub.js");
 
 test("hub: the section shown is the asked one, else the last one, else the first", () => {
-  assert.deepStrictEqual(hub.HUB_SECTIONS, ["groups", "ai", "assistant", "display"]);
+  assert.deepStrictEqual(hub.HUB_SECTIONS, ["groups", "ai", "display"]);
   assert.strictEqual(hub.hubSection("ai", "groups"), "ai");
-  assert.strictEqual(hub.hubSection(undefined, "assistant"), "assistant");
+  assert.strictEqual(hub.hubSection(undefined, "display"), "display");
+  // The Assistant tab is gone (0.7.13): its name in an old link, a saved tab or a caller opens AI.
+  assert.strictEqual(hub.hubSection("assistant", "groups"), "ai");
+  assert.strictEqual(hub.hubSection(undefined, "assistant"), "ai");
+  assert.strictEqual(hub.hubSection("constructor", "toString"), "groups");
   assert.strictEqual(hub.hubSection("nope", null), "groups");
 });
 
@@ -26,7 +30,7 @@ test("hub: arrow keys walk the tabs and wrap", () => {
   assert.strictEqual(hub.hubArrow("ai", "a"), null);
 });
 
-test("hub: the page holds the drawer, its four sections and the two forms of 0.7.7 inside it", () => {
+test("hub: the page holds the drawer, its three sections and the two forms of 0.7.7 inside it", () => {
   const start = html.indexOf('<div class="mg-hub" id="mg-hub" hidden>');
   assert.ok(start > 0, "the drawer is in the page, closed");
   const inside = html.slice(start, html.indexOf('id="mg-phone"'));
@@ -39,10 +43,13 @@ test("hub: the page holds the drawer, its four sections and the two forms of 0.7
   assert.match(inside, /id="mg-zones-form"/);
   assert.match(inside, /id="mg-llmset"/);
   assert.match(inside, /id="mg-llmset-form"/);
-  // The assistant: a door to Memory cost, one to the assistant's tile, Night Shift and the set-up.
+  // What the Assistant tab led to is at the foot of AI: Memory cost, the assistant's tile, the set-up.
+  // Night Shift is the button of the card on top (public/setup.js) and stays under Display → Tools.
+  assert.ok(!html.includes("mg-hub-tab-assistant") && !html.includes('id="mg-hub-assistant"'));
+  assert.ok(inside.indexOf('id="mg-hub-ai"') < inside.indexOf('data-hub-goto="cost"') && inside.indexOf('data-hub-goto="cost"') < inside.indexOf('id="mg-hub-display"'));
+  assert.ok(inside.indexOf('id="mg-llmset-auto"') < inside.indexOf('id="mg-llmset-form"'), "the state of the automatic work comes first");
   assert.match(inside, /data-hub-goto="cost"/);
   assert.match(inside, /data-hub-goto="assistant"/);
-  assert.match(inside, /<a class="bn-btn mg-hub__more-night" href="\/panel"/);
   assert.match(inside, /data-hub-click="mem-setup-again"/);
   assert.strictEqual((html.match(/id="mg-zones"/g) || []).length, 1);
   assert.strictEqual((html.match(/id="mg-llmset"/g) || []).length, 1);
@@ -76,7 +83,7 @@ test("hub: no address is built in the script — the forms keep their owners' re
 });
 
 test("hub: its texts exist in the eight languages", () => {
-  const keys = ["hub.groups", "hub.ai", "hub.open", "hub.assistantOff"];
+  const keys = ["hub.groups", "hub.ai", "hub.open"];
   ["en", "fr", "de", "es", "pt-BR", "ja", "ko", "zh-CN"].forEach((l) => {
     const d = JSON.parse(fs.readFileSync(path.join(PUBLIC, "i18n", l + ".json"), "utf8"));
     keys.forEach((k) => assert.ok(typeof d[k] === "string" && d[k].trim(), l + " " + k));
@@ -112,17 +119,18 @@ test("hub: served by the viewer, and the legend lists the groups only (the index
   }
 });
 
-// S2 + S3 of the 12-21 critique: four tabs that fit a phone, and one grammar for "chosen".
-test("hub: four tabs in one row with short names; the chosen tab and the chosen mood share one rule", () => {
+// S2 + S3 of the 12-21 critique, three tabs since 0.7.13: tabs that fit a phone, and one grammar for "chosen".
+test("hub: three tabs in one row, the first says folders; the chosen tab and the chosen mood share one rule", () => {
   const css = fs.readFileSync(path.join(PUBLIC, "hub.css"), "utf8");
-  assert.match(html, /id="mg-hub-tab-groups"[^>]*data-i18n="hub\.tabGroups"/, "the first tab says Groups, not 'Groups and folders'");
+  assert.match(html, /id="mg-hub-tab-groups"[^>]*data-i18n="hub\.groups"/, "the owner looks for folders: the tab says the word");
   assert.match(css, /\.mg-hub__tab \{\s*flex: 1 1 auto; min-width: 0;/, "the row shares its width: nothing scrolls out of a 390 px screen");
   assert.ok(!/\.mg-hub__tabs \{[^}]*overflow-x: auto/.test(css), "the row does not scroll sideways any more");
   assert.match(css, /\.mg-hub__tab\[aria-selected="true"\], \.mg-seg__b\[aria-checked="true"\] \{ background: var\(--mg-accent-soft\)/, "one rule for both");
   assert.ok(!/\.mg-hub__tab\[aria-selected="true"\] \{ background: var\(--mg-ink\)/.test(css), "no cream tab next to green moods");
   for (const l of ["en", "fr", "de", "es", "pt-BR", "ja", "ko", "zh-CN"]) {
     const d = JSON.parse(fs.readFileSync(path.join(PUBLIC, "i18n", l + ".json"), "utf8"));
-    assert.ok(d["hub.tabGroups"] && d["hub.tabGroups"].length <= 9, l + ": a short name");
+    const wide = (t) => Array.from(t).reduce((n, c) => n + (/[\u1100-\uFFDC]/.test(c) ? 2 : 1), 0);
+    assert.ok(wide(d["hub.groups"]) + wide(d["hub.ai"]) + wide(d["settings.display"]) <= 38, l + ": three whole names at 390 px");
   }
 });
 

@@ -109,6 +109,25 @@ a { color: var(--bn-accent-teal); }
 @media not ((hover: hover) and (pointer: fine)) { .mem-astuce { display: none; } }
 @media (max-width: 640px), (max-height: 500px) and (orientation: landscape) { .mem-astuce { display: none; } }
 @media (prefers-reduced-motion: reduce) { .mem-astuce { transition: none; } }
+/* "Recenter" on the scene: shown by app.js only while the view is a close-up the person is left in
+   (a gesture that broke a camera move, a zoom of their own). Small and quiet, the glass of the
+   other stage controls: at the bottom on a computer; on the phone layout under the group chips,
+   a full tap target. */
+.mem-recentre {
+  position: absolute; left: 50%; bottom: var(--bn-space-4); transform: translateX(-50%); z-index: 3;
+  display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 7px 14px 7px 11px; border-radius: 999px;
+  background: rgba(4, 18, 15, .78); border: 1px solid rgba(234, 244, 240, .22); color: #EAF4F0;
+  font: inherit; font-size: .82rem; line-height: 1.4; cursor: pointer;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.mem-recentre[hidden] { display: none; }
+.mem-recentre:hover { border-color: rgba(234, 244, 240, .5); }
+.mem-recentre:focus-visible { outline: 2px solid var(--bn-accent, #5EE6B0); outline-offset: 2px; }
+.mem-stage--clair .mem-recentre { background: rgba(255, 255, 255, .86); border-color: rgba(16, 36, 31, .4); color: #10241F; }
+.mem-stage--clair .mem-recentre:focus-visible { outline-color: #0B6B4A; }
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .mem-recentre { bottom: auto; top: 68px; left: auto; right: 12px; transform: none; min-height: 44px; padding: 0 16px 0 12px; font-size: 15px; }
+}
 
 .mem-hud {
   position: absolute;
@@ -120,6 +139,20 @@ a { color: var(--bn-accent-teal); }
   pointer-events: none;
   color: var(--bn-ink-on-accent);
   z-index: 2;
+}
+/* A veil of the scene's own colour behind the counters, the groups and the search: the notes pass
+   under it and fade, instead of a bright disc sitting under "489 notes" or the search field.
+   --stage-voile is the colour of the scene's background (set by app.js with the background
+   preset); the first declaration is for a browser without color-mix. Lets every click through. */
+.mem-hud::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  top: calc(-1 * var(--bn-space-4)); left: calc(-1 * var(--bn-space-4)); right: calc(-1 * var(--bn-space-4)); bottom: -56px; max-height: 300px;
+  background: linear-gradient(180deg, rgba(10, 13, 18, .9) 0%, rgba(10, 13, 18, .66) 55%, rgba(10, 13, 18, 0) 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--stage-voile, #0A0D12) 90%, transparent) 0%, color-mix(in srgb, var(--stage-voile, #0A0D12) 66%, transparent) 55%, color-mix(in srgb, var(--stage-voile, #0A0D12) 0%, transparent) 100%);
+}
+.mem-stage--clair .mem-hud::before {
+  background: linear-gradient(180deg, rgba(244, 240, 232, .9) 0%, rgba(244, 240, 232, .66) 55%, rgba(244, 240, 232, 0) 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--stage-voile, #F4F0E8) 90%, transparent) 0%, color-mix(in srgb, var(--stage-voile, #F4F0E8) 66%, transparent) 55%, color-mix(in srgb, var(--stage-voile, #F4F0E8) 0%, transparent) 100%);
 }
 .mem-hud__stat {
   margin: 0;
@@ -977,6 +1010,8 @@ a.bn-btn { text-decoration: none; }
 @media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
   /* The HUD box no longer positions anything: its two children anchor on the tile itself. */
   .mem-hud { position: static; }
+  /* The veil anchors on the tile too: a band at the top, under the counter (or the groups' chips). */
+  .mem-hud::before { top: 0; left: 0; right: 0; bottom: auto; height: 96px; max-height: none; z-index: 1; }
   .mem-hud__stat { position: absolute; top: var(--bn-space-3); left: var(--bn-space-3); right: var(--bn-space-3); z-index: 2; pointer-events: none; }
   .mem-hud__outils { position: absolute; left: var(--bn-space-3); right: var(--bn-space-3); bottom: var(--bn-space-3); z-index: 2; }
   .mem-legende-dd[open] > .mem-legende { top: auto; bottom: calc(100% + var(--bn-space-2)); }
@@ -1114,6 +1149,7 @@ a.bn-btn { text-decoration: none; }
 @media (min-width: 641px) and (min-height: 501px), (min-width: 641px) and (orientation: portrait) {
   /* The HUD spans the stage (it lets every click through): the palette centres itself against it. */
   .mg-shell .mem-hud { top: var(--mg-s-5); left: var(--mg-s-5); right: var(--mg-s-5); gap: var(--mg-s-3); align-items: flex-start; color: var(--mg-ink); --bn-ink-on-accent: var(--mg-ink); --bn-ink-on-accent-dim: var(--mg-ink-2); }
+  .mg-shell .mem-hud::before { top: calc(-1 * var(--mg-s-5)); left: calc(-1 * var(--mg-s-5)); right: calc(-1 * var(--mg-s-5)); }
   /* Counters: two figures in the display face (they count up — app.js), their words small beside them. */
   .mg-shell .mem-hud__stat {
     color: var(--mg-ink-2); font: 500 var(--mg-t-xs)/1 var(--mg-f-body);

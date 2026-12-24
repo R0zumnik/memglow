@@ -211,11 +211,11 @@ test("HTTP /api/maintenance (0.5.4): the auto-split/structure workers' status, g
     // 0.5.5 (A, B): "archive"/"duplicates" are always present (a harmless, all-false fallback
     // shape when the server was not given those workers at all — same pattern as the
     // "neither worker configured" case right below).
-    assert.deepStrictEqual(Object.keys(j).sort(), ["archive", "autoSplit", "duplicates", "structure", "weekly"]);
+    assert.deepStrictEqual(Object.keys(j).sort(), ["archive", "autoSplit", "duplicates", "journal", "structure", "weekly"]);
     // 0.5.8: the last 7 days of all four workers' activity (lib/weekly-report.js) — present even
     // when nothing happened this week (every count 0), never a crash.
     assert.deepStrictEqual(j.weekly, { notesSplit: 0, structureFixes: 0, structureFixesByKind: {}, sectionsArchived: 0, duplicatesFound: 0, aiCalls: 0, cachedVerdicts: 0, errors: 0 });
-    assert.deepStrictEqual(Object.keys(j.autoSplit).sort(), ["enabled", "keySet", "lastError", "lastScanAt", "model", "nextScanAt", "paused", "pendingCount", "provider", "recent", "stuck", "thresholdTokens"]);
+    assert.deepStrictEqual(Object.keys(j.autoSplit).sort(), ["enabled", "keySet", "lastError", "lastScanAt", "model", "nextScanAt", "over", "paused", "pendingCount", "provider", "recent", "stuck", "thresholdTokens"]);
     assert.strictEqual(j.archive.enabled, false);
     assert.strictEqual(j.duplicates.autoMerge, false, "0.6.0: no AI duplicates, no merge — report-only D1 candidates");
     assert.deepStrictEqual(j.duplicates.reported, []);

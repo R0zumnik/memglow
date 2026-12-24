@@ -68,7 +68,7 @@ test("mobile: nothing changes above 640 px — every phone-only part is hidden o
 test("mobile: index.html — chip, magnifier, gear, sheet parts, all labelled and translated", () => {
   const html = read("public/index.html");
   assert.match(html, /<details class="mem-legende-dd" id="mem-legende-dd" open>/, "legend open without JS");
-  assert.match(html, /data-i18n="legend.toggle">Themes</);
+  assert.match(html, /data-i18n="legend.toggle">Groups</);
   assert.match(html, /id="mem-cherche-ouvrir" aria-expanded="false" aria-controls="mem-cherche" data-i18n-attr="aria-label:search.label" aria-label="Find a note"/);
   assert.match(html, /<span class="mem-options__texte" data-i18n="settings.summary">Settings<\/span>/, "Settings label kept for screen readers");
   assert.match(html, /id="mem-options-fermer" data-i18n="settings.close">Close settings</);
@@ -209,6 +209,66 @@ test("mobile: the back button closes the layer opened last instead of leaving th
   assert.strictEqual(app.setupBackClose({ history: null }), null);
 });
 
+test("mobile: Back after a link shows the note read before, then closes the sheet; Close takes every entry back", () => {
+  let pop = null;
+  const calls = [];
+  const history = {
+    pushState(st) { calls.push("push:" + st.memglow); },
+    back() { calls.push("back"); if (pop) pop(); },
+    go(n) { calls.push("go:" + n); if (pop) pop(); },
+  };
+  const back = app.setupBackClose({ history, onPop: (fn) => { pop = fn; }, compact: () => true });
+  const seen = [];
+  assert.strictEqual(back.step("note", () => {}), false, "no sheet open: nothing to step in");
+  back.opened("note", () => seen.push("close"));
+  assert.strictEqual(back.step("note", () => seen.push("to A")), "push"); // A -> link to B
+  assert.strictEqual(back.step("note", () => seen.push("to B")), "push"); // B -> link to C
+  assert.deepStrictEqual(calls, ["push:note", "push:note", "push:note"], "one entry per link, all the sheet's own");
+  assert.strictEqual(back.depth(), 1, "still one layer");
+  pop();
+  assert.deepStrictEqual(seen, ["to B"], "Back: the note read before, the sheet stays open");
+  pop();
+  assert.deepStrictEqual(seen, ["to B", "to A"]);
+  pop();
+  assert.deepStrictEqual(seen, ["to B", "to A", "close"], "then Back closes the sheet");
+  assert.strictEqual(back.depth(), 0);
+  // Close (the button, Escape) with two links followed: the three entries go at once, nothing is called.
+  back.opened("note", () => seen.push("close-2"));
+  back.step("note", () => seen.push("x"));
+  back.step("note", () => seen.push("y"));
+  back.closed("note");
+  assert.strictEqual(calls[calls.length - 1], "go:-3");
+  assert.strictEqual(seen.length, 3, "that move closes and reopens nothing");
+  assert.strictEqual(back.depth(), 0);
+  // The sheet's own back arrow: the entry of that step is used up, the next Back closes.
+  back.opened("note", () => seen.push("close-3"));
+  back.step("note", () => seen.push("z"));
+  assert.strictEqual(back.unstep("note"), true);
+  assert.strictEqual(calls[calls.length - 1], "back");
+  assert.strictEqual(back.unstep("note"), false, "no step left");
+  pop();
+  assert.strictEqual(seen[seen.length - 1], "close-3");
+  // Settings over a note that has steps: Back closes Settings first, the steps are untouched.
+  back.opened("note", () => seen.push("close-4"));
+  back.step("note", () => seen.push("step-4"));
+  back.opened("settings", () => seen.push("settings"));
+  pop();
+  assert.strictEqual(seen[seen.length - 1], "settings");
+  pop();
+  assert.strictEqual(seen[seen.length - 1], "step-4");
+  // Never more than BACK_STEPS entries: after that the last one is reused.
+  let pushes = calls.filter((c) => c === "push:note").length;
+  for (let i = 0; i < app.BACK_STEPS + 5; i++) back.step("note", () => seen.push("s" + i));
+  assert.strictEqual(calls.filter((c) => c === "push:note").length - pushes, app.BACK_STEPS);
+  pop();
+  assert.strictEqual(seen[seen.length - 1], "s" + (app.BACK_STEPS + 4), "the last link followed is the one undone");
+  // The page uses it: one entry per link in the sheet, none for a note read again or reached by Back.
+  const src = read("public/app.js");
+  assert.match(src, /var pas = retour\.step\("note", reculerNote\);/);
+  assert.match(src, /if \(filNotes\[filNotes\.length - 2\] === f\.id\) \{ filNotes\.pop\(\); retour\.unstep\("note"\); \}/);
+  assert.match(src, /else if \(haut !== f\.id && !retourNote\) \{/);
+});
+
 test("mobile: a tap beside a bubble opens the note nearest to the finger", () => {
   const pts = [{ x: 100, y: 100, d: 50 }, null, { x: 130, y: 100, d: 20 }, { x: 300, y: 300, d: 10 }];
   assert.strictEqual(app.plusProche(pts, 104, 103, 24), 0, "5 px away: that one");
@@ -326,23 +386,23 @@ test("search across languages: the table is a tight fallback, and the first rows
   const N = (id, label, description, subtheme, theme) => ({ id, label, description: description || "", subtheme: subtheme || "general", theme: theme || "tech" });
   const nodes = [
     N("plan", "Nx audit cleanup plan", "Read-only cleanup plan for the automations."),
-    N("map", "Family documents archive map", "Where each paper is filed.", "admin-finance", "family"),
+    N("map", "Household documents filing map", "Where each paper is filed.", "admin-finance", "family"),
     N("ha-admin", "Nx access and admin", "Admin accounts of Home Assistant."),
     N("works", "Orchard listing watch how it works", "How the watch works, step by step."),
     N("reno", "Renovation neighbour 12", "The neighbour's renovation."),
     N("banner", "Live graph split banner", "The auto-split banner and the auto mode."),
     N("bike", "Cargo bike", "", "vehicles", "family"),
-    N("facts", "Lot b archived yaml", "Key facts and key points of the lot."),
-    N("clean", "Photo clean up lot 7", "The clean-up list."),
+    N("facts", "Set b outdated yaml", "Key facts and key points of the set."),
+    N("clean", "Picture clean up set 4", "The clean-up list."),
     N("ssh", "Office network ssh", "SSH keys per machine.", "network"),
     N("job", "Job requests 2026", "Roles applied for.", "career", "work"),
     N("health", "Nx health review", "Whole-house health review of the system."),
     N("mac", "Mac", "Summary of the Mac's set-up."),
-    N("gate", "Security incident gate", "The gate opened alone."),
-    N("gate-parts", "Security incident gate followups", "What was done after."),
-    N("hub", "R0zumnik hub", "The family's web page.", "portal"),
-    N("nas-layout", "Nas home layout", "Folders of volume1."),
-    N("flight", "Zed airways claim 2026", "Paris-Milan flight, closed."),
+    N("gate", "Broken gate hinge", "The gate opened alone."),
+    N("gate-parts", "Broken gate hinge followups", "What was done after."),
+    N("hub", "Acme hub", "The family's web page.", "portal"),
+    N("nas-layout", "Nas folder layout", "Folders of volume1."),
+    N("flight", "Zed airways claim 2026", "A delayed flight, closed."),
   ];
   const names = { family: "Moi & famille", work: "Pro", tech: "Tech & Claude" };
   const o = { theme: (n) => names[n.theme], sous: (n) => n.subtheme.replace(/-/g, " "), liens: (n) => (n.id === "hub" ? 9 : 1) };
@@ -449,7 +509,8 @@ test("the layout stops when it has cooled, not after 15 s of wall clock (a slow 
   const js = read("public/app.js");
   assert.match(js, /graphe\.cooldownTime\(Infinity\)\.d3AlphaMin\(ALPHA_FIN\);/, "the clock is off, the energy decides");
   assert.ok(!/cooldownTime\((?!Infinity)/.test(js), "no other wall-clock limit");
-  assert.match(js, /else if \(cadrageAuto && !cadrageHorloge && performance\.now\(\) - debutLayout > CADRAGE_MS\) \{\s*cadrageHorloge = true;\s*cadrer\(900\);/, "a slow device still gets its framing 15 s in, as when the layout stopped there");
+  assert.ok(js.includes("else if (cadrageAuto && performance.now() - (cadrageHorloge || debutLayout) > (cadrageHorloge ? CADRAGE_SUITE_MS : CADRAGE_MS)) {\n        cadrageHorloge = performance.now();\n        cadrer(900);"), "a slow device still gets its framing 15 s in, as when the layout stopped there — and again every few seconds until the layout rests");
+  assert.match(js, /CADRAGE_MS = 15e3, CADRAGE_SUITE_MS = 8e3, cadrageHorloge = 0,/);
   // The vendored library must still end a layout on the energy floor (and by nothing else we did not set).
   const vendor = read("public/vendor/memglow-graph.js");
   assert.ok(/cooldownTime:\{default:15e3/.test(vendor), "library default: 15 s — the one this change switches off");
@@ -498,6 +559,12 @@ test("groups: the notes in no group are counted beside the total, so the groups 
   assert.strictEqual(app.notesHorsGroupes(10, [{ notes: 4 }, { notes: 6 }]), 0, "nothing to say when they add up");
   assert.strictEqual(app.notesHorsGroupes(3, [{ notes: 5 }]), 0, "never negative");
   assert.strictEqual(app.notesHorsGroupes(7, null), 7);
+  // The index is the table of contents, in no group by nature: it is not "a note in no group".
+  assert.strictEqual(app.notesHorsGroupes(489, [{ notes: 50 }, { notes: 80 }, { notes: 207 }, { notes: 117 }, { notes: 34 }], 1), 0, "only the index outside: nothing is said");
+  assert.strictEqual(app.notesHorsGroupes(491, [{ notes: 488 }], 1), 2, "two real notes of an unknown theme are still said");
+  assert.strictEqual(app.notesHorsGroupes(10, [{ notes: 10 }], 1), 0, "never negative");
+  assert.strictEqual(app.notesHorsGroupes(12, [{ notes: 10 }], undefined), 2);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8"), /notesHorsGroupes\(donnees\.nodes\.length, groupes\(\), donnees\.nodes\.filter\(function\(n\) \{ return themeDe\(n\) === "index"; \}\)\.length\)/);
   assert.match(read("public/index.html"), /<span class="mem-hud__hors" id="mem-hors" data-i18n-attr="title:stats\.outsideTitle"[^>]* hidden><\/span><\/p>/);
   assert.match(read("public/app.js"), /hors\.textContent = dehors \? " · " \+ appNum\(dehors\) \+ " " \+ T\("stats\.outside"\) : "";/);
   for (const l of ["en", "fr", "de", "es", "pt-BR", "ja", "ko", "zh-CN"]) assert.ok(JSON.parse(read("public/i18n/" + l + ".json"))["stats.outside"], l);

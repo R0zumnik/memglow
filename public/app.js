@@ -5,27 +5,155 @@
  * Pure, testable pieces first (camera follow, activation envelope, comets, single-note target),
  * then the page: graph loading, live stream (/api/stream), activity journal, note panel.
  */
+/* One note is written, read or found: where the camera goes to show it. The note sits in the
+   middle; the distance fits the note and its nearest linked notes (already chosen by the caller:
+   same group, nearest first), never closer than SUIVI_PLANCHER (a note seen from nearer is a disc
+   that hides the others) and never further than SUIVI_PART of the distance of the whole view (from
+   further away the note is one dot among five hundred, and nothing was shown).
+   tanDemi = tan of half the field of view on the stage's smaller side; distEnsemble = the distance
+   of the whole view (cadrage), 0 when unknown. Pure. → { centre: {x,y,z}, distance } or null. */
+var SUIVI_PROCHES = 4, SUIVI_PLANCHER = 170, SUIVI_PART = 1 / 3, SUIVI_MARGE = 1.6;
+function cadreNote(note, proches, tanDemi, distEnsemble) {
+  function ok(p) { return p && isFinite(p.x) && isFinite(p.y) && isFinite(p.z) && typeof p.x === "number"; }
+  if (!ok(note)) return null;
+  var r = 0;
+  (proches || []).filter(ok).slice(0, SUIVI_PROCHES).forEach(function(p) {
+    r = Math.max(r, Math.hypot(p.x - note.x, p.y - note.y, p.z - note.z));
+  });
+  var d = r / (tanDemi > 0 ? tanDemi : Math.tan(25 * Math.PI / 180)) * SUIVI_MARGE;
+  var plafond = distEnsemble > 0 ? Math.max(SUIVI_PLANCHER, distEnsemble * SUIVI_PART) : Infinity;
+  return { centre: { x: note.x, y: note.y, z: note.z }, distance: Math.min(plafond, Math.max(SUIVI_PLANCHER, d)) };
+}
+/* Which notes the camera frames for an event. ids = the notes of the event; o = { note(id),
+   visible(note), voisins(id) → ids, groupe(note) }. A note that is not on the scene (unknown, no
+   position yet, its group hidden) is left out: the camera never flies to an empty place. One note:
+   that note first, then its nearest linked notes OF THE SAME GROUP (a hub or the index at the other
+   end of the scene must not pull the frame away from it). Several notes: those notes, nothing
+   else — their box is the subject. Pure. → { notes: [...], proches: [...] } */
+function noeudsSuivis(ids, o) {
+  function pose(n) { return n && typeof n.x === "number" && isFinite(n.x) && isFinite(n.y) && isFinite(n.z); }
+  var vus = {}, notes = [];
+  (ids || []).forEach(function(id) {
+    var n = o.note(id);
+    if (!pose(n) || vus[n.id] || !o.visible(n)) return;
+    vus[n.id] = 1;
+    notes.push(n);
+  });
+  if (notes.length !== 1) return { notes: notes.slice(0, 60), proches: [] };
+  var n0 = notes[0], g = o.groupe(n0);
+  var proches = (o.voisins(n0.id) || []).map(o.note).filter(function(v) {
+    if (!pose(v) || vus[v.id] || !o.visible(v) || o.groupe(v) !== g) return false;
+    vus[v.id] = 1;
+    return true;
+  }).sort(function(a, b) {
+    return Math.hypot(a.x - n0.x, a.y - n0.y, a.z - n0.z) - Math.hypot(b.x - n0.x, b.y - n0.y, b.z - n0.z);
+  }).slice(0, SUIVI_PROCHES);
+  return { notes: notes, proches: proches };
+}
+/* Is this camera a close-up? A start view must show the memory: a camera that sits inside the
+   cloud of notes, or just outside it, opens on a tangle (discs a hand wide, the counters unreadable
+   over them). vue = { position: [x,y,z] } or { pos: {x,y,z} }; ensemble = cadrage(…) of the notes
+   shown. Close = nearer to the centre of the notes than VUE_PROCHE × the radius holding 95 % of
+   them (the whole view stands at about 2.5 × that radius). Unknown → not close: nothing is thrown
+   away on a doubt. Pure. */
+var VUE_PROCHE = 1.5;
+function vueProche(vue, ensemble) {
+  if (!vue || !ensemble || !ensemble.centre || !(ensemble.rayon > 0)) return false;
+  var p = Array.isArray(vue.position) ? vue.position : vue.pos ? [vue.pos.x, vue.pos.y, vue.pos.z] : null;
+  if (!p || !p.every(function(x) { return typeof x === "number" && isFinite(x); })) return false;
+  var c = ensemble.centre;
+  return Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]) < VUE_PROCHE * ensemble.rayon;
+}
+/* One start view is saved for every device. A view framed on a wide computer screen, opened on a
+   phone held upright, showed the middle of the memory and cut both sides off; the other way round
+   it came back small. A saved view that this device did not set itself (sienne false), that looks
+   at the middle of the notes (so: a framing, not a corner someone chose) and that is too tight or
+   too loose for this screen is framed again here — and not saved, the other device keeps its own.
+   vue = { position, target }; ensemble = cadrage(…) for this screen. Pure. */
+var VUE_SERREE = 0.95, VUE_LACHE = 1.3, VUE_CENTREE = 0.6;
+function vueACadrer(vue, ensemble, sienne) {
+  if (sienne || !vue || !ensemble || !ensemble.centre || !(ensemble.rayon > 0) || !(ensemble.distance > 0)) return false;
+  var p = vue.position, t = vue.target, c = ensemble.centre;
+  if (!Array.isArray(p) || !Array.isArray(t) || !p.concat(t).every(function(x) { return typeof x === "number" && isFinite(x); })) return false;
+  if (Math.hypot(t[0] - c[0], t[1] - c[1], t[2] - c[2]) > VUE_CENTREE * ensemble.rayon) return false;
+  var d = Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]);
+  return d < VUE_SERREE * ensemble.distance || d > VUE_LACHE * ensemble.distance;
+}
+/* The same view, give or take the rounding of a save? a, b = { position, target }. Pure. */
+function memeVue(a, b) {
+  if (!a || !b || !Array.isArray(a.position) || !Array.isArray(b.position) || !Array.isArray(a.target) || !Array.isArray(b.target)) return false;
+  var e = 0;
+  for (var i = 0; i < 3; i++) e += Math.abs(a.position[i] - b.position[i]) + Math.abs(a.target[i] - b.target[i]);
+  return e < 0.5;
+}
+/* A note that could not be fetched, as the sheet shows it: what the graph already knows (its name,
+   its group) and why there is no text — "gone" (the server answered 404: removed or archived
+   since) or "load" (no answer, or an error). noeud = the graph's node; erreur.mgStatus = the HTTP
+   status when there was an answer. Pure. */
+function noteEchouee(noeud, erreur) {
+  var n = noeud || {};
+  return {
+    id: n.id, label: n.label || n.id || "", theme: n.theme, subtheme: n.subtheme, description: "",
+    outgoing: [], incoming: [], failed: erreur && erreur.mgStatus === 404 ? "gone" : "load"
+  };
+}
+/* The camera has ONE owner: every move the page makes by itself goes through here (the library's
+   own flights, cameraPosition with a duration and zoomToFit, are no longer used). The person's
+   gestures belong to the orbit controls; a gesture always wins, at once.
+
+   "Home" is the view the person had when the page began to move the camera for them. Whatever
+   follows — an event shown, a note opened on top of it, a link taken to another note — ends where
+   it began: exactly that view, not a guess at it. A gesture makes the view under the hand the new
+   one: there is nothing to go back to any more.
+
+   Modes: "repos" (nothing asked) · "suivi" (showing the notes of an event) · "note" (aimed at a
+   note the person opened; held until rentrer) · "retour" (flying home) · "vol" (flying to a view
+   that becomes the person's own: the whole memory, a sub-theme they clicked).
+
+   o = { reduit, maintenant() ms, fov() deg, aspect(), lireCamera() → { pos, cible },
+         ecrireCamera(pos, cible), pauseRotation(), reprendreRotation(),
+         ensemble() → { distance } | null   the whole view (cadrage), to cap how far a follow goes
+         cachee() → true while the page is not shown
+         pose(raison)                       a "vol" has landed: this view may be remembered
+         saut()                             the camera was set without animation }
+   Reduced motion: an event never moves the camera; a move the person asked for is made at once. */
 function creerSuiviCamera(o) {
   "use strict";
-  var FUSION_MS = 400, FENETRE_MS = 2500, CALME_MS = 6e3, SUSPENSION_MS = 2e4;
-  var TEMPS_RESSORT = 0.3, TEMPS_VISEE = 0.24;
-  var MARGE = 1.35, MARGE_VUE = 1.12, RAYON_MIN = 28, DIST_MIN = 55;
+  var TENUE_MS = 5e3, FENETRE_MS = 5e3, SILENCE_MS = 6e3;
+  var TEMPS_RESSORT = 0.3, TEMPS_VISEE = 0.24, PAS_MAX = 1 / 30, SAUT_MS = 3e3;
+  var MARGE = 1.35, RAYON_MIN = 28, DIST_MIN = 55;
   var actif = true, reduit = !!o.reduit;
-  var mode = "repos";
-  var points = [];
-  var dernierEvt = -1e9, suspenduJusqua = -1e9, rotationEnPause = false;
-  var dir = null;
+  var mode = "repos", raison = "";
+  var points = [], proches = [], maison = null, fixe = null, garde = null, appui = null;
+  // The view the person had before the page moved the camera for them, kept when a gesture breaks
+  // that move half-way: they are left in a close-up they did not choose, and it must not become
+  // "home". It stays the view to go back to until they really navigate — a view of their own that
+  // is not a close-up (o.proche), or a move they ask for.
+  var retenue = null, gardeAuto = false;
+  function domicile() {
+    if (retenue && !(o.proche && o.proche(lire()))) retenue = null;
+    return retenue;
+  }
+  var dernierEvt = -1e9, silenceJusqua = -1e9, enGeste = false, lecture = false, rotationEnPause = false;
   var pos = null, cible = null;
   var vPos = { x: 0, y: 0, z: 0 }, vCib = { x: 0, y: 0, z: 0 };
   var visPos = null, visCib = null;
   var vVisPos = { x: 0, y: 0, z: 0 }, vVisCib = { x: 0, y: 0, z: 0 };
-  var enMouvement = false;
+  var enMouvement = false, dernierTic = -1e9;
   function norme(v) {
     return Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
   }
   function aPos(n) {
     return n && typeof n.x === "number" && isFinite(n.x) && isFinite(n.y) && isFinite(n.z);
   }
+  function copie(p) {
+    return { x: p.x, y: p.y, z: p.z };
+  }
+  function demiAngle() {
+    var demiV = (o.fov() || 50) * Math.PI / 360;
+    return Math.min(demiV, Math.atan(Math.tan(demiV) * (o.aspect() || 1)));
+  }
+  // The box of several notes: its centre, and the distance at which its sphere fits the stage.
   function cadre(pts, marge, rayonMin) {
     var mn = { x: Infinity, y: Infinity, z: Infinity }, mx = { x: -Infinity, y: -Infinity, z: -Infinity }, k = 0;
     for (var i = 0; i < pts.length; i++) {
@@ -46,31 +174,38 @@ function creerSuiviCamera(o) {
       r = Math.max(r, Math.hypot(pts[j].x - c.x, pts[j].y - c.y, pts[j].z - c.z));
     }
     r = Math.max(r, rayonMin);
-    var demiV = (o.fov() || 50) * Math.PI / 360;
-    var demiH = Math.atan(Math.tan(demiV) * (o.aspect() || 1));
-    var demi = Math.min(demiV, demiH);
-    return { centre: c, distance: Math.max(DIST_MIN, r / Math.sin(demi) * marge) };
+    return { centre: c, distance: Math.max(DIST_MIN, r / Math.sin(demiAngle()) * marge) };
   }
-  function lireEtat() {
+  function lire() {
     var cam = o.lireCamera();
-    pos = { x: cam.pos.x, y: cam.pos.y, z: cam.pos.z };
-    cible = { x: cam.cible.x, y: cam.cible.y, z: cam.cible.z };
+    return { pos: copie(cam.pos), cible: copie(cam.cible) };
   }
-  function directionCourante() {
-    var cam = o.lireCamera();
-    var d = { x: cam.pos.x - cam.cible.x, y: cam.pos.y - cam.cible.y, z: cam.pos.z - cam.cible.z }, n = norme(d);
-    return n > 1e-6 ? { x: d.x / n, y: d.y / n, z: d.z / n } : { x: 0, y: 0, z: 1 };
+  function ecrire(v) {
+    pos = copie(v.pos);
+    cible = copie(v.cible);
+    o.ecrireCamera(pos, cible);
+  }
+  // Where an event is looked at from: the direction of the view the person had. The camera slides
+  // and comes closer; it does not swing round the scene.
+  function directionMaison() {
+    var v = maison || lire();
+    var d = { x: v.pos.x - v.cible.x, y: v.pos.y - v.cible.y, z: v.pos.z - v.cible.z }, n = norme(d);
+    return n > 1e-6 ? { x: d.x / n, y: d.y / n, z: d.z / n, n: n } : { x: 0, y: 0, z: 1, n: 0 };
   }
   function but() {
-    var pts, f;
-    if (mode === "retour") {
-      pts = o.tousLesPoints();
-      f = cadre(pts, MARGE_VUE, RAYON_MIN);
+    if (mode === "retour") return maison;
+    if (mode === "note" || mode === "vol") return fixe;
+    if (mode !== "suivi") return null;
+    var pts = points.map(function(e) { return e.n; }).filter(aPos), f, dir = directionMaison();
+    var tout = o.ensemble ? o.ensemble() : null, loin = tout && tout.distance > 0 ? tout.distance : 0;
+    if (pts.length === 1) {
+      f = cadreNote(pts[0], proches, Math.tan(demiAngle()), loin);
+      // Already nearer than that (the person is looking at this corner): the camera only slides.
+      if (f && dir.n > 0) f.distance = Math.min(f.distance, Math.max(dir.n, DIST_MIN));
     } else {
-      pts = points.map(function(e) {
-        return e.n;
-      });
       f = cadre(pts, MARGE, RAYON_MIN);
+      // Notes far apart: never further away than the whole view, or than the person already was.
+      if (f && loin) f.distance = Math.min(f.distance, Math.max(loin, dir.n));
     }
     if (!f) return null;
     return {
@@ -89,11 +224,13 @@ function creerSuiviCamera(o) {
   }
   function demarrer() {
     if (!enMouvement) {
-      lireEtat();
+      var v = lire();
+      pos = v.pos;
+      cible = v.cible;
       vPos = { x: 0, y: 0, z: 0 };
       vCib = { x: 0, y: 0, z: 0 };
-      visPos = { x: pos.x, y: pos.y, z: pos.z };
-      visCib = { x: cible.x, y: cible.y, z: cible.z };
+      visPos = copie(pos);
+      visCib = copie(cible);
       vVisPos = { x: 0, y: 0, z: 0 };
       vVisCib = { x: 0, y: 0, z: 0 };
     }
@@ -103,78 +240,211 @@ function creerSuiviCamera(o) {
       o.pauseRotation();
     }
   }
+  function auRepos() {
+    mode = "repos";
+    enMouvement = false;
+    points = [];
+    proches = [];
+    fixe = null;
+  }
+  // The end of a flight: the camera is put exactly on its goal.
+  function atterrir(b) {
+    ecrire(b);
+    enMouvement = false;
+    if (mode === "retour") {
+      if (maison === retenue) retenue = null; // home reached: nothing kept aside any more
+      maison = null;
+      auRepos();
+    } else if (mode === "vol") {
+      var r = raison;
+      maison = null;
+      auRepos();
+      if (o.pose) o.pose(r);
+    }
+  }
+  function sauter(b) {
+    atterrir(b);
+    if (o.saut) o.saut();
+  }
   return {
-    viser: function(noeuds) {
-      if (!actif || reduit) return;
+    /* An event on these notes ({ notes, proches } from noeudsSuivis, or a plain list). → true when
+       the camera takes it. Not while the person holds the scene or has just let go of it, not
+       while a note is open or a move they asked for is under way, not while the page is hidden. */
+    viser: function(quoi) {
+      if (!actif || reduit) return false;
+      if (o.cachee && o.cachee()) return false;
       var t = o.maintenant();
-      dernierEvt = t;
-      if (t < suspenduJusqua) return;
-      var neufs = (noeuds || []).filter(Boolean);
-      if (!neufs.length) return;
-      var fusion = mode === "suivi" && (enMouvement || t - (points.length ? points[points.length - 1].t : -1e9) < FUSION_MS);
-      if (fusion) points = points.filter(function(e) {
-        return t - e.t < FENETRE_MS;
-      });
-      else {
-        points = [];
-        dir = directionCourante();
-      }
+      if (enGeste || t < silenceJusqua || lecture || mode === "note" || mode === "vol") return false;
+      var neufs = (Array.isArray(quoi) ? quoi : quoi && quoi.notes || []).filter(aPos);
+      if (!neufs.length) return false;
+      if (mode === "repos") maison = domicile() || lire();
+      // A burst is one subject: the notes of the last few seconds are framed together, the frame
+      // widens and settles instead of hopping from note to note.
+      points = mode === "suivi" ? points.filter(function(e) {
+        return t - e.t < FENETRE_MS && neufs.indexOf(e.n) < 0;
+      }) : [];
       neufs.forEach(function(n) {
-        points.push({ n, t });
+        points.push({ n: n, t: t });
       });
-      if (!dir) dir = directionCourante();
+      if (points.length > 60) points = points.slice(-60);
+      proches = points.length === 1 && !Array.isArray(quoi) && quoi.proches || [];
+      dernierEvt = t;
       mode = "suivi";
       demarrer();
+      return true;
     },
-    interaction: function() {
-      suspenduJusqua = o.maintenant() + SUSPENSION_MS;
-      enMouvement = false;
-      mode = "repos";
+    /* The person asked to look at something. retour: true (a note they opened) — the view they had
+       is kept and rentrer() flies back to it. Otherwise (the whole memory, a sub-theme) the view
+       reached becomes theirs: o.pose(raison) is called when it is reached. */
+    aller: function(versPos, versCible, opts) {
+      opts = opts || {};
+      if (!aPos(versPos) || !aPos(versCible)) return false;
+      var b = { pos: copie(versPos), cible: copie(versCible) };
+      if (opts.retour) {
+        // Home stays the view from before the page began to move: the follow under way, or the
+        // note already open, are not views the person chose.
+        if (mode === "repos" || !maison) maison = mode === "vol" && fixe ? fixe : lire();
+        lecture = true;
+        mode = "note";
+      } else {
+        maison = null;
+        retenue = null;
+        mode = "vol";
+        raison = opts.raison || "";
+      }
       points = [];
+      proches = [];
+      fixe = b;
+      if (reduit || opts.direct) {
+        if (!rotationEnPause) { rotationEnPause = true; o.pauseRotation(); }
+        sauter(b);
+      } else demarrer();
+      return true;
     },
-    tic: function(dtMs) {
-      var t = o.maintenant();
-      if (rotationEnPause && mode === "repos" && !enMouvement && t >= suspenduJusqua) {
+    /* The whole memory, framed by the page itself (first visit, end of the layout): while an event
+       or a note holds the camera, the frame only replaces the view to go back to. */
+    ensemble: function(versPos, versCible, direct) {
+      if (!aPos(versPos) || !aPos(versCible)) return false;
+      if (mode === "suivi" || mode === "note" || mode === "retour" || lecture) {
+        if (maison) maison = { pos: copie(versPos), cible: copie(versCible) };
+        return false;
+      }
+      return this.aller(versPos, versCible, { raison: "ensemble", direct: !!direct });
+    },
+    /* The note is closed: back to the view held before it opened — unless the person moved the
+       scene meanwhile (then there is nothing to go back to). */
+    rentrer: function() {
+      lecture = false;
+      if (mode !== "note") return false;
+      if (!maison) { auRepos(); return false; }
+      mode = "retour";
+      fixe = null;
+      if (reduit) sauter(maison);
+      else demarrer();
+      return true;
+    },
+    /* The person takes the scene (tenu: a press that lasts until relache). Everything stops where
+       it is; the view under their hand is theirs. */
+    interaction: function(tenu) {
+      silenceJusqua = o.maintenant() + SILENCE_MS;
+      // A press may be a plain click (on a note, on nothing): the view to go back to is kept
+      // aside until the press ends, and dropped if the camera moved under the finger.
+      var auto = (mode === "suivi" || mode === "retour") && !!maison;
+      if (tenu) {
+        if (!enGeste) { appui = lire(); garde = mode !== "repos" ? maison : null; gardeAuto = auto; }
+        enGeste = true;
+      } else {
+        // A wheel turn during the page's own move: the view from before it is kept (see retenue).
+        if (auto && !enGeste) retenue = maison;
+        garde = null;
+      }
+      maison = null;
+      auRepos();
+    },
+    relache: function() {
+      if (!enGeste) return;
+      enGeste = false;
+      silenceJusqua = o.maintenant() + SILENCE_MS;
+      var v = garde && appui ? lire() : null;
+      if (v && Math.hypot(v.pos.x - appui.pos.x, v.pos.y - appui.pos.y, v.pos.z - appui.pos.z) + Math.hypot(v.cible.x - appui.cible.x, v.cible.y - appui.cible.y, v.cible.z - appui.cible.z) < 0.5) {
+        // Nothing moved: the page's own move was only stopped half-way. It ends where it began.
+        maison = garde;
+        mode = "retour";
+        if (reduit) sauter(maison);
+        else demarrer();
+      } else if (garde && gardeAuto) retenue = garde; // a drag during the page's own move
+      garde = null;
+      appui = null;
+      gardeAuto = false;
+    },
+    /* The view to go back to after a gesture broke a move of the page (null: there is none, the
+       view under the person's hand is theirs). */
+    domicile: function() {
+      var d = domicile();
+      return d ? { pos: copie(d.pos), cible: copie(d.cible) } : null;
+    },
+    /* The page is hidden: nobody watches a flight. What was under way is finished at once — an
+       event shown goes home, a move asked for lands — so the page comes back on a settled view. */
+    visibilite: function(cachee) {
+      if (!cachee || mode === "repos") return;
+      if (mode === "suivi") mode = "retour";
+      var b = but();
+      if (!b) { maison = null; auRepos(); }
+      else if (enMouvement || mode === "retour") sauter(b);
+    },
+    /* Once a frame. The time gone by is read on the owner's own clock: the page caps the step it
+       hands to its animations (a slow frame must not make a comet leap), but a camera that is late
+       must be where the clock says — or the hold is over before the flight has arrived. */
+    tic: function() {
+      var t = o.maintenant(), dtMs = dernierTic > -1e8 ? t - dernierTic : 16;
+      dernierTic = t;
+      if (rotationEnPause && mode === "repos" && !enGeste && t >= silenceJusqua) {
         rotationEnPause = false;
         o.reprendreRotation();
       }
-      if (!actif || reduit) return;
-      if (mode === "suivi" && t - dernierEvt > CALME_MS && t >= suspenduJusqua) {
+      if (mode === "repos") return;
+      if (mode === "suivi" && t - dernierEvt > TENUE_MS) {
         mode = "retour";
-        dir = directionCourante();
         demarrer();
       }
-      if (!enMouvement || t < suspenduJusqua) return;
+      if (!enMouvement) return;
       var b = but();
       if (!b) {
-        enMouvement = false;
+        if (mode === "suivi") { mode = "retour"; b = maison; }
+        if (!b) { maison = null; auRepos(); return; }
+      }
+      // Frames that did not come (a tab in the background, a machine out of breath): no slow
+      // motion afterwards, the move is where the clock says, or over.
+      if (dtMs > SAUT_MS && mode !== "suivi") { sauter(b); return; }
+      var reste = Math.min(SAUT_MS, Math.max(1, dtMs)) / 1e3;
+      while (reste > 1e-6) {
+        var dt = Math.min(PAS_MAX, reste);
+        reste -= dt;
+        amortir(visPos, b.pos, vVisPos, dt, TEMPS_VISEE);
+        amortir(visCib, b.cible, vVisCib, dt, TEMPS_VISEE);
+        amortir(pos, visPos, vPos, dt, TEMPS_RESSORT);
+        amortir(cible, visCib, vCib, dt, TEMPS_RESSORT);
+      }
+      var ecart = Math.hypot(pos.x - b.pos.x, pos.y - b.pos.y, pos.z - b.pos.z) + Math.hypot(cible.x - b.cible.x, cible.y - b.cible.y, cible.z - b.cible.z);
+      if (ecart < 0.4 && norme(vPos) < 0.6 && norme(vCib) < 0.6 && norme(vVisPos) < 0.6 && norme(vVisCib) < 0.6) {
+        // An event's notes may still drift with the layout: the camera stays with them until it
+        // goes home. Any other flight is over.
+        if (mode === "suivi") o.ecrireCamera(pos, cible);
+        else atterrir(b);
         return;
       }
-      var dt = Math.min(0.1, Math.max(1e-3, dtMs / 1e3));
-      amortir(visPos, b.pos, vVisPos, dt, TEMPS_VISEE);
-      amortir(visCib, b.cible, vVisCib, dt, TEMPS_VISEE);
-      amortir(pos, visPos, vPos, dt, TEMPS_RESSORT);
-      amortir(cible, visCib, vCib, dt, TEMPS_RESSORT);
       o.ecrireCamera(pos, cible);
-      var reste = Math.hypot(pos.x - b.pos.x, pos.y - b.pos.y, pos.z - b.pos.z) + Math.hypot(cible.x - b.cible.x, cible.y - b.cible.y, cible.z - b.cible.z);
-      if (reste < 0.4 && norme(vPos) < 0.6 && norme(vCib) < 0.6 && norme(vVisPos) < 0.6 && norme(vVisCib) < 0.6) {
-        enMouvement = false;
-        if (mode === "retour") {
-          mode = "repos";
-          points = [];
-        }
-      }
     },
     activer: function(oui) {
       actif = !!oui;
-      if (!actif) {
-        enMouvement = false;
-        mode = "repos";
-        points = [];
+      // Switched off while an event is shown: the view comes home, it is not left in a close-up.
+      if (!actif && mode === "suivi") {
+        mode = "retour";
+        demarrer();
       }
     },
     etat: function() {
-      return { mode, enMouvement, points: points.length, suspendu: o.maintenant() < suspenduJusqua, rotationEnPause };
+      return { mode: mode, enMouvement: enMouvement, points: points.length, maison: !!maison, lecture: lecture, enGeste: enGeste, silence: o.maintenant() < silenceJusqua, rotationEnPause: rotationEnPause };
     },
     _cadre: cadre
   };
@@ -636,10 +906,12 @@ function chercherNotes(nodes, q, max, o) {
   trouves.sort(function(u, v) { return u.bande - v.bande || u.rang - v.rang || (u.rang > 2 ? u.cle - v.cle || u.a.length - v.a.length : 0) || (u.a < v.a ? -1 : u.a > v.a ? 1 : 0); });
   return trouves.slice(0, max || 6).map(function(t) { return t.n; });
 }
-/** How many notes are in none of the groups: the total minus the groups' own counts (never negative). */
-function notesHorsGroupes(total, groupes) {
+/** How many notes are in none of the groups: the total minus the groups' own counts and minus the
+    index (`index` = how many notes are the index: it is the table of contents of the memory, in
+    no group by nature — saying "1 in no group" for it reads as a note gone astray). Never negative. */
+function notesHorsGroupes(total, groupes, index) {
   var dans = (groupes || []).reduce(function(s, g) { return s + (Number(g && g.notes) || 0); }, 0);
-  return Math.max(0, (Number(total) || 0) - dans);
+  return Math.max(0, (Number(total) || 0) - dans - (index > 0 ? Number(index) : 0));
 }
 /** Glow by density, phone layout: the same memory drawn in a fifth of the pixels piles its halos
     on top of each other, and the centre of the cluster burns to white. → factor for the strength
@@ -693,9 +965,16 @@ function suiviDoigts() {
 /** Back button / back gesture on a phone: it closes what is open (the note sheet, the Settings
     sheet) instead of leaving the page. o = { history, onPop(fn), compact() }.
     opened(key, close): a layer has just opened — one history entry is pushed for it (phone layout
-    only; once per key). closed(key): the layer was closed by its own button — its entry is used
-    up with history.back(). On "popstate" the layer opened last is closed.
-    → { opened, closed, depth() }, or null without the History API. */
+    only; once per key). closed(key): the layer was closed by its own button — its entries are
+    used up (history.back, or history.go when it has steps). On "popstate" the layer opened last
+    is closed — unless it has steps left.
+    step(key, undo): one more entry for a layer already open — a link followed inside the note
+    sheet. The back button then calls undo() (show the note read before) instead of closing the
+    layer; at most BACK_STEPS entries, after which the last one is reused. → "push", "reuse", or
+    false (layer not open, not a phone). unstep(key): the page undid its last step itself (its own
+    back arrow): that entry is used up.
+    → { opened, closed, step, unstep, depth() }, or null without the History API. */
+var BACK_STEPS = 24;
 function setupBackClose(o) {
   var h = o && o.history;
   if (!h || typeof h.pushState !== "function" || typeof h.back !== "function") return null;
@@ -706,8 +985,11 @@ function setupBackClose(o) {
   }
   o.onPop(function() {
     if (aIgnorer > 0) { aIgnorer--; return; }
-    var haut = pile.pop();
-    if (haut) haut.close();
+    var haut = pile[pile.length - 1];
+    if (!haut) return;
+    if (haut.steps.length) { haut.steps.pop()(); return; }
+    pile.pop();
+    haut.close();
   });
   return {
     opened: function(key, close) {
@@ -715,14 +997,33 @@ function setupBackClose(o) {
       if (i >= 0) { pile[i].close = close; return; }
       if (!o.compact()) return;
       try { h.pushState({ memglow: key }, ""); } catch (e) { return; }
-      pile.push({ key: key, close: close });
+      pile.push({ key: key, close: close, steps: [] });
     },
     closed: function(key) {
       var i = rang(key);
       if (i < 0) return;
+      var n = 1 + pile[i].steps.length;
       pile.splice(i, 1);
       aIgnorer++;
+      if (n > 1 && typeof h.go === "function") h.go(-n);
+      else h.back();
+    },
+    step: function(key, undo) {
+      var i = rang(key);
+      if (i < 0 || typeof undo !== "function") return false;
+      var st = pile[i].steps;
+      if (st.length >= BACK_STEPS) { st[st.length - 1] = undo; return "reuse"; }
+      try { h.pushState({ memglow: key }, ""); } catch (e) { return false; }
+      st.push(undo);
+      return "push";
+    },
+    unstep: function(key) {
+      var i = rang(key);
+      if (i < 0 || !pile[i].steps.length) return false;
+      pile[i].steps.pop();
+      aIgnorer++;
       h.back();
+      return true;
     },
     depth: function() { return pile.length; },
   };
@@ -958,9 +1259,11 @@ var LIENS_PART_CLAIR = 0.6;
    colour over the neutral thread. The eye then reads families of threads, not a grey mat. */
 var TEINTE_FIL = 0.6, TEINTE_FIL_SOMBRE = 0.7;
 /* The thread of a hovered note is drawn clearly (as an open note’s, FIL_NOTE) — the others stay as
-   they are: hovering is a glance, it does not dim the rest. A hidden thread stays hidden. Pure. */
+   they are: hovering is a glance, it does not dim the rest. Also when the threads are hidden at
+   rest (the default): "at rest" is what the picture shows when nothing is asked, and a hover asks.
+   (A thread of a hidden group never comes here: alphaNappe leaves it out before.) Pure. */
 function filSurvol(alpha, touche) {
-  return touche && alpha > 0 ? Math.max(alpha, FIL_NOTE) : alpha;
+  return touche ? Math.max(alpha > 0 ? alpha : 0, FIL_NOTE) : alpha;
 }
 function densiteLiens(nbLiens, rayonPx) {
   if (!(nbLiens > 0) || !(rayonPx > 0)) return 1;
@@ -971,11 +1274,13 @@ function densiteLiens(nbLiens, rayonPx) {
    the panel, the open note’s own threads no stronger than any other. While it is open a resting
    thread that does not touch it keeps FIL_HORS_NOTE of its opacity, and one that does is drawn at
    FIL_NOTE at least: the picture says where one can go from here, as the chips of the panel do.
-   A thread that is hidden (opacity 0: "Links at rest: hidden", a masked theme) stays hidden. Pure. */
+   The open note's threads are drawn even when the threads are hidden at rest (the default): an
+   open note is not rest. The others, hidden, stay hidden. Pure. */
 var FIL_HORS_NOTE = 0.35, FIL_NOTE = 0.4;
 function filNoteOuverte(alpha, ouverte, touche) {
-  if (!ouverte || !(alpha > 0)) return alpha;
-  return touche ? Math.max(alpha, FIL_NOTE) : alpha * FIL_HORS_NOTE;
+  if (!ouverte) return alpha;
+  if (touche) return Math.max(alpha > 0 ? alpha : 0, FIL_NOTE);
+  return alpha > 0 ? alpha * FIL_HORS_NOTE : alpha;
 }
 
 /* Signal speed: time a comet takes along one link — 1.8 s at the default (×1), bounds 0.3 to 2.
@@ -1130,6 +1435,7 @@ var FONDS = {
    is cut from the same material. */
 var PLAQUE_NOM = { encre: "rgba(8,11,16,0.66)", papier: "rgba(255,253,249,0.82)" };
 var ENCRE_NOM = { encre: "#F1EDE4", papier: "#1C1B18" };
+var PLAQUE_CIBLE = { encre: "rgba(8,11,16,0.86)", papier: "rgba(255,253,249,0.94)" };
 /** Which preset the stage takes for a page theme: paper is always "clair"; ink keeps the saved
     choice among the dark presets ("clair" saved, dark page → "profond"). Pure. */
 function fondPourTheme(theme, choisi) {
@@ -1169,6 +1475,20 @@ function touchePalette(e, dansChamp) {
   if ((e.metaKey || e.ctrlKey) && !e.altKey && String(e.key).toLowerCase() === "k") return true;
   return e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !dansChamp;
 }
+/** Is this the element the keyboard goes back to when the palette closes? avant = what had the
+    focus when it opened; estCorps = it was <body> (nothing); dedans = it was inside the palette
+    itself. Pure. */
+function focusApresPalette(avant, estCorps, dedans) {
+  return !!avant && !estCorps && !dedans;
+}
+/** With the search field focused at rest, does this key open the palette? A character, ↓ ↑,
+    Enter, Backspace: yes. Tab, Escape, a lone modifier, a shortcut with ⌘ / Ctrl / Alt: no. Pure. */
+function toucheReveil(e) {
+  if (!e || e.metaKey || e.ctrlKey || e.altKey) return false;
+  var k = e.key;
+  if (typeof k !== "string" || !k) return false;
+  return k.length === 1 || k === "ArrowDown" || k === "ArrowUp" || k === "Enter" || k === "Backspace";
+}
 /** The notes last written, newest first: what the palette offers before a letter is typed. Pure. */
 function notesRecentes(nodes, max) {
   return (nodes || []).filter(function(n) { return n && typeof n.mtime === "number"; })
@@ -1189,7 +1509,7 @@ function luminanceRelative(r, g, b) {
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
 /* On the "Light" background, a colour must be dark enough to read: scaled down — same hue, same
-   ratio between channels, so the same colthe family, just darker — until its relative luminance is
+   ratio between channels, so the same colour family, just darker — until its relative luminance is
    at or under `max` (default 0.24, ≈3.4:1 against Light's brightest tint). Left unchanged outside
    "clair" mode, already-dark colours, or an unparsable hex. Pure, no THREE, no DOM: notes, links,
    comets, sub-theme bubbles and the 3D legend all go through it (see the rendering code below). */
@@ -1228,10 +1548,12 @@ function opaciteNom(d, seuil) {
 /* Sub-theme names stay readable at every zoom. A name sprite of world height h, at distance d from
    the camera, is h · (H/2) / (d · tan(fov/2)) pixels tall: from afar that fell to 3 px and the
    clusters were anonymous. hauteurNom gives the world height that keeps it at least minPx tall
-   (close up nothing changes); pxNomRelais is that floor, bigger for a bigger group (11 to 16 px).
+   (close up nothing changes); pxNomRelais is that floor, bigger for a bigger group (15 to 20 px:
+   the sprite's height, its letters are about 0.6 of it — 9 to 12 px type. It was 11 to 16, type
+   of 7 px that nobody read; fewer names fit, and the ones that show can be read).
    A group of one or two notes gets no floor (0): its name appears when the camera comes close,
    as before, instead of adding noise to the overview. */
-var NOM_RELAIS_PX_MIN = 11, NOM_RELAIS_PX_MAX = 16, NOM_RELAIS_NB_MIN = 3;
+var NOM_RELAIS_PX_MIN = 15, NOM_RELAIS_PX_MAX = 20, NOM_RELAIS_NB_MIN = 3;
 function pxNomRelais(nb) {
   if (!(nb >= NOM_RELAIS_NB_MIN)) return 0;
   return Math.min(NOM_RELAIS_PX_MAX, NOM_RELAIS_PX_MIN + 0.5 * Math.sqrt(Math.max(0, nb || 0)));
@@ -1247,9 +1569,41 @@ function hauteurNom(h, minPx, d, tanDemiFov, hauteurPx) {
    notesReperes: { id: true } from a table of link counts; ties go to the lower id (stable); with
    `groupeDe` (id → theme) the places are dealt by theme, in turns.
    nomCourt: a long title is cut at a word and ends with "…". Both pure. */
-var REPERES_MAX = 12, REPERES_DEGRE_MIN = 10, NOM_REPERE_PX = 11, NOM_REPERE_H = 3.6, NOM_REPERE_LONGUEUR = 26;
+var REPERES_MAX = 12, REPERES_DEGRE_MIN = 10, NOM_REPERE_PX = 15, NOM_REPERE_H = 3.6, NOM_REPERE_LONGUEUR = 26;
 // The name over a note an assistant touches (read, search, write): world height, and its floor on screen.
-var NOM_CIBLE_H = 5.8, NOM_CIBLE_PX = 14;
+// 26 px of sprite is 18 px type: the one name of the moment, read from the other side of the room.
+var NOM_CIBLE_H = 5.8, NOM_CIBLE_PX = 26, NOM_CIBLE_LARGEUR = 0.86;
+/* The name of the note being written goes under the note, not above it, when "above" would be in
+   the top band of the stage: yPx = where the name would sit (px from the top of the stage);
+   etroit = the phone layout (a shorter band: the chips and the activity line). Pure. */
+var NOM_CIBLE_HAUT = 215, NOM_CIBLE_HAUT_ETROIT = 150;
+function nomSousLaNote(yPx, etroit) {
+  return yPx < (etroit ? NOM_CIBLE_HAUT_ETROIT : NOM_CIBLE_HAUT);
+}
+/* A name smaller than this on screen is not a name, it is a dash: it is not drawn at all (it comes
+   back when the camera comes close). px = the height of its sprite on screen (type of 8 px). Pure. */
+var NOM_LISIBLE_PX = 13.5;
+function nomLisible(px) {
+  return px >= NOM_LISIBLE_PX;
+}
+/* The height of a name on screen, in px: world height h at distance d. Pure. */
+function pxNom(h, d, tanDemiFov, hauteurPx) {
+  if (!(d > 0) || !(tanDemiFov > 0) || !(hauteurPx > 0)) return 0;
+  return h * (hauteurPx / 2) / (d * tanDemiFov);
+}
+/* Several notes touched at once (a burst of writes, a search): twenty names in one corner of the
+   scene are twenty names nobody reads. One note is named — the latest touched — in large letters;
+   the others keep their ring, and are counted beside the name ("+ 19 more."). cibles = [{ id, t }]
+   (t = when it was last touched; ties go to the later entry). → { id, autres } or null. Pure. */
+function cibleNommee(cibles) {
+  var best = null, nb = 0;
+  (cibles || []).forEach(function(c) {
+    if (!c || c.id == null) return;
+    nb++;
+    if (!best || c.t >= best.t) best = c;
+  });
+  return best ? { id: best.id, autres: nb - 1 } : null;
+}
 /* The ring around a note an assistant touches was sized in world units too: 15 px across at the
    opening view, thinner than a pixel — the name could be read (NOM_CIBLE_PX), the "here" could not
    be seen. Its sprite keeps ANNEAU_PX px on screen when it appears and ANNEAU_PX + ANNEAU_PX_PLUS
@@ -1300,7 +1654,7 @@ function nomCourt(texte, max) {
   return c.replace(/[\s,;:.\-–—]+$/, "") + "…";
 }
 /* A landmark note named like a sub-theme ("Orchard building project 2026" beside "Orchard building
-   purchase", "Xy tickets hub" beside "Xy tickets") says the same thing twice, a few pixels apart:
+   project", "Xy tickets hub" beside "Xy tickets") says the same thing twice, a few pixels apart:
    it yields to the sub-theme's name. True when the note's name is the group's name,
    or starts with it at a word boundary — case, accents and punctuation aside. Pure. */
 function nomRedondant(nomNote, nomGroupe) {
@@ -1346,6 +1700,7 @@ function desencombrer(boites, marge) {
    must not shrink everyone else) fills the smaller side of the stage. Tighter than the library's
    zoomToFit, which frames the bounding box of everything and left the graph in the middle third.
    Pure: points are { x, y, z }; fovDeg is the vertical field of view; aspect = width / height. */
+var CADRAGE_AIR_DEBOUT = 1.2;
 function cadrage(points, fovDeg, aspect, part) {
   var pts = (points || []).filter(function(p) { return p && isFinite(p.x) && isFinite(p.y) && isFinite(p.z); });
   if (!pts.length) return null;
@@ -1357,7 +1712,9 @@ function cadrage(points, fovDeg, aspect, part) {
   var rayon = Math.max(1, d[Math.min(d.length - 1, Math.ceil(k * d.length) - 1)]);
   var tanV = Math.tan((fovDeg > 0 && fovDeg < 180 ? fovDeg : 50) * Math.PI / 360);
   var tan = Math.min(tanV, tanV * (aspect > 0 ? aspect : 1));
-  return { centre: [cx, cy, cz], rayon: rayon, distance: rayon / tan * 1.08 };
+  // Upright (a phone), the width is the short side and names stick out of the cloud sideways: a
+  // little more air there, so that the names of the outer groups are whole.
+  return { centre: [cx, cy, cz], rayon: rayon, distance: rayon / tan * (aspect > 0 && aspect < 1 ? CADRAGE_AIR_DEBOUT : 1.08) };
 }
 /** "Only this group": what is hidden after a tap on the group `id`. ordre = the groups' ids.
     A tap on the only group shown shows everything again. The notes that are in no group ("other")
@@ -1411,7 +1768,7 @@ function masquesValides(masques, themes) {
 var EN_APP = {
   "theme.index": "Index", "theme.other": "Other", "theme.note": "Note",
   "journal.actionRead": "Read", "journal.actionSearch": "Search", "journal.actionWrite": "Write",
-  "journal.actionAdded": "New note", "journal.actionChanged": "Note changed", "journal.actionRemoved": "Note removed",
+  "journal.actionAdded": "New note", "journal.actionChanged": "Note changed", "journal.actionMoved": "Note moved", "journal.actionRemoved": "Note removed",
   "journal.actionGeneric": "Activity",
   "journal.sourceAgent": "Agent", "journal.sourceDemo": "Demo", "journal.sourceFile": "File",
   "journal.channelFile": "file", "journal.channelDemo": "demo",
@@ -1425,9 +1782,10 @@ var EN_APP = {
   "common.today": "today", "common.yesterday": "yesterday",
   "common.daysAgo": { one: "{n} day ago", other: "{n} days ago" },
   "common.reload": "Reload", "common.retry": "Retry",
+  "note.loadFailed": "This note could not be loaded. Check your connection and try again.", "note.gone": "This note is no longer in the memory.",
   "search.noMatch": "No matching note.", "search.none": "No note for “{q}”.",
   "groups.title": "My groups",
-  "stage.paletteRecent": "Last written", "stage.paletteMove": "choose", "stage.paletteOpen": "open", "stage.paletteClose": "close",
+  "stage.paletteRecent": "Last written", "stage.paletteMove": "choose", "stage.paletteOpen": "open", "stage.paletteClose": "close", "stage.moreNotes": "+ {n} more",
   "status.loading": "Loading the graph…", "status.noNotes": "No notes yet.",
   "error.libraryFailed": "The graph library could not load.",
   "error.loadFailed": "Could not load the memory. Reload the page.",
@@ -1518,7 +1876,7 @@ function appDateTime(ms, lang) {
    Pure otherwise. */
 var JOURNAL_ACTION_KEYS = {
   read: "journal.actionRead", search: "journal.actionSearch", write: "journal.actionWrite",
-  added: "journal.actionAdded", changed: "journal.actionChanged", removed: "journal.actionRemoved"
+  added: "journal.actionAdded", changed: "journal.actionChanged", moved: "journal.actionMoved", removed: "journal.actionRemoved"
 };
 var SOURCE_TRANSLATED_KEYS = { agent: "journal.sourceAgent", demo: "journal.sourceDemo", file: "journal.sourceFile" };
 // Product names: never translated (CLAUDE.md: "garde les noms de produits... tels quels").
@@ -1727,16 +2085,16 @@ function mgClearBanner(els) {
 }
 
 if (typeof module !== "undefined" && module.exports) module.exports = {
-  creerSuiviCamera, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
+  creerSuiviCamera, cadreNote, noeudsSuivis, vueProche, vueACadrer, memeVue, CADRAGE_AIR_DEBOUT, SUIVI_PLANCHER, SUIVI_PART, creerEnveloppe, creerCometes, hauteurPanneau, creerCible, CIBLE_COULEUR,
   COMPACT_QUERY, setupSheet, setupSearchFold, setupBackClose, plusProche, viseDoigt, suiviDoigts, chercherNotes, ideesDe, plierTexte, MOTS_EQUIVALENTS, lueurDensite, notesHorsGroupes,
   CIBLE_COULEUR_CLAIR, COULEUR_CLAIR_INDEX,
   rayonNote, rayonRelais, facteurTaille, plancherRayon, astuceUtile, basAstuce, distanceVisee, VISEE_DISTANCE, liensMontres, LIENS_PLIES, lignesNote, teinteProche, ombreProche, ombreNiveau, pasLayout, ALPHA_FIN, densiteLointaine, densiteLiens, filNoteOuverte, filSurvol, LIENS_PART_CLAIR, TEINTE_FIL, dureeComete, niveauLien, ecrireNappe, creerCollision,
-  margeEffective, FONDS, fondValide, PLAQUE_NOM, ENCRE_NOM, fondPourTheme, decalageVue, pageSurScene, rangPalette, touchePalette, notesRecentes, souffleLueur, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, masquesIsoles, masquesBascule, compterGroupes, RAYON_INDEX,
-  pxNomRelais, hauteurNom, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN, NOM_CIBLE_H, NOM_CIBLE_PX, echelleAnneau, ANNEAU_PX, ANNEAU_PX_PLUS,
+  margeEffective, FONDS, fondValide, PLAQUE_NOM, ENCRE_NOM, fondPourTheme, decalageVue, pageSurScene, rangPalette, touchePalette, focusApresPalette, toucheReveil, notesRecentes, souffleLueur, luminanceRelative, teinteLisible, ENCRE_NOM_CLAIR, opaciteNom, masquesValides, masquesIsoles, masquesBascule, compterGroupes, RAYON_INDEX,
+  pxNomRelais, hauteurNom, nomLisible, pxNom, NOM_LISIBLE_PX, cibleNommee, nomSousLaNote, desencombrer, cadrage, notesReperes, nomRedondant, pointeurFantome, nomCourt, REPERES_MAX, REPERES_DEGRE_MIN, NOM_CIBLE_H, NOM_CIBLE_PX, NOM_RELAIS_PX_MIN, NOM_RELAIS_PX_MAX, echelleAnneau, ANNEAU_PX, ANNEAU_PX_PLUS,
   chargeStrength, linkRestDistance, linkRestStrength, linkRestOpacity,
   JOURNAL_ACTION_KEYS, SOURCE_LABELS, SOURCE_TRANSLATED_KEYS, CHANNEL_LABELS, CHANNEL_TRANSLATED_KEYS, formatJournalLine, VIEW_SETTINGS, settingsToLocal, settingsFromLocal,
-  offsetFor, seedPositions, layoutOf, EN_APP, resolveTextApp, defaultT, appNum, appTime, appDateTime,
-  mgBannerKind, mgErrorBanner, mgClearBanner
+  offsetFor, seedPositions, layoutOf, BACK_STEPS, EN_APP, resolveTextApp, defaultT, appNum, appTime, appDateTime,
+  mgBannerKind, mgErrorBanner, mgClearBanner, noteEchouee
 };
 (function() {
   "use strict";
@@ -2215,7 +2573,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       o.nom.material.map.dispose();
       o.nom.material.dispose();
     }
-    var nom = spriteTexte(n.label, hex, 46, 700, NOM_CIBLE_H);
+    // Plain ink on a firm backing: the ring says what happens (its colour), the name is for reading.
+    var nom = spriteTexte(nomCourt(n.label, 34), estClair ? ENCRE_NOM.papier : ENCRE_NOM.encre, 46, 700, NOM_CIBLE_H, estClair ? PLAQUE_CIBLE.papier : PLAQUE_CIBLE.encre);
     nom.userData.ratio = nom.scale.x / nom.scale.y;
     nom.userData.h = NOM_CIBLE_H;
     nom.material.depthTest = false;
@@ -2232,6 +2591,26 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     o.nom = nom;
     o.type = type;
     return o;
+  }
+  // "+ n more.": the notes touched with the one that is named (cibleNommee). One sprite, redrawn
+  // only when the count changes.
+  var resume = null, resumeNb = 0, cibleVue = null;
+  function majResume(nb) {
+    if (resume && resumeNb === nb) return resume;
+    if (resume) {
+      graphe.scene().remove(resume);
+      resume.material.map.dispose();
+      resume.material.dispose();
+      resume = null;
+    }
+    resumeNb = nb;
+    if (!(nb > 0)) return null;
+    resume = spriteTexte(T("stage.moreNotes", { n: nb }), estClair ? ENCRE_NOM.papier : ENCRE_NOM.encre, 40, 600, NOM_CIBLE_H * 0.72, estClair ? PLAQUE_CIBLE.papier : PLAQUE_CIBLE.encre);
+    resume.userData.ratio = resume.scale.x / resume.scale.y;
+    resume.material.depthTest = false;
+    resume.renderOrder = 21;
+    graphe.scene().add(resume);
+    return resume;
   }
   function retirerCible(n) {
     var o = n.__cibleObj;
@@ -2251,6 +2630,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (!n || themeDe(n) === "index" || !CIBLE_COULEUR_ACTIVE[type]) return;
     var t = performance.now();
     cible.activer(n, type, t);
+    n.__cibleQuand = t;
     objetsCible(n, type);
     if (!reduit) activer(id, 1.2, cible.CLIGNOTEMENT_MS + MAINTIEN_NOTE);
     majCibles(t);
@@ -2282,6 +2662,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     // opening view), grows upwards from where it sat, and clears the bubble as the bubble is drawn.
     var cp = ciblees.length && camera ? camera.position : null, hVue = el.clientHeight || 600;
     var tanC = cp ? Math.tan((camera.fov || 50) * Math.PI / 360) : 0;
+    // One name for all of them: the latest touched that is on the scene (cibleNommee).
+    var nommee = cibleNommee(ciblees.filter(function(c) {
+      return c.__cibleObj && typeof c.x === "number" && visible(themeDe(c)) && cible.etat(c, t, reduit);
+    }).map(function(c) { return { id: c.id, t: c.__cibleQuand || 0 }; }));
+    cibleVue = null;
     for (var i = ciblees.length - 1; i >= 0; i--) {
       var n = ciblees[i], o = n.__cibleObj;
       var st = o && cible.etat(n, t, reduit);
@@ -2291,7 +2676,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         continue;
       }
       var vu = typeof n.x === "number" && visible(themeDe(n));
-      o.anneau.visible = o.nom.visible = vu;
+      o.anneau.visible = vu;
+      o.nom.visible = vu && !!nommee && nommee.id === n.id;
       if (!vu) continue;
       if (reduit) colorerCible(n, st);
       var r = n.__mesh && n.__mesh.userData.rayon || 2;
@@ -2300,14 +2686,38 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       o.anneau.scale.setScalar(echelleAnneau(r, st.anneau, dC, tanC, hVue));
       o.anneau.material.opacity = (0.95 - 0.4 * st.anneau) * st.force;
       var hC = cp ? hauteurNom(NOM_CIBLE_H, NOM_CIBLE_PX, dC, tanC, hVue) : NOM_CIBLE_H;
+      // ...and never wider than the stage (a long title on a phone): smaller rather than cut.
+      var pxL = cp ? pxNom(hC, dC, tanC, hVue) * o.nom.userData.ratio : 0, maxL = NOM_CIBLE_LARGEUR * (el.clientWidth || 800);
+      if (pxL > maxL) hC = Math.max(NOM_CIBLE_H, hC * maxL / pxL);
       if (o.nom.userData.h !== hC) {
         o.nom.userData.h = hC;
         o.nom.scale.set(hC * o.nom.userData.ratio, hC, 1);
       }
       var rVu = Math.max(r, n.__mesh ? n.__mesh.scale.x : 0);
-      o.nom.position.set(n.x, n.y + rVu * 2.4 + 6 + (hC - NOM_CIBLE_H) / 2, n.z);
+      // Above the note; under it when "above" is the top of the stage, where the counters, the
+      // groups and their veil are (the latest note of a burst is often at the edge of the frame:
+      // its name came out dimmed by the veil, half off the stage).
+      var dyN = rVu * 2.4 + 6 + (hC - NOM_CIBLE_H) / 2, sens = 1;
+      if (o.nom.visible && cp) {
+        pointNom.set(n.x, n.y + dyN, n.z).project(camera);
+        if (pointNom.z < 1 && nomSousLaNote((1 - pointNom.y) * hVue / 2, compact())) sens = -1;
+      }
+      o.nom.position.set(n.x, n.y + sens * dyN, n.z);
       o.nom.material.opacity = st.nom;
+      if (o.nom.visible) {
+        // The count of the others, one line beyond the name; and where both show, for the other
+        // names to step aside (trierNomsRelais).
+        var sm = majResume(nommee.autres), hS = hC * 0.72;
+        if (sm) {
+          sm.scale.set(hS * sm.userData.ratio, hS, 1);
+          sm.position.set(n.x, o.nom.position.y + sens * (hC * 0.5 + hS * 0.62), n.z);
+          sm.material.opacity = st.nom;
+        }
+        var hT = hC + (sm ? hS * 1.24 : 0);
+        cibleVue = { x: n.x, y: o.nom.position.y + (sm ? sens * hS * 0.62 : 0), z: n.z, h: hT, ratio: Math.max(o.nom.userData.ratio * hC, sm ? sm.userData.ratio * hS : 0) / hT };
+      }
     }
+    if (!cibleVue && resume) majResume(0);
   }
   var dernierPas = performance.now();
   var suivi = null;
@@ -2362,7 +2772,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
         if (pointNom.z < 1 && Math.abs(pointNom.x) < 1.1 && Math.abs(pointNom.y) < 1.1) {
           var d = Math.hypot(r.x - camera.position.x, r.y - camera.position.y, r.z - camera.position.z);
           var px = s.userData.h * (H / 2) / (d * Math.tan((camera.fov || 50) * Math.PI / 360));
-          b = { x: (pointNom.x + 1) * W / 2, y: (1 - pointNom.y) * H / 2, w: px * s.userData.ratio, h: px, poids: r.__relais ? r.nb : (degre[r.id] || 0) / 4 };
+          // Too small to be read: it takes no room and is not drawn (__nomVu false → faded out).
+          if (nomLisible(px)) b = { x: (pointNom.x + 1) * W / 2, y: (1 - pointNom.y) * H / 2, w: px * s.userData.ratio, h: px, poids: r.__relais ? r.nb : (degre[r.id] || 0) / 4 };
         }
       }
       boites.push(b || { x: 0, y: 0, w: 0, h: 0, poids: -1 });
@@ -2370,6 +2781,15 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     // The HUD is the heaviest "name" of all: a sub-theme or landmark name never shows under the
     // counters, the legend, the search or Settings (computer layout; the phone has its own chips).
     var hud = boitesHud();
+    // So is the name of the note an assistant is touching: nothing is written under it.
+    if (cibleVue) {
+      pointNom.set(cibleVue.x, cibleVue.y, cibleVue.z).project(camera);
+      if (pointNom.z < 1) {
+        var dV = Math.hypot(cibleVue.x - camera.position.x, cibleVue.y - camera.position.y, cibleVue.z - camera.position.z);
+        var pxV = pxNom(cibleVue.h, dV, Math.tan((camera.fov || 50) * Math.PI / 360), H);
+        hud = hud.concat([{ x: (pointNom.x + 1) * W / 2, y: (1 - pointNom.y) * H / 2, w: pxV * cibleVue.ratio + 12, h: pxV + 8, poids: Infinity }]);
+      }
+    }
     var vus = desencombrer(hud.concat(boites), 3);
     for (var j = 0; j < porteurs.length; j++) porteurs[j].__nomVu = vus[hud.length + j];
   }
@@ -2490,6 +2910,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       }
     }
     if (!document.hidden) {
+      majRetour(t);
       if (t - dernierTriNoms > 200) {
         dernierTriNoms = t;
         trierNomsRelais();
@@ -2662,17 +3083,22 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     });
   }
   var REPOS_LIENS = {
-    // Hidden = really nothing at rest (no stubs around the relay bubbles).
+    // Hidden (the default since 0.7.13) = really nothing at rest, no stubs around the relay
+    // bubbles: the picture is the notes, their colours and their sub-themes. A thread shows when
+    // something asks for it — its note hovered or open (filSurvol, filNoteOuverte), a signal
+    // running on it (niveauLien) — and goes back to nothing.
     masques: { intra: 0, inter: 0, relais: 0 },
-    // Subtle (the default) is calm: the threads inside a theme, thin and tinted (teinteFil); a
+    // Subtle: the threads inside a theme, thin and tinted (teinteFil); a
     // thread ACROSS themes all but invisible at rest — it shows when its note is hovered or open
     // (filSurvol, filNoteOuverte) or when a signal runs on it; the fans of a sub-theme no louder
     // than the threads between notes (0.14 made them the loudest lines of the picture).
     discrets: { intra: 0.07, inter: 6e-3, relais: 0.06 },
     visibles: { intra: 0.3, inter: 0.15, relais: 0.2 }
   };
-  var modeLiens = lireReglage("liens", "discrets");
-  if (!REPOS_LIENS[modeLiens]) modeLiens = "discrets";
+  // Where no choice was ever saved, nothing is drawn at rest; a saved choice is kept as it is.
+  var LIENS_DEFAUT = "masques";
+  var modeLiens = lireReglage("liens", LIENS_DEFAUT);
+  if (!REPOS_LIENS[modeLiens]) modeLiens = LIENS_DEFAUT;
   // Link opacity (Settings → Links, multiplier, default 1 = today's behaviour): see
   // linkRestOpacity above for what it multiplies — not a fourth "Links at rest" preset, an
   // intensifier of whichever of the three applies.
@@ -2737,9 +3163,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     return a && b ? [a, b] : null;
   }
   function alphaNappe(l) {
-    if (!(l.__nappe > 0) || !l.__lineObj || !l.__lineObj.parent) return 0;
+    // Lit by a signal: its own line draws it (majLiens), not the shared object.
+    if (l.__repos === -1 || !l.__lineObj || !l.__lineObj.parent) return 0;
     var a = noeudDe(l.source), b = noeudDe(l.target);
     if (!a || !b || !visible(themeDe(a)) || !visible(themeDe(b))) return 0;
+    // A thread with no ink at rest (l.__nappe 0) still shows for its note, open or hovered.
     var al = filNoteOuverte(l.__nappe, noteOuverte, a.id === noteOuverte || b.id === noteOuverte);
     return survol ? filSurvol(al, a === survol || b === survol) : al;
   }
@@ -2867,7 +3295,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (!panneau || panneau.hidden) return;
     panneau.hidden = true;
     viserDecalage();
+    if (suivi) suivi.rentrer(); // back to the view held before the note opened
     emettre("note:close", {});
+    filNotes = [];
+    retourNote = false;
     noteOuverte = null;
     nappeSale = true;
     passeReduite();
@@ -2883,7 +3314,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   if (choixLiens) {
     choixLiens.value = modeLiens;
     choixLiens.addEventListener("change", function() {
-      modeLiens = REPOS_LIENS[choixLiens.value] ? choixLiens.value : "discrets";
+      modeLiens = REPOS_LIENS[choixLiens.value] ? choixLiens.value : LIENS_DEFAUT;
       garderReglage("liens", modeLiens);
       donnees.links.concat(liensRelaisVue).forEach(function(l) {
         l.__repos = -1;
@@ -3006,11 +3437,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   }
   function viserRelais(r) {
     if (typeof r.x === "number") {
-      if (suivi) suivi.interaction();
+      // The person asked for this sub-theme: the view reached is theirs (nothing to go back to),
+      // but it is a close-up — never the start view (noterVueDepart).
       var d = 120, ray = Math.hypot(r.x, r.y, r.z) || 1, k = 1 + d / ray;
-      graphe.cameraPosition({ x: r.x * k, y: r.y * k, z: r.z * k }, r, 1200);
-      if (controles) controles.autoRotate = false;
-      planifierCamera();
+      volCamera({ x: r.x * k, y: r.y * k, z: r.z * k }, r, { raison: "relais" });
     }
     enveloppe.activer(r, 0.7, MAINTIEN_NOTE, performance.now());
     notesDuRelais(r).forEach(function(n, i) {
@@ -3096,7 +3526,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // from the number of notes, and the graph was cut by the stage on three sides. Until the person
   // touches the view, it is framed whole: twice while the layout spreads, once when it settles
   // (then saved, like any camera). A saved camera, or any gesture, switches this off for good.
-  var cadrageAuto = !(dispoDepart && dispoDepart.camera), CADRAGE_TICS = [40, 120], CADRAGE_MS = 15e3, cadrageHorloge = false, debutLayout = 0;
+  var cadrageAuto = !(dispoDepart && dispoDepart.camera), CADRAGE_TICS = [40, 120], CADRAGE_MS = 15e3, CADRAGE_SUITE_MS = 8e3, cadrageHorloge = 0, debutLayout = 0;
   // The same first visit gets one line of words (index.html, "stage.hint"): nobody has moved this
   // view yet, a mouse is there, and the line was never dismissed in this browser. The first press
   // or wheel turn on the graph, or the first note opened, removes it for good. Not on the phone layout (hidden by CSS too).
@@ -3130,15 +3560,32 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     el.addEventListener("pointerdown", retirerAstuce, true);
     el.addEventListener("wheel", retirerAstuce, { capture: true, passive: true });
   }
-  function cadrer(ms) {
+  // The whole memory as the stage shows it (the groups not hidden): the ONE overview — the first
+  // framing, "Recentre", the end of "Rearrange", and how far an event may pull the camera back.
+  function vueEnsemble() {
+    if (!camera) return null;
+    return cadrage(donnees.nodes.filter(function(n) { return visible(themeDe(n)); }), camera.fov, (el.clientWidth || 1) / (el.clientHeight || 1));
+  }
+  // A move of the camera asked by the person: through the camera's owner; without it (no camera
+  // follow could be built), set at once.
+  function volCamera(p, c, opts) {
+    if (suivi) { suivi.interaction(); suivi.aller(p, c, opts); }
+    else if (graphe) graphe.cameraPosition(p, c, 0);
+  }
+  // ms = 0: set at once. demande: the person asked (the button, a double click) — otherwise the
+  // page frames by itself, and never takes the camera from an event or an open note.
+  function cadrer(ms, demande) {
     if (!graphe || !camera || !controles || !controles.target) return;
-    var c = cadrage(donnees.nodes.filter(function(n) { return visible(themeDe(n)); }), camera.fov, (el.clientWidth || 1) / (el.clientHeight || 1));
+    var c = vueEnsemble();
     if (!c) return;
     // Same viewing direction as now (the view keeps turning), new centre and distance.
     var p = camera.position, t = controles.target, dx = p.x - t.x, dy = p.y - t.y, dz = p.z - t.z, n = Math.hypot(dx, dy, dz) || 1;
     if (!(n > 1)) { dx = 0; dy = 0; dz = 1; n = 1; }
     var q = c.distance / n;
-    graphe.cameraPosition({ x: c.centre[0] + dx * q, y: c.centre[1] + dy * q, z: c.centre[2] + dz * q }, { x: c.centre[0], y: c.centre[1], z: c.centre[2] }, reduit ? 0 : ms);
+    var vers = { x: c.centre[0] + dx * q, y: c.centre[1] + dy * q, z: c.centre[2] + dz * q }, centre = { x: c.centre[0], y: c.centre[1], z: c.centre[2] };
+    if (!suivi) { graphe.cameraPosition(vers, centre, 0); noterVueDepart(); return; }
+    if (demande) { suivi.interaction(); suivi.aller(vers, centre, { raison: "ensemble", direct: !ms }); }
+    else suivi.ensemble(vers, centre, !ms);
   }
   var graphe;
   try {
@@ -3176,8 +3623,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       if (cadrageAuto && (tics === CADRAGE_TICS[0] || tics === CADRAGE_TICS[1])) cadrer(600);
       // The 15 s the library used to stop at were also when a slow device got its framing (at the
       // stop); the layout now goes on to its end, so that framing keeps its place on the clock.
-      else if (cadrageAuto && !cadrageHorloge && performance.now() - debutLayout > CADRAGE_MS) {
-        cadrageHorloge = true;
+      // ...and again every few seconds until the layout rests (a slow device's layout goes on for
+      // a minute: the groups drift apart, the first framing no longer holds them). Only while
+      // nobody has moved the scene (cadrageAuto); the last one is taken at the stop.
+      else if (cadrageAuto && performance.now() - (cadrageHorloge || debutLayout) > (cadrageHorloge ? CADRAGE_SUITE_MS : CADRAGE_MS)) {
+        cadrageHorloge = performance.now();
         cadrer(900);
       }
     }).onEngineStop(function() {
@@ -3531,7 +3981,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // .mem-stage--clair) — follows the live choice, unlike the note colours picked at load.
   var scene = el.closest ? el.closest(".mem-stage") : null;
   function encreFond() {
-    if (scene) scene.classList.toggle("mem-stage--clair", !!FONDS[modeFond].clair);
+    if (!scene) return;
+    scene.classList.toggle("mem-stage--clair", !!FONDS[modeFond].clair);
+    // The veil behind the counters and the search is cut from the scene's own colour (app.css, .mem-hud::before).
+    scene.style.setProperty("--stage-voile", FONDS[modeFond].uni);
   }
   encreFond();
   var choixFond = document.getElementById("mem-fond");
@@ -3657,7 +4110,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   var tourner = lireReglage("rotation", "1") === "1";
   function appliquerRotation() {
     if (controles) {
-      controles.autoRotate = tourner && !reduit;
+      // Not while the page holds the camera (an event shown, a note open): the view to go back to must not turn away.
+      controles.autoRotate = tourner && !reduit && !(suivi && suivi.etat().mode !== "repos");
       controles.autoRotateSpeed = 0.45;
     }
   }
@@ -3677,13 +4131,15 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (!survol) recentrerDepuisFond();
   });
   var repos;
+  // Capture: before the orbit controls' own listener on the canvas (their "start" must find the
+  // press already known to the camera's owner).
   el.addEventListener("pointerdown", function() {
-    if (suivi) suivi.interaction();
+    if (suivi) suivi.interaction(true);
     if (!controles || reduit || !tourner) return;
     controles.autoRotate = false;
     clearTimeout(repos);
     repos = setTimeout(appliquerRotation, 12e3);
-  });
+  }, true);
   var caseSuivre = document.getElementById("mem-suivre");
   var suivre = lireReglage("suivre", "1") === "1";
   var camera = graphe.camera ? graphe.camera() : null;
@@ -3706,17 +4162,56 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       controles.target.set(c.x, c.y, c.z);
       camera.lookAt(c.x, c.y, c.z);
     },
-    tousLesPoints: function() {
-      return donnees.nodes.filter(function(n) {
-        return visible(themeDe(n));
-      });
+    ensemble: vueEnsemble,
+    proche: function(v) {
+      return vueProche(v, vueEnsemble());
     },
+    cachee: function() {
+      return !!document.hidden;
+    },
+    // The whole memory has been framed: that view is the one to open on next time.
+    pose: function(raison) {
+      if (raison !== "ensemble") return;
+      // Framed for this screen from another device's view (restaurerCamera): not saved.
+      if (cadragePrive) cadragePrive = false;
+      else noterVueDepart();
+    },
+    saut: passeReduite,
     pauseRotation: function() {
       if (controles) controles.autoRotate = false;
     },
     reprendreRotation: appliquerRotation
   }) : null;
   if (suivi) suivi.activer(suivre);
+  /* "Recenter", on the scene itself, whenever the view is a close-up the person is left in (a
+     gesture that broke a camera move, a zoom they made): one tap away from the whole memory, no
+     trip to Settings. It goes back to the view held before the page moved the camera when there
+     is one (suivi.domicile), to the whole memory otherwise. Not while a note is open or the
+     camera is moving for an event: those end by themselves. */
+  var boutonRetour = null, dernierRetourVu = 0;
+  if (scene && document.createElement) {
+    boutonRetour = document.createElement("button");
+    boutonRetour.type = "button";
+    boutonRetour.className = "mem-recentre";
+    boutonRetour.hidden = true;
+    boutonRetour.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="2.2" fill="currentColor"/><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span>';
+    boutonRetour.lastChild.textContent = T("settings.recenter");
+    boutonRetour.addEventListener("click", function() {
+      var d = suivi && suivi.domicile();
+      if (d) volCamera(d.pos, d.cible, { raison: "ensemble", direct: reduit });
+      else cadrer(reduit ? 0 : 900, true);
+      boutonRetour.hidden = true;
+    });
+    scene.appendChild(boutonRetour);
+  }
+  function majRetour(t) {
+    if (!boutonRetour || !camera) return;
+    if (t && t - dernierRetourVu < 500) return;
+    dernierRetourVu = t || performance.now();
+    var e = suivi ? suivi.etat() : null;
+    var vu = !!e && e.mode === "repos" && !e.enGeste && !e.lecture && (!panneau || panneau.hidden) && vueProche({ position: [camera.position.x, camera.position.y, camera.position.z] }, vueEnsemble());
+    if (boutonRetour.hidden === vu) boutonRetour.hidden = !vu;
+  }
   // A gesture takes the camera. A flight in progress (the automatic framing of a first visit, the
   // aim at a note just opened) is written by the library frame after frame until it lands: a pinch
   // or a drag made meanwhile was undone on the next frame — the first pinch of a first visit did
@@ -3731,8 +4226,14 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   if (controles && controles.addEventListener) controles.addEventListener("start", function() {
     cadrageAuto = false;
     prendreCamera();
-    if (suivi) suivi.interaction();
+    // A press is already known (pointerdown, below); a wheel turn has no press: it is a move.
+    if (suivi && !suivi.etat().enGeste) suivi.interaction();
   });
+  function finGeste() {
+    if (suivi) suivi.relache();
+  }
+  window.addEventListener("pointerup", finGeste);
+  window.addEventListener("pointercancel", finGeste);
   if (caseSuivre) {
     caseSuivre.checked = suivre;
     caseSuivre.disabled = reduit;
@@ -3743,31 +4244,14 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       if (!suivre) appliquerRotation();
     });
   }
+  // What the camera frames for an event (noeudsSuivis, top of this file).
   function noeudsPour(ids) {
-    var notes = ids.map(function(id) {
-      return parId[id];
-    }).filter(function(n) {
-      return n && visible(themeDe(n));
+    return noeudsSuivis(ids, {
+      note: function(id) { return parId[id]; },
+      visible: function(n) { return visible(themeDe(n)); },
+      voisins: voisinsDe,
+      groupe: themeDe
     });
-    var parNote = notes.length === 1 ? 6 : 1, vus = {}, out = [];
-    notes.forEach(function(n) {
-      vus[n.id] = 1;
-      out.push(n);
-    });
-    notes.forEach(function(n) {
-      if (typeof n.x !== "number") return;
-      voisinsDe(n.id).map(function(id) {
-        return parId[id];
-      }).filter(function(v) {
-        return v && !vus[v.id] && typeof v.x === "number" && visible(themeDe(v));
-      }).sort(function(a, b) {
-        return Math.hypot(a.x - n.x, a.y - n.y, a.z - n.z) - Math.hypot(b.x - n.x, b.y - n.y, b.z - n.z);
-      }).slice(0, parNote).forEach(function(v) {
-        vus[v.id] = 1;
-        out.push(v);
-      });
-    });
-    return out.slice(0, 60);
   }
   var choixNoms = document.getElementById("mem-noms");
   if (choixNoms) {
@@ -3845,9 +4329,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   if (boutonLiberer) boutonLiberer.addEventListener("click", libererTout);
   var boutonRecentrer = document.getElementById("mem-recentrer");
   function recentrer() {
-    if (suivi) suivi.interaction();
-    graphe.zoomToFit(reduit ? 0 : 900, 40);
-    planifierCamera();
+    cadrer(900, true);
   }
   if (boutonRecentrer) boutonRecentrer.addEventListener("click", recentrer);
 
@@ -3859,7 +4341,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   // Save: end of the simulation, a bubble dragged, the end of a camera gesture (grouped, 2 s); and
   // when the page is closed or hidden (keepalive request).
   var DECROISSANCE_ALPHA = 0.0228; // d3 default: ≈ 300 steps
-  var restaurationEnCours = false, apresReorganiser = false;
+  var restaurationEnCours = false, apresReorganiser = false, cadragePrive = false, CLE_VUE_NOTEE = "memglow.vueNotee";
   var minuterieDispo = null, minuterieCamera = null, dispoSale = false, derniereCamera = "";
   function tripletOk(t) {
     return Array.isArray(t) && t.length === 3 && t.every(function(x) { return typeof x === "number" && isFinite(x); });
@@ -3877,10 +4359,24 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (reduit) graphe.warmupTicks(60).cooldownTicks(0); // computed at once, nothing animated
     else graphe.d3AlphaDecay(0.1); // ≈ 65 steps instead of 300: the view holds
   }
+  // The start view: the camera this instance opens on, everywhere. It is NOT "the camera as it is
+  // when something gets saved" — that made a start view of whatever the page had aimed at (an open
+  // note, an event), and the next visit opened inside the graph. It is the last view the person
+  // set with their hand, or the whole memory framed by the page; and never a close-up (vueProche).
+  // null = not known yet: the saved one is then left as it is on the server.
+  var vueDepart = null;
   function cleCamera() {
-    if (!camera || !controles || !controles.target) return "";
-    var p = camera.position, t = controles.target;
-    return [p.x, p.y, p.z, t.x, t.y, t.z].map(function(x) { return Math.round(x * 10) / 10; }).join(",");
+    return vueDepart ? vueDepart.position.concat(vueDepart.target).map(function(x) { return Math.round(x * 10) / 10; }).join(",") : "";
+  }
+  function noterVueDepart() {
+    if (!camera || !controles || !controles.target) return;
+    if (suivi && suivi.etat().mode !== "repos") return; // a view the page made
+    var p = camera.position, t = controles.target, r = function(x) { return Math.round(x * 100) / 100; };
+    var v = { position: [r(p.x), r(p.y), r(p.z)], target: [r(t.x), r(t.y), r(t.z)] };
+    if (!v.position.concat(v.target).every(isFinite) || vueProche(v, vueEnsemble())) return;
+    vueDepart = v;
+    ecrireLocal(CLE_VUE_NOTEE, JSON.stringify(v)); // this device set it (vueACadrer)
+    planifierCamera();
   }
   function restaurerCamera() {
     var c = dispoDepart && dispoDepart.camera;
@@ -3888,20 +4384,35 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     // After the library's first update (which moves the camera back according to the number of
     // notes if it has not moved); no transition: the view is found again as it was.
     setTimeout(function() {
+      // A close-up saved by an earlier version (the camera aimed at a note, then saved): not
+      // restored. The memory is framed whole instead, as on a first visit, and that view replaces
+      // the bad one on the server once the layout rests. Nothing else of the saved view is touched.
+      if (vueProche(c, vueEnsemble())) {
+        cadrageAuto = true;
+        cadrer(0);
+        return;
+      }
+      // A view set on another shape of screen that does not fit this one: framed for this one,
+      // the saved view is left as it is (vueACadrer).
+      var notee = null;
+      try { notee = JSON.parse(lireLocal(CLE_VUE_NOTEE) || "null"); } catch (e) { notee = null; }
+      if (vueACadrer(c, vueEnsemble(), memeVue(c, notee))) {
+        cadragePrive = true;
+        cadrer(0);
+        return;
+      }
       camera.position.set(c.position[0], c.position[1], c.position[2]);
       controles.target.set(c.target[0], c.target[1], c.target[2]);
       camera.lookAt(c.target[0], c.target[1], c.target[2]);
       if (controles.update) controles.update();
+      vueDepart = { position: c.position.slice(), target: c.target.slice() };
       derniereCamera = cleCamera();
     }, 60);
   }
   function corpsDisposition() {
-    var d = layoutOf(listeRelais.concat(donnees.nodes), 2000), cam = null;
-    if (camera && controles && controles.target) {
-      var p = camera.position, t = controles.target, r = function(x) { return Math.round(x * 100) / 100; };
-      cam = { position: [r(p.x), r(p.y), r(p.z)], target: [r(t.x), r(t.y), r(t.z)] };
-    }
-    return { positions: d.positions, pinned: d.pinned, camera: cam };
+    var d = layoutOf(listeRelais.concat(donnees.nodes), 2000), corps = { positions: d.positions, pinned: d.pinned };
+    if (vueDepart) corps.camera = vueDepart;
+    return corps;
   }
   function envoyerDisposition(garder) {
     clearTimeout(minuterieDispo);
@@ -3932,13 +4443,10 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       restaurationEnCours = false;
       graphe.d3AlphaDecay(DECROISSANCE_ALPHA).warmupTicks(0).cooldownTicks(Infinity);
     }
-    if (cadrageAuto) {
+    if (cadrageAuto || apresReorganiser) {
       cadrageAuto = false;
-      cadrer(900);
-    }
-    if (apresReorganiser) {
       apresReorganiser = false;
-      graphe.zoomToFit(reduit ? 0 : 900, 40);
+      cadrer(900);
     }
     planifierDisposition();
   }
@@ -3964,7 +4472,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   var boutonReorganiser = document.getElementById("mem-reorganiser");
   if (boutonReorganiser) boutonReorganiser.addEventListener("click", reorganiser);
   // End of a camera gesture (drag, wheel, pinch): saved 2 s later.
-  if (controles && controles.addEventListener) controles.addEventListener("end", planifierCamera);
+  if (controles && controles.addEventListener) controles.addEventListener("end", function() {
+    finGeste();
+    noterVueDepart();
+    majRetour(); // at once: under reduced motion there is no loop to show "Recenter"
+  });
   if (reduit && controles && controles.addEventListener) controles.addEventListener("change", passeReduite);
   // Page closed or sent to the background (phone): a last request, which outlives the page.
   function toutEnvoyer() {
@@ -3973,6 +4485,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
   }
   if (window.addEventListener) window.addEventListener("pagehide", toutEnvoyer);
   document.addEventListener("visibilitychange", function() {
+    if (suivi) suivi.visibilite(document.hidden);
     if (document.hidden) toutEnvoyer();
   });
   // ---- "My groups": the legend's chips, with how many notes each one holds ----
@@ -4163,9 +4676,27 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     listeCherche.hidden = !res.length && !rien;
     champCherche.setAttribute("aria-expanded", res.length ? "true" : "false");
   }
+  // Where the keyboard was before the palette opened: Escape gives it back (focusApresPalette).
+  var avantPalette = null, focusRepos = false;
+  function focusPossible(e) {
+    return !!e && e.isConnected !== false && typeof e.focus === "function" && (!e.checkVisibility || e.checkVisibility());
+  }
+  // The search field focused AT REST (the palette stays closed): where the keyboard lands when
+  // there is nowhere better to give it back to. Typing, ↓ or Enter there opens the palette.
+  function reposerFocus() {
+    if (compact() || !focusPossible(champCherche)) return false;
+    if (document.activeElement !== champCherche) {
+      focusRepos = true;
+      try { champCherche.focus({ preventScroll: true }); } catch (e) { champCherche.focus(); }
+      focusRepos = false;
+    }
+    return document.activeElement === champCherche;
+  }
   function ouvrirPalette() {
     if (!formCherche || !champCherche || compact()) return;
     if (!paletteOuverte()) {
+      var avant = document.activeElement;
+      avantPalette = focusApresPalette(avant, avant === document.body, !!avant && formCherche.contains(avant)) ? avant : null;
       formCherche.classList.add(PALETTE);
       if (scene) scene.classList.add("mem-stage--palette");
       if (BUS && BUS.motion) BUS.motion.play(formCherche, "mem-palette-in");
@@ -4180,7 +4711,15 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     champCherche.value = "";
     champCherche.setCustomValidity("");
     majResultats();
-    if (rendre && champCherche.blur) champCherche.blur();
+    // Escape, or a note chosen: the keyboard goes back to what had it before "/" (a button, a
+    // row of the dock), else it stays on the search field at rest. Never on nothing (<body>): the
+    // next Tab would start again from the top of the page.
+    if (rendre) {
+      var vers = avantPalette;
+      avantPalette = null;
+      if (focusPossible(vers)) { try { vers.focus({ preventScroll: true }); } catch (e) { vers.focus(); } }
+      if (!focusPossible(vers) || document.activeElement !== vers) reposerFocus();
+    } else avantPalette = null;
   }
   if (formCherche && champCherche && listeCherche) {
     champCherche.setAttribute("role", "combobox");
@@ -4213,7 +4752,14 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     });
     formCherche.appendChild(paletteVide);
     formCherche.appendChild(paletteAide);
-    champCherche.addEventListener("focus", ouvrirPalette);
+    champCherche.addEventListener("focus", function() { if (!focusRepos) ouvrirPalette(); });
+    // Focused at rest (reposerFocus): a click, or a key that means "search", opens the palette.
+    champCherche.addEventListener("click", function() { if (!compact() && !paletteOuverte()) ouvrirPalette(); });
+    champCherche.addEventListener("keydown", function(e) {
+      if (compact() || paletteOuverte() || !toucheReveil(e)) return;
+      if (e.key === "/") e.preventDefault();
+      ouvrirPalette();
+    });
     formCherche.addEventListener("focusout", function(e) {
       if (e.relatedTarget && formCherche.contains(e.relatedTarget)) return;
       // Left with something typed and nothing chosen: the pill goes back to rest, empty.
@@ -4364,6 +4910,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
           if (!p) return null;
           return { x: p.x, y: p.y, visible: p.x >= 0 && p.y >= 0 && p.x <= p.free && p.y <= (el.clientHeight || 0) };
         },
+        // The keyboard put on the search field at rest (false on a phone: a field there raises the keys).
+        restFocus: reposerFocus,
         // Opens the search: the command palette on a wide screen, the folded field on a phone.
         search: function() {
           if (!compact()) { ouvrirPalette(); return; }
@@ -4407,11 +4955,12 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (b) { if (mo) mo.countTo(b, donnees.links.length, appNum); else b.textContent = appNum(donnees.links.length); }
     if (wa) wa.textContent = T("stats.notesWord", { n: donnees.nodes.length });
     if (wb) wb.textContent = T("stats.linksWord", { n: donnees.links.length });
-    // The groups' counts must add up to the total: what belongs to no group (the index, an unknown
-    // theme) is said beside it — "406 notes · 867 links · 77 in no group". Nothing when there is none.
+    // The groups' counts must add up to the total: a note of a theme that is none of the groups is
+    // said beside it — "406 notes · 867 links · 77 in no group". Nothing when there is none; the
+    // index is not one of them (notesHorsGroupes).
     var hors = document.getElementById("mem-hors");
     if (hors) {
-      var dehors = notesHorsGroupes(donnees.nodes.length, groupes());
+      var dehors = notesHorsGroupes(donnees.nodes.length, groupes(), donnees.nodes.filter(function(n) { return themeDe(n) === "index"; }).length);
       hors.textContent = dehors ? " · " + appNum(dehors) + " " + T("stats.outside") : "";
       hors.hidden = !dehors;
     }
@@ -4705,6 +5254,12 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     },
     relais: function() {
       return listeRelais;
+    },
+    // Where the camera is and what its owner is doing (checks made from outside the page).
+    camera: function() {
+      if (!camera || !controles || !controles.target) return null;
+      var p = camera.position, c = controles.target;
+      return { position: [p.x, p.y, p.z], target: [c.x, c.y, c.z], etat: suivi ? suivi.etat() : null, depart: vueDepart };
     }
   };
   var panneau = document.getElementById("mem-panneau");
@@ -4715,14 +5270,14 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     if (retirerAstuce) retirerAstuce();
     montrerDiff(avecCorps ? diffId : null);
     if (n && viser && typeof n.x === "number") {
-      if (suivi) suivi.interaction();
       // A hub is looked at from further away than a leaf (distanceVisee). The phone layout keeps
       // the one distance it always had.
       var d = compact() || !camera ? VISEE_DISTANCE : distanceVisee(rayonDe(n), Math.tan((camera.fov || 50) * Math.PI / 360));
       var r = Math.hypot(n.x, n.y, n.z) || 1, k = 1 + d / r;
-      graphe.cameraPosition({ x: n.x * k, y: n.y * k, z: n.z * k }, n, 1200);
-      planifierCamera();
-      if (controles) controles.autoRotate = false;
+      // The camera's owner remembers the view held before the first note opened; closing the note
+      // flies back to it (fermerNote). This aim is the page's doing: it is never saved.
+      if (suivi) suivi.aller({ x: n.x * k, y: n.y * k, z: n.z * k }, n, { retour: true });
+      else graphe.cameraPosition({ x: n.x * k, y: n.y * k, z: n.z * k }, n, 0);
     }
     fetch(URL_NOTE + encodeURIComponent(id), { credentials: "same-origin" }).then(function(r2) {
       if (!r2.ok) { var e = new Error(String(r2.status)); e.mgStatus = r2.status; throw e; }
@@ -4735,12 +5290,29 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       nappeSale = true;
       passeReduite(); // reduced motion: no loop to pick it up (threads, and the shade of the bubble now seen from close)
     }).catch(function(e) {
+      retourNote = false;
       // A 404 here is expected and stays quiet on purpose — the note vanished between the click
       // and the fetch (removed or archived by something else); the graph's own "removed" event
       // drops it on its next SSE message. A confirmed auth failure is the one case that still
       // deserves a visible banner — it would also block every other request.
       if (mgBannerKind(e) === "auth") mgErrorBanner(banner, "auth", T);
+      // ...and the person who tapped a note is told so where they look: the note's sheet opens on
+      // its name with the reason (the connection, or a note that is gone) and a way to try again.
+      // Before, a tap on a note with the server away did nothing at all.
+      // (Guarded: this is the path taken when things already go wrong; it must never add an error.)
+      // Not over the same note already open and readable (a refresh that failed): its text stays.
+      if (n && panneau && !(noteOuverte === id && !panneau.hidden)) { try { remplir(noteEchouee(n, e)); noteOuverte = null; nappeSale = true; } catch (err) { /* the sheet stays as it was */ } }
+      // Nothing opened: the camera does not stay aimed at a note that is not shown.
+      if (suivi && (!panneau || panneau.hidden)) suivi.rentrer();
     });
+  }
+  // The notes read one after the other in the open sheet (phone), and the back button's step.
+  var filNotes = [], retourNote = false;
+  function reculerNote() {
+    filNotes.pop();
+    var id = filNotes[filNotes.length - 1];
+    if (id && parId[id]) { retourNote = true; ouvrir(id, true); }
+    else fermerNote();
   }
   var URL_DIFF = el.getAttribute("data-diff");
   var diffDemande = null;
@@ -4781,11 +5353,11 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
     document.getElementById("mem-p-dossier").textContent = NOM_THEME[themeDe(f)] || T("theme.note");
     document.getElementById("mem-p-titre").textContent = f.label;
     document.getElementById("mem-p-desc").textContent = f.description || "";
-    var jours = Math.floor((Date.now() - f.mtime) / 864e5);
+    var jours = f.failed ? 0 : Math.floor((Date.now() - f.mtime) / 864e5);
     var quand = jours < 1 ? T("common.today") : jours === 1 ? T("common.yesterday") : T("common.daysAgo", { n: jours });
     var nJetons = Math.round(f.tokens);
     var jetons = typeof f.tokens === "number" ? T("panel.tokens", { n: nJetons, show: appNum(nJetons) }) + " · " : "";
-    document.getElementById("mem-p-meta").textContent = T("panel.written", { when: quand }) + " · " + jetons +
+    document.getElementById("mem-p-meta").textContent = f.failed ? T(f.failed === "gone" ? "note.gone" : "note.loadFailed") : T("panel.written", { when: quand }) + " · " + jetons +
       T("panel.outgoingLinks", { n: f.outgoing.length }) + ", " + T("panel.incoming", { n: f.incoming.length });
     var zone = document.getElementById("mem-p-liens");
     zone.textContent = "";
@@ -4835,11 +5407,27 @@ if (typeof module !== "undefined" && module.exports) module.exports = {
       corps.textContent = "";
       corps.hidden = true;
     }
+    var dejaOuvert = !panneau.hidden;
     panneau.hidden = false;
     panneau.scrollTop = 0;
-    if (retour) retour.opened("note", fermerNote);
+    // Phone: the back button walks the notes as they were read (one history entry per link
+    // followed), then closes the sheet. On a computer public/note.js does the same with the address.
+    if (retour) {
+      var haut = filNotes[filNotes.length - 1];
+      if (!dejaOuvert || !filNotes.length) { filNotes = [f.id]; retour.opened("note", fermerNote); }
+      else if (haut !== f.id && !retourNote) {
+        // The sheet's own back arrow (the note read just before): its entry is used up. Else a link: one more.
+        if (filNotes[filNotes.length - 2] === f.id) { filNotes.pop(); retour.unstep("note"); }
+        else {
+          var pas = retour.step("note", reculerNote);
+          if (pas === "push") filNotes.push(f.id);
+          else filNotes[filNotes.length - 1] = f.id;
+        }
+      }
+      retourNote = false;
+    }
     // The reading experience belongs to public/note.js: it gets the note as the server sent it.
-    emettre("note:open", { note: f, theme: themeDe(f), themeName: NOM_THEME[themeDe(f)] || "", showBody: !!avecCorps });
+    emettre("note:open", { note: f, theme: themeDe(f), themeName: NOM_THEME[themeDe(f)] || "", showBody: !!avecCorps && !f.failed, failed: f.failed || "" });
     // After the note area has dressed the page (it may change its width): the scene makes room.
     viserDecalage();
   }

@@ -32,6 +32,7 @@ const hubSpoke = require("./lib/hub-spoke");
 const { createFindTime } = require("./lib/find-time");
 const { createEngineSpeed, cleanDuration } = require("./lib/engine-speed");
 const { readClientSavings, readDailySavings, proxyConfig } = require("./lib/proxy-levers");
+const { isLoopback } = require("./lib/assistant/providers/http");
 
 const PUBLIC = path.join(__dirname, "public");
 // Interface languages shipped (public/i18n/<code>.json); must match lib/view.js SETTINGS.language
@@ -69,6 +70,9 @@ const STATIC = {
   "/vendor/memglow-graph.js": ["vendor/memglow-graph.js", "text/javascript; charset=utf-8"],
   ...Object.fromEntries(I18N_LANGS.map((code) => [`/i18n/${code}.json`, [`i18n/${code}.json`, "application/json; charset=utf-8"]])),
 };
+// Wrong passwords: from the 4th in a short time, the 401 comes later and later, 2 s at most. Counted
+// for everyone together: behind a reverse proxy all requests share one address.
+const WRONG_FREE = 3, WRONG_DELAY_MAX_MS = 2000, WRONG_FORGET_MS = 10000, WRONG_WAITING_MAX = 50;
 const STREAM_MAX = 20;
 const ACTIVITY_MAX_BYTES = 4096;
 const COST_SECTIONS_MAX = 40; // notes whose sections are listed in one /api/cost answer
@@ -87,6 +91,19 @@ function sameSecret(given, expected) {
   const b = crypto.createHash("sha256").update(String(expected)).digest();
   return crypto.timingSafeEqual(a, b);
 }
+
+/** Listens beyond this computer, without a password: anyone who reaches the port could read the notes. */
+const isExposed = (config) => !config.password && config.host != null && !isLoopback(config.host);
+const closedMessage = (config) => [
+  `memglow is running but shows nothing: it listens on ${config.host}, beyond this computer, and has no password.`,
+  "Anyone who reaches this port could read your notes. Do one of these, then restart memglow:",
+  "",
+  "  - set MEMGLOW_PASSWORD (12 characters or more) and sign in as \"memglow\";",
+  "  - or listen on this computer only: HOST=127.0.0.1 (not in Docker: a container must listen on 0.0.0.0);",
+  "  - or, when something else already limits who reaches the port (Docker: -p 127.0.0.1:4747:4747),",
+  "    say so with MEMGLOW_ALLOW_OPEN=1.",
+  "",
+].join("\n");
 
 /** True if `child` is `parent` or inside it (resolved paths). */
 function isInside(child, parent) {
@@ -277,6 +294,18 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
     res.end(text);
   };
 
+  let wrong = 0, wrongAt = 0, wrongWaiting = 0;
+  /**
+   * Milliseconds to hold the answer to a wrong password. Only a refusal ever waits: the password is
+   * checked first, so the right one is served at once whatever others are trying, and nobody can
+   * lock the owner out.
+   */
+  function wrongDelay() {
+    const now = Date.now();
+    wrong = Math.min(20, Math.max(0, wrong - (now - wrongAt) / WRONG_FORGET_MS) + 1);
+    wrongAt = now;
+    return wrong <= WRONG_FREE || wrongWaiting >= WRONG_WAITING_MAX ? 0 : Math.min(WRONG_DELAY_MAX_MS, 200 * 2 ** (wrong - WRONG_FREE - 1));
+  }
   function viewerAllowed(req) {
     if (!config.password) return true;
     const m = /^Basic ([A-Za-z0-9+/=]{1,512})$/.exec(req.headers.authorization || "");
@@ -640,7 +669,14 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
       try { if (!res.headersSent) json(res, 500, { error: "internal error" }); else res.destroy(); } catch { /* socket gone */ }
     }
   });
+  const closed = isExposed(config) && !config.allowOpen;
   function route(req, res) {
+    if (closed) {
+      req.resume();
+      headers(res, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+      res.statusCode = 403;
+      return res.end(closedMessage(config));
+    }
     let url;
     try { url = new URL(req.url, "http://localhost"); }
     catch { return json(res, 400, { error: "bad request-target" }); }
@@ -692,13 +728,16 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
       headers(res, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
       res.statusCode = 403;
       return res.end("memglow: this host name is not allowed. Open http://127.0.0.1:" + config.port +
-        ", set MEMGLOW_PASSWORD to expose memglow, or list the name in MEMGLOW_ALLOWED_HOSTS.");
+        ", or set MEMGLOW_PASSWORD to reach memglow under another name (without a password, MEMGLOW_ALLOWED_HOSTS lists the names to accept).");
     }
 
     const unauthorized = () => {
       headers(res, { "WWW-Authenticate": 'Basic realm="memglow", charset="UTF-8"', "Content-Type": "text/plain" });
       res.statusCode = 401;
-      return res.end("401");
+      const wait = req.headers.authorization ? wrongDelay() : 0; // no password sent: a browser about to ask for it
+      if (!wait) return res.end("401");
+      wrongWaiting++;
+      setTimeout(() => { wrongWaiting--; res.end("401"); }, wait);
     };
 
     // Saving the view (settings, layout, camera): same access rule as the page (password when
@@ -950,7 +989,11 @@ function createServer(config, memory, { counters, views, zones, assistantEnv, fi
         "Cache-Control": "no-store",
         "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
       });
-      return res.end(page());
+      // The page itself (≈33 KB of markup and words) is made at each request: compressed then too.
+      res.setHeader("Vary", "Accept-Encoding");
+      if (!gzipAccepted(req)) return res.end(page());
+      res.setHeader("Content-Encoding", "gzip");
+      return res.end(zlib.gzipSync(page(), { level: 6 }));
     }
     if (p === "/panel") {
       // Warm the three memory-server caches: the page's own first requests then find an answer.
@@ -1073,6 +1116,8 @@ function main(env = process.env) {
   server.on("error", (e) => { console.error(`memglow: cannot listen on ${config.host}:${config.port}: ${e.message}`); process.exit(1); });
   return server.listen(config.port, config.host, () => {
     console.log(`memglow: ${config.memoryDir}`);
+    if (isExposed(config) && !config.allowOpen) return console.error("\n" + closedMessage(config));
+    if (isExposed(config)) console.error(`memglow: WARNING: listening on ${config.host} without a password (MEMGLOW_ALLOW_OPEN): whoever reaches port ${config.port} can read the notes.`);
     console.log(`memglow: open http://${config.host === "0.0.0.0" ? "localhost" : config.host}:${config.port}`);
     if (!config.token) console.log("memglow: MEMGLOW_TOKEN not set — /api/activity is disabled (live assistant activity off)");
     if (config.assistant.enabled) console.log(`memglow: assistant ON (provider ${config.assistant.provider}) — it only proposes; memglow writes what you approve, after a backup`);

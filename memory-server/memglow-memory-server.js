@@ -20,6 +20,7 @@ const path = require("path");
 const { createStore } = require("../lib/store/store");
 const { createTools, SERVER_VERSION, sameFileTwins } = require("./tools");
 const { createRpc, INSTRUCTIONS, INSTRUCTIONS_RW } = require("./rpc");
+const { createScopes } = require("./scoped");
 const { createWriter, ownershipWarning, FSYNC_MODES } = require("./writer");
 const defaultsLib = require("../lib/defaults");
 const { createHttpServer } = require("./http");
@@ -32,6 +33,7 @@ const { createArchiveWorker, archiveSettings } = require("../lib/auto-archive");
 const { ignoredDuplicatesNote } = require("../lib/duplicate-candidates");
 const { usageBoostSettings } = require("../lib/learned-aliases");
 const { archivePenaltySettings } = require("../lib/store/search");
+const { isLoopback } = require("../lib/assistant/providers/http");
 
 const HELP = `memglow memory server ${SERVER_VERSION} (preview)
 
@@ -90,7 +92,12 @@ options:
                   default: none — any request carrying an Origin header is refused, requests
                   without one, as MCP clients send them, are accepted). Env MEMGLOW_MEMORY_ALLOW_ORIGIN
   --token T       require "Authorization: Bearer T" on every HTTP request (GET /healthz excepted).
-                  Env MEMGLOW_MEMORY_TOKEN (preferred: keeps it out of the process list)
+                  Env MEMGLOW_MEMORY_TOKEN (preferred: keeps it out of the process list).
+                  Without one, a warning at start when --listen is not this computer (even --quiet)
+  --tokens-file F more named tokens, as SHA-256 fingerprints in a private JSON file (chmod 600):
+                  full ones (to rotate --token) and limited ones (read only, chosen tools and
+                  folders). Read again when it changes. Env MEMGLOW_MEMORY_TOKENS_FILE.
+                  See memory-server/tokens.js; "node memory-server/tokens.js check F NOTES_DIR" verifies it
   --levers        all-in-one mode: apply the memglow MCP proxy's levers, memory rules and
                   activity reporting in this process (no separate memglow-mcp-proxy needed).
                   Env MEMGLOW_MEMORY_LEVERS=1. Lever switches: MEMGLOW_PROXY_* / memglow.config.json
@@ -114,7 +121,7 @@ function parseArgs(argv, env = process.env) {
   const o = { root: env.MEMGLOW_MEMORY_ROOT || "", project: env.MEMGLOW_MEMORY_PROJECT || "main", listen: "", stdio: false, readOnly: true, pollMs: 3000, watch: true, quiet: false,
     readWrite: /^(1|true|yes|on)$/i.test(String(env.MEMGLOW_MEMORY_READ_WRITE || "")), forceReadOnly: false, fileMode: null, onWrite: env.MEMGLOW_MEMORY_ON_WRITE || "", onWriteDelayMs: 10000,
     overwriteDefault: false, kebabFilenames: /^(1|true|yes|on)$/i.test(String(env.MEMGLOW_MEMORY_KEBAB_FILENAMES || "")), updatePermalinksOnMove: false, fsync: true,
-    allowOrigins: String(env.MEMGLOW_MEMORY_ALLOW_ORIGIN || "").split(",").map((x) => x.trim()).filter(Boolean), token: env.MEMGLOW_MEMORY_TOKEN || "",
+    allowOrigins: String(env.MEMGLOW_MEMORY_ALLOW_ORIGIN || "").split(",").map((x) => x.trim()).filter(Boolean), token: env.MEMGLOW_MEMORY_TOKEN || "", tokensFile: env.MEMGLOW_MEMORY_TOKENS_FILE || "",
     levers: /^(1|true|yes|on)$/i.test(String(env.MEMGLOW_MEMORY_LEVERS || "")), name: "", source: "mcp",
     serveFiles: String(env.MEMGLOW_MEMORY_SERVE_FILES || "").toLowerCase() === "any" ? "any" : "text",
     structuredRead: !/^(0|false|no|off)$/i.test(String(env.MEMGLOW_MEMORY_STRUCTURED_READ || "")),
@@ -160,6 +167,8 @@ function parseArgs(argv, env = process.env) {
     }
     else if (a === "--allow-origin") o.allowOrigins.push(...String(argv[++i] || "").split(",").map((x) => x.trim()).filter(Boolean));
     else if (a === "--token") o.token = argv[++i] || "";
+    else if (a === "--tokens-file") o.tokensFile = argv[++i] || "";
+    else if (a.startsWith("--tokens-file=")) o.tokensFile = a.slice(14);
     else if (a === "--levers") o.levers = true;
     else if (a === "--name") o.name = argv[++i] || "";
     else if (a.startsWith("--name=")) o.name = a.slice(7);
@@ -327,12 +336,12 @@ function createMemoryServer({ root, project = "main", readOnly = true, pollMs = 
     writer.cleanupTemps(cleanupTempsMinAgeMs);
     // 0.7.1: a maintenance change a crash interrupted is completed or undone now — queued in the
     // writer before any request's write, and before the workers start (below).
-    if (journal && journal.pending().length) recovery = journal.recover().catch((e) => { log(`memglow memory server: write-journal recovery failed: ${e.message}`); return []; });
+    if (journal) recovery = journal.recover().catch((e) => { log(`memglow memory server: write-journal recovery failed: ${e.message}`); return []; });
     const twins = sameFileTwins(store.notes());
     const col = store.collisions();
     if (twins.length || col.length) log(`memglow memory server: ${twins.length + col.length} note(s) present under several paths or permalinks (an interrupted move?) — see basic_memory_diagnostics`);
   };
-  tools = createTools({ store, project, readOnly, writer, serveFiles, structuredRead, leanAnswers, log, coreMap, dataDir, indexNote, writeOptions: { overwriteDefault, kebabFilenames, updatePermalinksOnMove }, autoSplit: autoSplitWorker, structure: structureWorker, archive: archiveWorker, searchUsage, archivePenalty });
+  tools = createTools({ store, project, readOnly, writer, serveFiles, structuredRead, leanAnswers, log, coreMap, dataDir, indexNote, writeOptions: { overwriteDefault, kebabFilenames, updatePermalinksOnMove }, autoSplit: autoSplitWorker, structure: structureWorker, archive: archiveWorker, journal, searchUsage, archivePenalty });
   let ready;
   if (!deferStart) {
     store.start();
@@ -355,6 +364,9 @@ function createMemoryServer({ root, project = "main", readOnly = true, pollMs = 
   const startWorker = (w) => { if (closed) return; try { w.start(); } catch { /* inert is the safe default */ } };
   if (!deferStart) ready.then(() => recovery).then(() => { startWorker(autoSplitWorker); startWorker(structureWorker); startWorker(archiveWorker); });
   else ready.then(() => recovery).then(turn).then(() => startWorker(autoSplitWorker)).then(turn).then(() => startWorker(structureWorker)).then(turn).then(() => startWorker(archiveWorker));
+  // Limited tokens (memory-server/tokens.js, scoped.js): their requests never reach the levers.
+  const scoped = createScopes({ store, tools, structuredRead, leanAnswers, indexNote, log });
+  const scopes = { handleAny: (entry, m, ctx) => (isReady ? scoped.handleAny(entry, m, ctx) : ready.then(() => scoped.handleAny(entry, m, ctx))) };
   const rawRpc = createRpc({ tools, instructions: readOnly ? INSTRUCTIONS : INSTRUCTIONS_RW });
   const aio = allInOne ? createAllInOne({ rpc: rawRpc, root, log, store, ...(allInOne === true ? {} : allInOne) }) : null;
   const inner = aio ? aio.rpc : rawRpc;
@@ -365,7 +377,7 @@ function createMemoryServer({ root, project = "main", readOnly = true, pollMs = 
     handleAny: (m, ctx) => (isReady ? inner.handleAny(m, ctx) : ready.then(() => inner.handleAny(m, ctx))),
   } : inner;
   return {
-    store, tools, rpc, rawRpc, aio, writer, journal, recovery: () => recovery, ready, isReady: () => isReady, searchWords: () => wordsState, autoSplit: autoSplitWorker, structure: structureWorker, archive: archiveWorker,
+    store, tools, rpc, rawRpc, scopes, aio, writer, journal, recovery: () => recovery, ready, isReady: () => isReady, searchWords: () => wordsState, autoSplit: autoSplitWorker, structure: structureWorker, archive: archiveWorker,
     close: () => { closed = true; if (warmTimer) { clearImmediate(warmTimer); warmTimer = null; } autoSplitWorker.stop(); structureWorker.stop(); archiveWorker.stop(); if (journal) journal.flush(); store.stop(); if (writer) writer.flushHook(); if (aio) aio.close(); },
   };
 }
@@ -504,8 +516,14 @@ function main(argv = process.argv.slice(2), env = process.env) {
     const m = /^(?:\[?([^\]]*)\]?:)?(\d+)$/.exec(o.listen.trim());
     if (!m) { process.stderr.write(`memglow-memory-server: bad --listen "${o.listen}" (expected HOST:PORT)\n`); return 2; }
     const host = m[1] || "127.0.0.1", port = Number(m[2]);
-    const server = createHttpServer({ rpc: srv.rpc, store: srv.store, log, allowOrigins: o.allowOrigins, token: o.token, readOnly: o.readOnly, fsyncMode: srv.writer ? srv.writer.fsyncMode : null, autoSplit: srv.autoSplit, structure: srv.structure, archive: srv.archive });
+    const server = createHttpServer({ rpc: srv.rpc, store: srv.store, log, allowOrigins: o.allowOrigins, token: o.token, tokensFile: o.tokensFile ? path.resolve(o.tokensFile) : "", scopes: srv.scopes, readOnly: o.readOnly, fsyncMode: srv.writer ? srv.writer.fsyncMode : null, autoSplit: srv.autoSplit, structure: srv.structure, archive: srv.archive, journal: srv.journal });
     server.once("error", (e) => { process.stderr.write(`memglow-memory-server: cannot listen on ${host}:${port}: ${e.message}\n`); srv.close(); process.exit(1); });
+    // Said even with --quiet: whoever reaches the port has every right on the notes.
+    if (!o.token && !o.tokensFile && !isLoopback(host)) {
+      process.stderr.write(["", `memglow memory server: WARNING: listening on ${host}, beyond this computer, WITHOUT a token.`,
+        `Anyone who reaches port ${port} can read ${o.readOnly ? "" : "AND CHANGE "}every note. Set MEMGLOW_MEMORY_TOKEN (for example: openssl rand -hex 32),`,
+        "or listen on 127.0.0.1 only.", "", ""].join("\n"));
+    }
     server.listen(port, host, () => log(`memglow memory server: listening on http://${host}:${server.address().port}/mcp`));
     // Writes in progress — and, with --fsync-mode deferred, their pending fsyncs — finish first
     // (at most --shutdown-timeout, 25 s by default), so a stop never leaves a half-done edit (an interrupted one would leave the

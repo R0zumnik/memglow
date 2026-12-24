@@ -12,10 +12,14 @@ services:
     container_name: memglow
     restart: unless-stopped
     ports:
-      # localhost only; to expose it, set MEMGLOW_PASSWORD and put it behind HTTPS
+      # this computer only; to expose it, set MEMGLOW_PASSWORD below and put it behind HTTPS
       - "127.0.0.1:4747:4747"
     environment:
       - MEMGLOW_TOKEN=${MEMGLOW_TOKEN:-}
+      # memglow shows nothing when it could be reached from outside without a password. Here the port
+      # is published on 127.0.0.1 only, so this line says it is fine. To publish it wider, remove it
+      # and set the password instead (12 characters or more; user "memglow"):
+      - MEMGLOW_ALLOW_OPEN=1
       # - MEMGLOW_PASSWORD=choose-a-long-password
       # First run: the page asks which AI tools you use and sets up the optional assistant
       # (README → Docker → First run). A variable set here wins over the page:

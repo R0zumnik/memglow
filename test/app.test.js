@@ -238,9 +238,9 @@ test("forces: lib/view.js accepts the same bounds the page's sliders declare", (
 test("sub-theme names: a floor on their on-screen height, bigger for a bigger group", () => {
   assert.strictEqual(M.pxNomRelais(0), 0, "a group of one or two notes: no floor, its name shows close up only");
   assert.strictEqual(M.pxNomRelais(2), 0);
-  assert.ok(M.pxNomRelais(3) > 11 && M.pxNomRelais(3) < 12);
+  assert.ok(M.pxNomRelais(3) > 15 && M.pxNomRelais(3) < 16);
   assert.ok(M.pxNomRelais(25) > M.pxNomRelais(4));
-  assert.strictEqual(M.pxNomRelais(5000), 16);
+  assert.strictEqual(M.pxNomRelais(5000), 20);
   // Close up: unchanged. From afar: exactly the world height that makes minPx pixels.
   assert.strictEqual(M.hauteurNom(4.4, 12, 50, 0.4, 600), 4.4);
   const h = M.hauteurNom(4.4, 12, 2000, 0.4, 600);
@@ -273,7 +273,9 @@ test("first-visit framing: centre, a sphere holding 95 % of the notes, distance 
   assert.ok(c.rayon < 80, "the straggler does not set the radius");
   assert.ok(Math.abs(c.distance - c.rayon / Math.tan(25 * Math.PI / 180) * 1.08) < 1e-9, "wide stage: the height decides");
   // A portrait phone (aspect 0.5): the width decides, so the camera stands twice as far.
-  assert.ok(Math.abs(M.cadrage(pts, 50, 0.5).distance / c.distance - 2) < 1e-9);
+  // ...and a little further still: upright, the names of the outer groups stick out sideways.
+  assert.ok(Math.abs(M.cadrage(pts, 50, 0.5).distance / c.distance - 2 * M.CADRAGE_AIR_DEBOUT / 1.08) < 1e-9);
+  assert.ok(M.CADRAGE_AIR_DEBOUT > 1.08 && M.CADRAGE_AIR_DEBOUT <= 1.3);
   assert.ok(M.cadrage([{ x: 1, y: 2, z: 3 }], 50, 1).distance > 0, "a single note still frames");
 });
 
@@ -444,7 +446,7 @@ test("seen from close, a big bubble keeps its theme's colour instead of burning 
 
 test("the name of a note an assistant touches keeps a readable height on screen", () => {
   assert.strictEqual(M.NOM_CIBLE_H, 5.8, "world height: as it was, so a close view is unchanged");
-  assert.ok(M.NOM_CIBLE_PX >= 13 && M.NOM_CIBLE_PX <= 16);
+  assert.ok(M.NOM_CIBLE_PX >= 22 && M.NOM_CIBLE_PX <= 30, "the one name of the moment: 15 to 21 px type");
   const tan = Math.tan(25 * Math.PI / 180), H = 576, px = (h, d) => h * (H / 2) / (d * tan);
   assert.ok(px(5.8, 1232) < 3.1, "it was 3 px tall at the opening view");
   assert.ok(close(px(M.hauteurNom(M.NOM_CIBLE_H, M.NOM_CIBLE_PX, 1232, tan, H), 1232), M.NOM_CIBLE_PX, 1e-6), "now at its floor");
@@ -476,11 +478,18 @@ test("a note open: the threads that do not touch it step back, its own stand out
   assert.ok(Math.abs(M.filNoteOuverte(0.3, "a", false) - 0.105) < 1e-9, "a thread elsewhere keeps about a third of its ink");
   assert.strictEqual(M.filNoteOuverte(0.07, "a", true), 0.4, "a thread of the open note is drawn clearly");
   assert.strictEqual(M.filNoteOuverte(0.6, "a", true), 0.6, "and never dimmed");
-  assert.strictEqual(M.filNoteOuverte(0, "a", true), 0, "links at rest hidden, or a masked theme: still hidden");
+  assert.strictEqual(M.filNoteOuverte(0, "a", true), 0.4, "links hidden at rest (the default): the open note still shows where one can go");
+  assert.strictEqual(M.filNoteOuverte(0, "a", false), 0, "and the others stay hidden");
+  assert.strictEqual(M.filNoteOuverte(0, null, true), 0, "no note open: rest");
   assert.ok(M.filNoteOuverte(0.07, "a", true) > 3 * M.filNoteOuverte(0.3, "a", false), "the open note's threads outweigh the strongest resting thread elsewhere");
   // Wiring: the shared threads object reads it, and both ends of a note's life mark the threads dirty.
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
   assert.match(src, /filNoteOuverte\(l\.__nappe, noteOuverte, a\.id === noteOuverte \|\| b\.id === noteOuverte\)/);
+  // The default: nothing drawn at rest where no choice was saved; a thread of a hidden group, or
+  // one a signal already draws, never reaches the two functions above.
+  assert.match(src, /var LIENS_DEFAUT = "masques";\s*var modeLiens = lireReglage\("liens", LIENS_DEFAUT\);/);
+  assert.match(src, /masques: \{ intra: 0, inter: 0, relais: 0 \}/);
+  assert.match(src, /if \(l\.__repos === -1 \|\| !l\.__lineObj \|\| !l\.__lineObj\.parent\) return 0;\s*var a = noeudDe\(l\.source\), b = noeudDe\(l\.target\);\s*if \(!a \|\| !b \|\| !visible\(themeDe\(a\)\) \|\| !visible\(themeDe\(b\)\)\) return 0;/);
   assert.match(src, /noteOuverte = id;\s*nappeSale = true;\s*passeReduite\(\);/, "and under reduced motion a still pass draws it");
   assert.match(src, /noteOuverte = null;\s*nappeSale = true;\s*passeReduite\(\);/);
 });
@@ -662,10 +671,13 @@ test("calm graph: a resting thread wears its theme, a thread across themes waits
   assert.strictEqual(M.ecrireNappe(pos, col, liens, bouts, (l) => l.al, 0.5, 0.6, 0.7, (l) => l.t), 2);
   assert.deepStrictEqual(Array.from(col.slice(0, 3)).map((x) => +x.toFixed(2)), [0.1, 0.2, 0.3], "tinted");
   assert.deepStrictEqual(Array.from(col.slice(8, 11)).map((x) => +x.toFixed(2)), [0.5, 0.6, 0.7], "no tint: the shared colour");
-  // filSurvol: a glance — raised, never dimmed, never shown when hidden.
+  // filSurvol: a glance — raised, never dimmed; shown for the hovered note even when the threads
+  // are hidden at rest, and only for it.
   assert.strictEqual(M.filSurvol(0.006, true), 0.4);
   assert.strictEqual(M.filSurvol(0.07, false), 0.07);
-  assert.strictEqual(M.filSurvol(0, true), 0);
+  assert.strictEqual(M.filSurvol(0, true), 0.4, "hidden at rest: hovering a note shows its threads");
+  assert.strictEqual(M.filSurvol(0, false), 0, "and nobody else's");
+  assert.strictEqual(M.filSurvol(undefined, true), 0.4);
   const src = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "app.js"), "utf8");
   const m = /discrets: \{ intra: ([\d.e-]+), inter: ([\d.e-]+), relais: ([\d.e-]+) \}/.exec(src);
   assert.ok(m, "the subtle preset");
@@ -674,4 +686,101 @@ test("calm graph: a resting thread wears its theme, a thread across themes waits
   assert.ok(M.filNoteOuverte(+m[2], "a", true) === 0.4, "the open note's cross-theme threads are drawn clearly");
   assert.match(src, /else if \(nappe\) fils = Math\.max\(LIENS_PART_CLAIR, densiteLiens\(nappeNb, rayonPx\)\);/, "Light thins with the density too, with a higher floor");
   assert.match(src, /GRIS_LIEN\.b, teinteFil\);/);
+});
+
+test("the keyboard after the palette: back to what had it before, never to nothing", () => {
+  const btn = {}, field = {};
+  assert.strictEqual(M.focusApresPalette(btn, false, false), true, "a button had the focus before /: it gets it back");
+  assert.strictEqual(M.focusApresPalette({}, true, false), false, "nothing had it (<body>): the search field at rest instead");
+  assert.strictEqual(M.focusApresPalette(field, false, true), false, "the palette's own field is not 'before'");
+  assert.strictEqual(M.focusApresPalette(null, false, false), false);
+  // With the field focused at rest, the keys that mean "search" open the palette; the others do not.
+  for (const key of ["a", "é", "/", "1", " ", "ArrowDown", "ArrowUp", "Enter", "Backspace"]) assert.strictEqual(M.toucheReveil({ key }), true, key);
+  for (const key of ["Tab", "Escape", "Shift", "Control", "Meta", "F5", "ArrowLeft", ""]) assert.strictEqual(M.toucheReveil({ key }), false, key);
+  assert.strictEqual(M.toucheReveil({ key: "r", ctrlKey: true }), false, "a browser shortcut stays one");
+  assert.strictEqual(M.toucheReveil({ key: "l", metaKey: true }), false);
+  assert.strictEqual(M.toucheReveil(null), false);
+  // Wiring: Escape and Enter give the focus back; the field at rest does not reopen the palette; the note page can ask for it.
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.doesNotMatch(src, /if \(rendre && champCherche\.blur\) champCherche\.blur\(\);/, "the palette no longer drops the focus on <body>");
+  assert.match(src, /if \(!focusPossible\(vers\) \|\| document\.activeElement !== vers\) reposerFocus\(\);/);
+  assert.match(src, /champCherche\.addEventListener\("focus", function\(\) \{ if \(!focusRepos\) ouvrirPalette\(\); \}\);/);
+  assert.match(src, /restFocus: reposerFocus,/);
+  const note = require("node:fs").readFileSync(require("node:path").join(__dirname, "..", "public", "note.js"), "utf8");
+  assert.match(note, /if \(!a \|\| a === document\.body \|\| card\.contains\(a\)\) \{\s*if \(!\(mg\.stage && mg\.stage\.restFocus && mg\.stage\.restFocus\(\)\)\)/, "a note closed whose origin is gone: the same fallback");
+});
+
+test("names on the scene: readable or not drawn, and one name for a burst", () => {
+  // A sprite's letters are about 0.6 of its height: every floor gives type of 9 px or more.
+  assert.ok(M.NOM_RELAIS_PX_MIN * 0.6 >= 9 && M.NOM_RELAIS_PX_MAX <= 22);
+  assert.ok(M.NOM_LISIBLE_PX * 0.6 >= 8 && M.NOM_LISIBLE_PX <= M.NOM_RELAIS_PX_MIN);
+  assert.strictEqual(M.nomLisible(3), false, "a dash is not a name");
+  assert.strictEqual(M.nomLisible(M.NOM_LISIBLE_PX), true);
+  assert.strictEqual(M.nomLisible(NaN), false);
+  // pxNom is the inverse of hauteurNom.
+  const tan = Math.tan(25 * Math.PI / 180);
+  assert.ok(Math.abs(M.pxNom(M.hauteurNom(4.4, 15, 2000, tan, 844), 2000, tan, 844) - 15) < 1e-9);
+  assert.strictEqual(M.pxNom(4.4, 0, tan, 844), 0);
+  // A small group's name (no floor) seen from afar is below the readable size: dropped.
+  assert.strictEqual(M.nomLisible(M.pxNom(M.hauteurNom(4.4, M.pxNomRelais(2), 1500, tan, 844), 1500, tan, 844)), false);
+  assert.strictEqual(M.nomLisible(M.pxNom(M.hauteurNom(4.4, M.pxNomRelais(3), 1500, tan, 844), 1500, tan, 844)), true);
+  // One name for the notes touched together: the latest; the others are counted.
+  assert.strictEqual(M.cibleNommee([]), null);
+  assert.strictEqual(M.cibleNommee(null), null);
+  assert.deepStrictEqual(M.cibleNommee([{ id: "a", t: 5 }]), { id: "a", autres: 0 });
+  assert.deepStrictEqual(M.cibleNommee([{ id: "a", t: 5 }, { id: "c", t: 9 }, { id: "b", t: 7 }]), { id: "c", autres: 2 });
+  assert.deepStrictEqual(M.cibleNommee([{ id: "a", t: 5 }, { id: "b", t: 5 }]), { id: "b", autres: 1 }, "a tie goes to the later entry");
+  // On the page: only the named note's name shows, the count sits with it, and the other names step aside.
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.match(src, /o\.nom\.visible = vu && !!nommee && nommee\.id === n\.id/);
+  assert.match(src, /majResume\(nommee\.autres\)/);
+  assert.match(src, /if \(nomLisible\(px\)\) b = \{/);
+  assert.match(src, /if \(cibleVue\) \{/);
+  // The name sits above its note, and under it where "above" is the top band (counters, groups, veil).
+  assert.strictEqual(M.nomSousLaNote(400, false), false);
+  assert.strictEqual(M.nomSousLaNote(120, false), true);
+  assert.strictEqual(M.nomSousLaNote(180, true), false, "the phone's band is shorter");
+  assert.strictEqual(M.nomSousLaNote(100, true), true);
+  assert.strictEqual(M.nomSousLaNote(-40, false), true, "off the top of the stage: under the note too");
+  assert.ok(src.includes("if (pointNom.z < 1 && nomSousLaNote((1 - pointNom.y) * hVue / 2, compact())) sens = -1;"));
+  assert.ok(src.includes("o.nom.position.set(n.x, n.y + sens * dyN, n.z);"));
+});
+
+test("one saved view for every device: a framing from another shape of screen is taken again here, a chosen view is not", () => {
+  const pts = [];
+  for (let i = 0; i < 200; i++) pts.push({ x: 400 * Math.cos(i), y: 400 * Math.sin(i * 1.7), z: 300 * Math.sin(i * 0.3) });
+  const desk = M.cadrage(pts, 50, 1092 / 844), phone = M.cadrage(pts, 50, 390 / 638);
+  const view = (e, k, dx) => ({ position: [e.centre[0] + (dx || 0), e.centre[1], e.centre[2] + e.distance * (k || 1)], target: [e.centre[0] + (dx || 0), e.centre[1], e.centre[2]] });
+  // Framed on the computer, opened on the phone: both sides were cut off.
+  assert.strictEqual(M.vueACadrer(view(desk), phone, false), true);
+  // Framed on the phone, opened on the computer: the memory came back small.
+  assert.strictEqual(M.vueACadrer(view(phone), desk, false), true);
+  // The same screen, or near enough: left alone.
+  assert.strictEqual(M.vueACadrer(view(desk), desk, false), false);
+  assert.strictEqual(M.vueACadrer(view(desk, 1.2), desk, false), false);
+  assert.strictEqual(M.vueACadrer(view(desk, 0.97), desk, false), false);
+  // A view this device set itself is the person's own, whatever it shows.
+  assert.strictEqual(M.vueACadrer(view(desk), phone, true), false);
+  // A view that looks at a corner was chosen: never taken again.
+  assert.strictEqual(M.vueACadrer(view(desk, 1, desk.rayon), phone, false), false);
+  // Nothing known: nothing done.
+  assert.strictEqual(M.vueACadrer(null, phone, false), false);
+  assert.strictEqual(M.vueACadrer(view(desk), null, false), false);
+  assert.strictEqual(M.vueACadrer({ position: [0, 0, NaN], target: [0, 0, 0] }, phone, false), false);
+  assert.strictEqual(M.vueACadrer({ position: [0, 0, 1] }, phone, false), false);
+  // memeVue: the view this device noted, give or take the rounding of a save.
+  const v = view(desk);
+  assert.strictEqual(M.memeVue(v, { position: v.position.map((x) => Math.round(x * 100) / 100), target: v.target.slice() }), true);
+  assert.strictEqual(M.memeVue(v, view(desk, 1.01)), false);
+  assert.strictEqual(M.memeVue(v, null), false);
+  assert.strictEqual(M.memeVue({ position: [1, 2, 3] }, v), false);
+  // On the page: framed for this screen and NOT saved (the other device keeps its view); and a
+  // fresh layout is framed again every few seconds until it rests, only while nobody moved it.
+  const src = require("fs").readFileSync(require("path").join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.ok(src.includes("if (vueACadrer(c, vueEnsemble(), memeVue(c, notee))) {\n        cadragePrive = true;\n        cadrer(0);"));
+  assert.ok(src.includes("if (cadragePrive) cadragePrive = false;\n      else noterVueDepart();"));
+  assert.ok(src.includes("ecrireLocal(CLE_VUE_NOTEE, JSON.stringify(v));"));
+  assert.ok(src.includes("else if (cadrageAuto && performance.now() - (cadrageHorloge || debutLayout) > (cadrageHorloge ? CADRAGE_SUITE_MS : CADRAGE_MS)) {\n        cadrageHorloge = performance.now();\n        cadrer(900);"));
+  assert.ok(src.includes("controles.addEventListener(\"start\", function() {\n    cadrageAuto = false;"), "a gesture ends the automatic framing");
+  assert.ok(src.includes("if (cadrageAuto || apresReorganiser) {\n      cadrageAuto = false;\n      apresReorganiser = false;\n      cadrer(900);"), "the last framing is taken when the layout rests");
 });

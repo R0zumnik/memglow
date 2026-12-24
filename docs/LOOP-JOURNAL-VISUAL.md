@@ -104,7 +104,7 @@ ring on the inner chip, which the script does not see.
 - **Subjective**: readability 2 → 3.5 (about thirty cluster names can be read at the opening zoom:
   Housing, Heating climate, Mac, Xy tickets…); hierarchy 3 → 3.5 (group names now sit above the
   dots as a second level). Still weak: a name over a dense hub ("Mac") is washed out by the glow,
-  and one-note groups ("Raz", "Second") add noise.
+  and one-note groups ("Abc", "Extra") add noise.
 - **Lesson**: the labels existed all along — the fault was a world-space size on a view that opens
   zoomed out. Check what size a thing is *on screen* at the default camera before adding anything
   new; a screen-space floor fixed it with zero extra geometry.
@@ -525,7 +525,7 @@ readability 2 → 4. **Panel on a phone**: hierarchy 4 → 4.5.
 3. **Sub-theme name ink on Light**, darker (3.4:1 today) — now that the colour reaches the screen
    as painted, the reverted 2.7 would do what its arithmetic says. What differs: the pipeline.
 4. **A landmark note named like its sub-theme** ("Orchard building project…" under "Rental
-   building purchase") should yield to it; hubs could also be chosen per theme, not globally.
+   building project") should yield to it; hubs could also be chosen per theme, not globally.
 5. **Zoomed far out** the minimum bubble size plus the glow make one white blob: scale the floor
    or the glow down with distance.
 6. **"Who worked when" lane labels** (panel, desktop): give the label gutter the width of the
@@ -626,7 +626,7 @@ wide, no colour, one name.
 - **Attempt 1 — yield to the note's *own* sub-theme — no effect**: the screenshot still showed
   both pairs. The data said why: these hubs are not filed under the sub-theme that carries their
   name ("Xy tickets hub" is tech/project, "Orchard building project 2026" is home/housing). Only
-  "Owner profile" under "the owner" matched.
+  "Owner profile" under "Owner" matched.
 - **Attempt 2 — kept; what differs**: the landmark yields to *any* sub-theme name that is
   showing and that its own name starts with (`nomRedondant`, pure, tested: case, accents and
   punctuation aside, at a word boundary — "Machine learning" does not yield to "Mac"). It comes
@@ -1078,7 +1078,7 @@ Fifth run, and the first that owns **both** the desktop and the phone: one branc
 (`feat/viewer5-loop`, from `release/0.7.5`), one stack of commits, every change measured on the
 desktop states of this journal *and* on the phone rubric of `LOOP-JOURNAL-MOBILE.md` (its Round 5
 has the phone side). Same knowledge-base copy (543 notes, 874 links). Candidates: round 4's next
-ideas. Screenshots and data: `<scratch>/tmp/design/viewer5-loop/` (`base`,
+ideas. Screenshots and data: `~/.claude/jobs/02575a2b/tmp/design/viewer5-loop/` (`base`,
 `r1-threads` … `r9-target`, `final`, `final2`).
 
 ## Method this round
@@ -1300,7 +1300,7 @@ UX designer** — the whole journey, not the list of next ideas — and adds one
 do?", judged on the first screen of each landing state with no scroll and no gesture.
 Knowledge-base copy: `~/.memglow/eval/kb-2026-12-07` (573 files; the viewer draws the same 543
 notes and 874 links as before). Screenshots and data:
-`<scratch>/tmp/design/viewer6-loop/` (`base`, `final`). The phone side is in
+`~/.claude/jobs/02575a2b/tmp/design/viewer6-loop/` (`base`, `final`). The phone side is in
 `LOOP-JOURNAL-MOBILE.md`, Round 6.
 
 ## Round 0 — the journey, looked at fresh

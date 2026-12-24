@@ -6,7 +6,7 @@ Area **phone** of `docs/DESIGN-DIRECTION.md` (§ 9): `public/phone.js`, `public/
 
 ## Instrument
 
-`<scratch>/tmp/design/ux-phone/` — `serve.sh` (port 4884, served straight from this
+`~/.claude/jobs/02575a2b/tmp/design/ux-phone/` — `serve.sh` (port 4884, served straight from this
 worktree, its own copy of the 543-note knowledge base, stopped by PID), `ph.js` (one page load,
 the phone walked with real touches: `page.touchscreen.tap` and CDP `Input.dispatchTouchEvent`).
 Devices: iPhone 13 (390 × 844, touch), a 360 × 740 Android, the iPhone in landscape, paper,

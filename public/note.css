@@ -134,6 +134,9 @@
 .note-body > :last-child { margin-bottom: 0; }
 .note-body p { margin: 0 0 1.05em; text-wrap: pretty; }
 .note-none { color: var(--mg-ink-3); font-style: italic; }
+/* The note could not be loaded: said plainly, in the ink of a sentence to read, with its button. */
+.note-none--failed { color: var(--mg-ink-2); font-style: normal; }
+.note-retry { margin-top: var(--mg-s-3); min-height: 44px; }
 .note-body strong { font-weight: 700; }
 .note-body del { color: var(--mg-ink-3); }
 .note-h { margin: 2em 0 .55em; color: var(--mg-ink); font-family: var(--mg-f-display); font-weight: 700; letter-spacing: var(--mg-track-display); line-height: 1.25; text-wrap: balance; scroll-margin-top: calc(var(--note-bar-h) + var(--mg-s-3)); outline: none; }

@@ -28,6 +28,7 @@
  */
 const http = require("http");
 const crypto = require("crypto");
+const { createTokens } = require("./tokens");
 const { SUPPORTED_VERSIONS } = require("./rpc");
 const weeklyReport = require("../lib/weekly-report");
 
@@ -50,11 +51,6 @@ function dropSoon(req) {
   try { req.socket.end(); } catch { /* ignore */ }
   const t = setTimeout(() => { try { req.destroy(); } catch { /* ignore */ } }, 1000);
   if (t.unref) t.unref();
-}
-
-function sameToken(a, b) {
-  const x = Buffer.from(String(a)), y = Buffer.from(String(b));
-  return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
 // Per-connection keys for stateless (MCP 2026-07-28) requests: one TCP connection, one key.
@@ -104,9 +100,10 @@ function sessionKeyFor(req, sid, payload, propose, hdrSid) {
   return connKey(req.socket);
 }
 
-function createHttpServer({ rpc, store, path: mcpPath = "/mcp", log = () => {}, allowOrigins = [], token = "", readOnly = true, fsyncMode = null, autoSplit = null, structure = null, archive = null }) {
+function createHttpServer({ rpc, store, path: mcpPath = "/mcp", log = () => {}, allowOrigins = [], token = "", tokensFile = "", scopes = null, readOnly = true, fsyncMode = null, autoSplit = null, structure = null, archive = null, journal = null }) {
   const origins = new Set((allowOrigins || []).map((o) => String(o).trim().replace(/\/+$/, "").toLowerCase()).filter(Boolean));
   const sessions = new Map(); // id → { version, lastSeen }
+  const access = createTokens({ token, file: scopes ? tokensFile : "", log });
 
   function send(res, status, body, headers = {}, sse = false) {
     if (body === undefined || body === null) {
@@ -181,6 +178,10 @@ function createHttpServer({ rpc, store, path: mcpPath = "/mcp", log = () => {}, 
       },
     };
   }
+  function journalKept() {
+    const k = journal && typeof journal.kept === "function" ? journal.kept() : {};
+    return { waiting: k.waiting || 0, resolved: k.resolved || 0, unreadable: k.unreadable || 0, trash: k.trash || 0 };
+  }
   function maintenanceStatus() {
     const as = autoSplit && autoSplit.status ? autoSplit.status() : { enabled: false, provider: "", model: "", keySet: false, thresholdTokens: 0, pendingCount: 0, lastScanAt: null, nextScanAt: null, lastError: null };
     const st = structure && structure.status ? structure.status() : { enabled: false, ai: { enabled: false, provider: "", model: "" }, issues: { total: 0, fixable: 0, needsReview: 0, byRule: {} }, issueList: [], lastScanAt: null, nextScanAt: null, lastError: null };
@@ -197,6 +198,9 @@ function createHttpServer({ rpc, store, path: mcpPath = "/mcp", log = () => {}, 
       duplicates: { ...du, reported: (du.reported || []).map((r) => ({ ...r, t: iso(r.t) })), lastScanAt: iso(du.lastScanAt), nextScanAt: iso(du.nextScanAt), lastError: null, recent: [] },
       // 0.5.8: additive only — every existing field/key above is unchanged (backward compatible).
       weekly: weeklyStatus(),
+      // 0.7.13: what the write journal keeps and never removes by itself (counts only): changes not
+      // settled yet, changes taken back (.resolved), damaged files (.unreadable), folders in .trash.
+      journal: journalKept(),
     };
   }
 
@@ -225,18 +229,19 @@ function createHttpServer({ rpc, store, path: mcpPath = "/mcp", log = () => {}, 
     // Bearer token every other request already needs. No token configured at all → nothing to
     // gate, the full answer is shown either way (matches lib/setup.js memoryServerStatus()'s own
     // shape, which reads exactly these fields).
-    const authed = !token || (() => {
-      const m = /^Bearer\s+(.+)$/i.exec(String(req.headers.authorization || ""));
-      return !!m && sameToken(m[1].trim(), token);
-    })();
+    const who = access.required ? access.match(req.headers.authorization) : null; // memory-server/tokens.js
+    const authed = !access.required || !!who;
+    const limited = who && !who.full ? who : null;
     if (p === "/healthz" && req.method === "GET") {
       const s = store ? store.stats() : {};
       const base = { ok: true, version: rpc.serverInfo.version, notes: s.notes };
+      // A limited token must not follow the size of the memory: the count moves with every hidden note.
+      if (limited) return send(res, 200, { ok: base.ok, version: base.version });
       if (!authed) return send(res, 200, base);
       return send(res, 200, {
         ...base, name: rpc.serverInfo.name,
         indexVersion: s.version, lastScanAt: s.lastScanAt ? new Date(s.lastScanAt).toISOString() : null,
-        readOnly: !!readOnly, tokenRequired: !!token,
+        readOnly: !!readOnly, tokenRequired: access.required,
         ...(fsyncMode ? { fsyncMode } : {}),
       });
     }
@@ -247,15 +252,16 @@ function createHttpServer({ rpc, store, path: mcpPath = "/mcp", log = () => {}, 
     // (lib/setup.js's own memoryMaintenanceStatus(), same shape as the memoryServerStatus() /
     // healthz pattern) and anyone else that wants it — same auth as every other request here,
     // never the API key itself (only "keySet": true/false).
-    if (p === "/api/maintenance" && req.method === "GET") return send(res, 200, maintenanceStatus());
-    if (p === "/api/maintenance/events" && req.method === "GET") return send(res, 200, maintenanceEvents());
+    if (who) access.note(who, `${req.headers["user-agent"] || "no user agent"} (${(req.socket && req.socket.remoteAddress) || "?"})`);
+    if (!limited && p === "/api/maintenance" && req.method === "GET") return send(res, 200, maintenanceStatus());
+    if (!limited && p === "/api/maintenance/events" && req.method === "GET") return send(res, 200, maintenanceEvents());
     if (p !== mcpPath && !(p === "/" && mcpPath === "/")) {
       return send(res, 404, { jsonrpc: "2.0", id: null, error: { code: -32000, message: `Not found: ${url.pathname} (the MCP endpoint is ${mcpPath})` } });
     }
     if (req.method === "GET") return send(res, 405, { jsonrpc: "2.0", id: null, error: { code: -32000, message: "Method not allowed: this server does not open server-to-client streams" } }, { allow: "POST, DELETE" });
     if (req.method === "DELETE") {
       const sid = req.headers["mcp-session-id"];
-      if (sid) sessions.delete(String(sid));
+      if (sid && !limited) sessions.delete(String(sid));
       return send(res, 200, null);
     }
     if (req.method === "OPTIONS") return send(res, 204, null, { allow: "POST, DELETE, GET" });
@@ -316,7 +322,7 @@ function createHttpServer({ rpc, store, path: mcpPath = "/mcp", log = () => {}, 
         },
       };
       let out;
-      try { out = rpc.handleAny(payload, ctx); }
+      try { out = limited ? scopes.handleAny(limited, payload, ctx) : rpc.handleAny(payload, ctx); }
       catch (e) { out = { jsonrpc: "2.0", id: null, error: { code: -32603, message: "Internal error: " + (e && e.message) } }; }
       const finish = (o) => {
         const headers = newSession ? { "mcp-session-id": newSession } : {};

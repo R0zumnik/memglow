@@ -502,7 +502,7 @@ Options: `--questions q01,q09`, `--seed`, `--budget-run` (per run, default 0.30 
 **Question.** What does the engine itself cost — tokens returned per call, latency, start-up,
 memory — and what do the `core-perf` changes buy? No model call: the real server process, started
 like production (`--levers --poll-ms 15000 --read-write --fsync-mode deferred`, the production lever
-switches), over HTTP with MCP 2026-07-28 stateless requests, on the production hardware (Synology,
+switches), over HTTP with MCP 2026-07-28 stateless requests, on the production hardware (a small NAS,
 Celeron J3355, 2 cores, btrfs). "0.6.3" is the tag, "core-perf" the branch with the default
 settings, "`--lean-answers`" the same with the new opt-in flag. Both columns of a table were
 measured back to back on a quiet machine (load average ≈ 1); medians of 3 (real copy) or 2

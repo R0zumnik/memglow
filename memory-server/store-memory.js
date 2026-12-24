@@ -17,8 +17,8 @@
  * also skips `#recycle`, `#snapshot` and `__pycache__` folders, which lib/memory.js lists.
  *
  * Incremental: per-note metadata is cached on the (immutable) store note object, so a write
- * re-derives one note, and the graph (nodes + links) is rebuilt only when the store's version
- * changes — no file is read for it.
+ * re-derives one note, and the graph (nodes + links) is made again only when the store's version
+ * changes — no file is read for it, and after an edit the last graph is patched, not rebuilt.
  */
 const path = require("path");
 const crypto = require("crypto");
@@ -43,7 +43,7 @@ function walkOrderSegs(x, y) {
   return x.length - y.length;
 }
 
-function createStoreMemory({ store, memoryDir, config }) {
+function createStoreMemory({ store, memoryDir, config, incremental = true }) { // false (tests): always rebuild
   const root = path.resolve(store.root);
   const dir = path.resolve(memoryDir);
   if (dir !== root && !dir.startsWith(root + path.sep)) return null; // not inside the store's root
@@ -115,47 +115,41 @@ function createStoreMemory({ store, memoryDir, config }) {
     return m.fingerprint;
   }
 
-  function data() {
-    const v = store.version();
-    if (built && builtVersion === v) return built;
-    const picked = [];
-    for (const n of store.notes().concat(skippedNotes())) {
-      if (store.isSymlink && store.isSymlink(n.rel)) continue;
-      // core-perf: what only depends on the note's path is worked out once per note version.
-      let p = PICK.get(n);
-      if (p === undefined) {
-        p = null;
-        if ((!prefix || n.rel.startsWith(prefix)) && n.rel.endsWith(".md")) {
-          const rel = n.rel.slice(prefix.length);
-          const slug = path.posix.basename(rel, ".md");
-          if (memoryLib.SLUG_RE.test(slug)) p = { n, rel, slug, segs: rel.split("/") };
-        }
-        PICK.set(n, p);
+  /** → the note's place in the walk when it is listed by its path, else null. */
+  function pick(n) {
+    // core-perf: what only depends on the note's path is worked out once per note version.
+    let p = PICK.get(n);
+    if (p === undefined) {
+      p = null;
+      if ((!prefix || n.rel.startsWith(prefix)) && n.rel.endsWith(".md")) {
+        const rel = n.rel.slice(prefix.length);
+        const slug = path.posix.basename(rel, ".md");
+        if (memoryLib.SLUG_RE.test(slug)) p = { n, rel, slug, segs: rel.split("/") };
       }
-      if (p) picked.push(p);
+      PICK.set(n, p);
     }
-    picked.sort((a, b) => walkOrderSegs(a.segs, b.segs));
-    const state = new Map(); // id → { rel, note (public shape), n }
-    const nextPrev = new Map();
-    for (const { n, rel, slug } of picked) {
-      if (state.has(slug)) continue;
-      const m = metaOf(n, rel);
-      const before = prevById.get(slug);
-      // A body unchanged since the last graph (same file): keep the date of the last body change.
-      // The same note object as last time: nothing changed. Else compare the bodies' fingerprints
-      // (computed now, for these two versions only).
-      let mtime = n.mtimeMs;
-      if (before && before.rel === rel) {
-        if (before.n === n) mtime = before.mtime;
-        else { const fp = fingerprintOf(before.n, rel); if (fp && fp === fingerprintOf(n, rel)) mtime = before.mtime; }
-      }
-      state.set(slug, { rel, n, m, mtime });
-      nextPrev.set(slug, { rel, n, mtime });
+    return p;
+  }
+
+  /** One note of the graph, and its date: the time of the last BODY change. */
+  function entryOf(n, rel, slug) {
+    const m = metaOf(n, rel);
+    const before = prevById.get(slug);
+    // A body unchanged since the last graph (same file): keep the date of the last body change.
+    // The same note object as last time: nothing changed. Else compare the bodies' fingerprints
+    // (computed now, for these two versions only).
+    let mtime = n.mtimeMs;
+    if (before && before.rel === rel) {
+      if (before.n === n) mtime = before.mtime;
+      else { const fp = fingerprintOf(before.n, rel); if (fp && fp === fingerprintOf(n, rel)) mtime = before.mtime; }
     }
-    prevById = nextPrev;
-    const nodes = [], links = [], done = new Set();
+    return { rel, n, m, mtime };
+  }
+  const nodeOf = (e) => ({ id: e.m.id, label: e.m.label, description: e.m.description, theme: e.m.theme, subtheme: e.m.subtheme, mtime: e.mtime, tokens: Math.ceil((e.m.bytes || 0) / 4) });
+
+  function linksOfState(state) {
+    const links = [], done = new Set();
     for (const e of state.values()) {
-      nodes.push({ id: e.m.id, label: e.m.label, description: e.m.description, theme: e.m.theme, subtheme: e.m.subtheme, mtime: e.mtime, tokens: Math.ceil((e.m.bytes || 0) / 4) });
       for (const target of e.m.links) {
         if (target === e.m.id || !state.has(target)) continue;
         const key = e.m.id < target ? e.m.id + "\n" + target : target + "\n" + e.m.id;
@@ -164,7 +158,64 @@ function createStoreMemory({ store, memoryDir, config }) {
         links.push({ source: e.m.id, target });
       }
     }
-    built = { state, graph: { available: state.size > 0, nodes, links, activities: [], generated: Date.now() } };
+    return links;
+  }
+  const graphOf = (state, nodes, links) => ({ available: state.size > 0, nodes, links, activities: [], generated: Date.now() });
+  const sameLinks = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+  /**
+   * The last graph with the notes read again put in their place, when the list holds the same
+   * files in the same order (an edit): the order, the winners of each id and, unless a note's
+   * links moved, the links are what a rebuild would give. null → rebuild.
+   */
+  function patched(all) {
+    if (!built || all.length !== built.all.length) return null;
+    const state = new Map(built.state), nodes = built.graph.nodes.slice();
+    let relink = false;
+    for (let i = 0; i < all.length; i++) {
+      const n = all[i], old = built.all[i];
+      if (n === old) continue;
+      if (n.rel !== old.rel || built.symlinked.has(n.rel) || (store.isSymlink && store.isSymlink(n.rel))) return null;
+      const p = pick(n);
+      if (!p) continue;
+      const cur = state.get(p.slug);
+      if (!cur) return null;
+      if (cur.rel !== p.rel) continue; // another file has this id
+      const e = entryOf(n, p.rel, p.slug);
+      state.set(p.slug, e);
+      prevById.set(p.slug, { rel: e.rel, n, mtime: e.mtime });
+      nodes[built.at.get(p.slug)] = nodeOf(e);
+      relink = relink || !sameLinks(cur.m.links, e.m.links);
+    }
+    return { all, state, at: built.at, symlinked: built.symlinked, graph: graphOf(state, nodes, relink ? linksOfState(state) : built.graph.links) };
+  }
+
+  function rebuilt(all) {
+    const picked = [], symlinked = new Set();
+    for (const n of all) {
+      if (store.isSymlink && store.isSymlink(n.rel)) { symlinked.add(n.rel); continue; }
+      const p = pick(n);
+      if (p) picked.push(p);
+    }
+    picked.sort((a, b) => walkOrderSegs(a.segs, b.segs));
+    const state = new Map(), at = new Map(); // id → { rel, n, m, mtime }, id → its place in nodes
+    const nextPrev = new Map();
+    for (const { n, rel, slug } of picked) {
+      if (state.has(slug)) continue;
+      const e = entryOf(n, rel, slug);
+      at.set(slug, state.size);
+      state.set(slug, e);
+      nextPrev.set(slug, { rel, n, mtime: e.mtime });
+    }
+    prevById = nextPrev;
+    return { all, state, at, symlinked, graph: graphOf(state, [...state.values()].map(nodeOf), linksOfState(state)) };
+  }
+
+  function data() {
+    const v = store.version();
+    if (built && builtVersion === v) return built;
+    const all = store.notes().concat(skippedNotes());
+    built = (incremental && patched(all)) || rebuilt(all);
     builtVersion = v;
     return built;
   }

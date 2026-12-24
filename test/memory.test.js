@@ -99,7 +99,7 @@ test("activity: machine and channel are validated, optional, additive", () => {
   evt = m.graph().activities.at(-1);
   assert.strictEqual(evt.machine, undefined);
   assert.strictEqual(evt.channel, undefined);
-  r = m.activity({ type: "read", ids: ["a"], machine: "192.168.1.5" });
+  r = m.activity({ type: "read", ids: ["a"], machine: "192.0.2.5" });
   evt = m.graph().activities.at(-1);
   assert.strictEqual(evt.machine, undefined, "an IP is never accepted as a machine label");
   r = m.activity({ type: "read", ids: ["a"], machine: "x".repeat(40) });

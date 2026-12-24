@@ -308,7 +308,7 @@ fold (`mobile.test.js`).
 Second run of the same loop, from `release/0.7.3`, on the "Next ideas" above. Same rubric, same
 instrument (Chromium build 1248, software WebGL), same knowledge base copy (543 notes, 874 links).
 **Nine changes measured, nine kept.** Screenshots and metrics:
-`<scratch>/tmp/design/mobile2-loop/` (`round-0` = baseline, `round-N`, `final`).
+`~/.claude/jobs/02575a2b/tmp/design/mobile2-loop/` (`round-0` = baseline, `round-N`, `final`).
 
 Method changes, all from the lessons above:
 
@@ -550,7 +550,7 @@ five kept; two candidates not done.** For the first four rounds the machine was 
 other loops and a test suite (load 10 to 40): a frame took 2 to 50 seconds, one tap run 15 to 40
 minutes. Round 5 and the final pass ran on a quiet machine (load 4), a frame in well under a
 second — which is how the last fault of the instrument, and the last bug, were found.
-Screenshots and data: `<scratch>/tmp/design/mobile3-loop/` (`round-0`,
+Screenshots and data: `~/.claude/jobs/02575a2b/tmp/design/mobile3-loop/` (`round-0`,
 `taps-*`, `sheet-base`, `sheet-head`).
 
 ## Round 0 — a tap instrument that can be believed (`taps3.js`)
@@ -609,8 +609,8 @@ when the page comes back to the front; the same computed styles at 1280 px.
   layout. If the layout is still hot, the bubble has left the finger by then. Measured with the
   layout free (`PIN=0`): same camera at pick, pointerdown, pointerup and in the frame after, and
   the wanted bubble **16 to 90 px away in that one frame**. The page then found nothing under the
-  finger, or the neighbour that had slid there: after a pinch, "Nas services" jumped from
-  (143, 268) to (210, 327) and "Ha risk audit" arrived at (151, 267) — and was opened.
+  finger, or the neighbour that had slid there: after a pinch, "Lab services" jumped from
+  (143, 268) to (210, 327) and "Nx risk audit" arrived at (151, 267) — and was opened.
 - **Why "the first tap", and why here.** The library stops a layout after 15 seconds of wall
   clock, whatever its state. At one frame every two seconds that is a handful of steps: the
   layout freezes hot, each tap on a bubble thaws it for a few steps, and after two or three taps
@@ -773,7 +773,7 @@ this is.) First run that owns the phone *and* the desktop: branch `feat/viewer5-
 `release/0.7.5`; every change was measured on this rubric (390 px, the timing phase at CPU ×4)
 and on the desktop states of the visual journal, which tells the desktop side. Same instrument
 (Chromium build 1248, software WebGL), same knowledge-base copy, a quiet machine (load 2 to 7).
-Screenshots and data: `<scratch>/tmp/design/viewer5-loop/` (`base`, `r1-threads` …
+Screenshots and data: `~/.claude/jobs/02575a2b/tmp/design/viewer5-loop/` (`base`, `r1-threads` …
 `r9-target`, `final`, `final2`).
 
 ## Round 0 — `taps3.js` is the rubric's tap check
@@ -939,7 +939,7 @@ designer (round 0, told in `LOOP-JOURNAL-VISUAL.md`, Round 6) and adds one score
 seconds** (1–5: does it look finished, is it clear what to do?), judged on the first screen with
 no scroll. Same rubric, same instrument (Chromium build 1248, software WebGL, load 6–9 during the
 round), knowledge-base copy `~/.memglow/eval/kb-2026-12-07` (543 notes drawn, 874 links).
-Screenshots and data: `<scratch>/tmp/design/viewer6-loop/` (`base`, `final`).
+Screenshots and data: `~/.claude/jobs/02575a2b/tmp/design/viewer6-loop/` (`base`, `final`).
 
 ## What the walk found on a phone
 

@@ -320,7 +320,10 @@ node demo/simulate.js 60             # add --counted to fill Memory cost as well
   file), never sent to the browser, logged or shown in an error; HTTPS required off this machine;
   no redirect followed; answers capped in time and size.
 - By default it listens on `127.0.0.1` only. If you expose it, set `MEMGLOW_PASSWORD` and put it
-  behind HTTPS.
+  behind HTTPS. Listening beyond this computer without a password, it shows no note, only what to
+  set — unless you say the port is protected otherwise (`MEMGLOW_ALLOW_OPEN=1`, for Docker's
+  `-p 127.0.0.1:4747:4747`). Repeated wrong passwords are answered more and more slowly, 2 s at
+  most; the right one never waits, so nobody can lock you out.
 - No failed request fails silently: a lost connection, a `401`/`403` or a server error shows a
   visible, translated banner with a "Reload" or "Retry" button instead. `MEMGLOW_PASSWORD` is
   stateless HTTP Basic auth — there is no session to expire — so a `401` always means "reload the

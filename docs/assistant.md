@@ -114,7 +114,8 @@ you set `maxTokens`.
   HTTP errors are reported plainly (401 key refused, 429 rate limit with its delay, 5xx).
 
 <a id="ai-settings"></a>
-**AI settings** (Settings → AI settings) — the same choices as the [first run](configuration.md#first-run), kept
+**AI settings** (Settings → AI) — first the state of the automatic work of the
+[memory server](memory-server.md) (running or not, by which AI, its last action), then the same choices as the [first run](configuration.md#first-run), kept
 there for good: the default provider and the configured ones (add, remove, several at once), each
 with *key: set / not set / not needed*, **Test connection**, and its settings — model (known names
 offered, any valid name accepted), address or preset, **max output tokens**, **temperature** (only

@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.7.13 — 2026-12-24
+
+**Security.** After a review of the access tokens and of the defaults.
+
+- **To check before updating — the viewer beyond this computer needs a password.** With `HOST` other than this computer (the Docker image: always) and no `MEMGLOW_PASSWORD`, every page only explains what to set, and the hooks and the memory server are refused too. If something else limits who reaches the port (Docker's `-p 127.0.0.1:4747:4747`), add `MEMGLOW_ALLOW_OPEN=1`: the Compose example and `memglow init --docker` now do. A Compose file made earlier needs that line, or a password.
+- **To check before updating — tokens file.** `read` now follows upper and lower case, as the disk does; an empty `read` entry is refused (leave `read` out for every folder), as is a key written twice; `exclude` with a `/` applies at any folder, not only from the root. `tokens.js check TOKENS.json NOTES_DIR` warns about what matches no note.
+- **Deleting the tokens file revokes every token it held**, full ones included. A file with a mistake keeps the full tokens already accepted; **at start none is yet**, so after an update a refused file leaves only the general token working (the log says so): run `node memory-server/tokens.js check FILE NOTES_DIR` first.
+- **Limited tokens**: every form of link to a hidden note is masked (Markdown and HTML links, encoded or with spaces, `memory://`, paths, permalinks, file names with spaces); a hidden note no longer changes a link between two visible ones; a symbolic link counts as the note it points to; `/healthz` no longer gives them the number of notes.
+- **A very long line of `[[` no longer blocks the memory server**, and an edit no longer masks again the notes it did not touch.
+- **Wrong passwords** on the viewer are answered more and more slowly, 2 s at most; the right one never waits.
+- **The memory server warns at start**, even with `--quiet`, when it listens beyond this computer without a token.
+- **AI proposals**: a note that contains the tag closing the block of data can no longer end it early.
+- **Maintenance: the notes that grow most are split again.** Auto-split counts the sections below a single `# Title`, no longer refuses a part because of its depth (`autoSplit.maxSplitDepth` is gone, ignored if set), and never moves a hub's `## Parts` list. `split_plan`, the archive worker and the eval's dry run follow the same rule.
+- **Maintenance: an interrupted change never costs a line.** If the memory server stopped just after a split or an archiving, and you edited the note before the next start, the lines that had moved could be taken out of every note (0.7.12 too). They now stay, twice if need be. Nothing is deleted while undoing, and the record of the change is kept (docs/memory-server.md).
+- **Maintenance: the right section, cut in the right place.** A heading or a code block that looks like a secret no longer shifts the sections the AI names. A split or an archiving is refused inside a comment, a code block, `<pre>` or `<details>`, or away from a link definition or footnote. Blank lines inside code stay; what the AI writes is one line; a protected archive note is not written to. A section that a link names by its heading stays in its note.
+- **Maintenance: a part whose parent note is closed stays whole.** Splitting a part adds lines to its parent: not when that note is opted out, the index, outside the maintenance folders, in an archive folder without the part, or ends inside an open comment or code block. This, and whether a note can be cut at all, is checked before the AI is asked.
+- **Maintenance: interrupted changes are tried again at each scan**, not only at the next start, and a disk error no longer sets their record aside. `/api/maintenance` counts what memglow keeps and never deletes (`journal`).
+- **Maintenance: hubs used as journals, if you ask for it.** Off by default. Without any AI, the dated entries of a hub over the threshold that are at least 60 days old move, word for word, to `<hub>-log`, under the headings they had; the last two sections (or five bullets) stay, and so does an entry with an open task, a date to come or words of decision. `memglow_journal: true` in one note, or `"journal": true` / `MEMGLOW_AUTO_SPLIT_JOURNAL=1` for all.
+- **A part that is split names its new parts** (`Split into: [[a]], [[b]].`). Parts split by an older version get the line at the next scan, from the maintenance log; nothing else in them changes.
+- **Status line**: "N notes over threshold" is now the real count, followed by the notes that stay whole and why.
+- **Structure audit**: new rule R8, report only: one subtheme written several ways ("Garden", "garden").
+- **Speed, limited tokens**: after a note is added or renamed (and on the first call), their view is built in pieces, so other clients are no longer held for a second or two; only their own call waits.
+- **Speed, levers**: after an edit, their note graph is patched instead of rebuilt (about 7 → 1.5 ms of CPU per edit on 489 notes), with the same result.
+- **Shorter `build_context` text**: observations are no longer listed again under the body that already holds them (about 18 % fewer tokens on a real memory); JSON answers are unchanged.
+- **Settings**: three tabs, *Groups and folders*, *AI* and *Display*. Each group shows its folders. The AI tab first says whether the automatic work is running, who does it and what it did last, then the on-demand assistant with its provider and model; thresholds, memory rules and usage are folded, with their value on the row. The former *Assistant* tab is now the foot of *AI*: links and saved tabs still open it.
+- **Settings**: saving while the on-demand assistant is off keeps each provider's model and limits on screen and in the form.
+- **Words**: a "group" is one of your big sets, a "sub-theme" is a division of it in the scene, a "folder" is on the disk, a "theme" is paper or ink.
+- **Night Shift**: rule R8 (a sub-theme spelled several ways) and the entries moved to a journal note are worded in the 8 languages. That journal step stays off unless you turn it on.
+- **Viewer**: the page itself is now gzipped for browsers that accept it (34 → 8 KB).
+- **Viewer: the camera shows the note being written, then gives your view back.** With "Follow activity" on, the camera slides to the note an assistant writes, reads or finds — that note in the middle, with its nearest linked notes of the same group — holds a few seconds, and returns to exactly the view you had. It used to aim between the note and a hub, then leave you on a far overview. Notes touched within a few seconds are framed together instead of one after the other. A press, a drag, a wheel turn or a pinch stops it at once, and it stays quiet for 6 s after you let go (20 s before). It does not move while a note is open or the tab is hidden, and never with reduced motion.
+- **Viewer: closing a note brings back the view you had, and the page no longer opens inside the graph.** The camera aimed at an open note used to be saved as the start view of the instance: the next visit, on every device, opened on a tangle. Now only a view you set by hand, or the whole memory framed by the page, is saved, and never a close-up; one already saved is replaced by the whole memory at the next load (layout, pinned notes and settings untouched). "Recenter", the first framing and the end of "Rearrange" use the same framing.
+- **Viewer: no thread at rest.** Where "Links at rest" was never chosen, the scene shows the notes alone; a note's threads appear when you point at it or open it, and when a signal runs on them. "Hidden" now does the same (it showed nothing even on hover). A choice already saved stays as it is.
+- **Viewer: the counters, the groups and the search stay readable over a close view**: the notes fade under a veil of the scene's colour at the top of the stage.
+- **Viewer: Escape no longer loses the keyboard.** Closing the search palette gives the focus back to what had it before `/`, else leaves it on the search field; closing a note opened from the palette does the same.
+- **Viewer: "1 in no group" is gone** when that note is the index: the line only shows for a real note of a group that does not exist.
+- **Viewer: Back after a link shows the note you came from** (the browser's Back button, the phone's back gesture), then closes the note; it used to close it at once. "Close" and Escape still close in one step.
+- **Viewer: names on the scene can be read, or are not drawn.** Type of 9 px at least (small groups went down to dashes of 3 px), never two names on top of each other, and nothing under the name of the note being written. That name is now large, in plain ink on a backing; when several notes are written together only the latest is named, with "+ n more" above it, instead of a pile of names.
+- **Viewer: the "Calm" and "Balanced" moods say what they do.** "Balanced" promised subtle links while no link shows at rest in either. Both captions now say when links appear (around the note you point at or open) and what really differs: a soft glow and a still view, or a brighter glow and a slow turn. In the eight languages.
+- **Viewer: a drag during a camera move no longer strands you.** Moving the scene while the camera was showing a written note left you in a close-up, and the next event "returned" to that close-up. The view you had before the move stays the one to go back to until you really navigate (a view of your own that is not a close-up, or a move you ask for); and whenever the view is a close-up at rest, a small "Recenter" on the scene takes you back in one tap.
+- **Viewer on a phone: the whole memory fits the screen.** One start view is saved for every device: framed on a computer, it opened on a phone with both sides cut off (and the other way round, small). A saved framing that does not fit this screen is taken again here, without touching the saved one; a view you chose is left alone. Upright, a little more air so the names of the outer groups are whole. On a first visit the framing is taken again every few seconds until the layout rests, unless you have moved the scene.
+- **Viewer: when the server is away, you are told where you look.** On a phone the "Connection lost" banner was under the day's sheet and the thumb bar: it now sits above them. And a tap on a note no longer does nothing: its sheet opens on the note's name and says that it could not be loaded, with "Retry" (or that the note is no longer in the memory).
+- **Settings → Groups and folders: the folders tell the groups apart.** Four groups showed the same chips ("project", "reference"): each now shows the shortest path that only its own notes live under ("project/home"), the fullest first, and "+ n" when there are more than eight. First run: "Other MCP client" is translated.
+
+## 0.7.12 — not published, included in 0.7.13
+
+- **Several access tokens** (`--tokens-file`, docs/memory-server.md): full ones, to rotate the general token without an outage, and limited ones — read only, chosen tools, chosen folders. What a limited token may not see does not exist for it: search, snippets, links and recent activity included. Fingerprints only in the file; it is read again when it changes.
+- **Viewer**: a note edited while an AI proposal is being applied is no longer overwritten, nor is it by the rollback of a failed one.
+
 ## 0.7.11 — unreleased
 
 **Calmer on a phone, plainer about the AI.** Night of 2026-12-21: audit, four tracks, an independent critique and its revision (docs/NIGHT-1221-*.md).
@@ -994,7 +1042,7 @@ are removed.
 - **DUPLICATES pre-filter, tightened again**: `findDuplicatePairs()` (`lib/auto-duplicates.js`)
   still paired unrelated notes sharing only a broad `theme` (e.g.
   `project-gadgets-v04-strategy` with `feedback-latitude-*` and
-  `project-acme-portal-tile-links-keys` — the latter pair, worse, both masking to the
+  `project-acme-portal-tile-links-secrets` — the latter pair, worse, both masking to the
   identical `maskSecrets()` placeholder since each note's own id+label+description line contains
   a "secret"-shaped token, a 100% false "overlap" on its own). Now ALSO requires the SAME
   declared `subtheme`/`sous_theme` when BOTH notes set one, OR a title-word (label-only) overlap
@@ -1168,7 +1216,7 @@ Plus four guards from the same E2E run:
 - **DUPLICATES pre-filter**: also requires the SAME declared `theme` when BOTH notes set one, and
   ignores a `GENERIC_WORDS` list (`memglow`, `project`, `note`, …) and bare numbers/dates in the
   word overlap — it was still pairing `project-gadgets-v04-strategy` with unrelated `feedback-*`/
-  `reference-ha-*` notes on nothing but those generic, near-universal words.
+  `reference-nx-*` notes on nothing but those generic, near-universal words.
 
 A 2-run E2E on 71e6a4d confirmed the caches hold across restarts with zero lines lost, and
 surfaced two last fixes:
@@ -1278,7 +1326,7 @@ Found running 0.5.4 end to end on a copy of the real, 228-note memory (claude-co
 haiku) — the zero-loss engine held; four structure/auto-split bugs did not:
 
 - **ADD-ONLY VIOLATION — R1 deleted index lines for notes that were never actually parts.** A
-  note whose body merely opened with an "Up: [[Robin]] and [[the owner]]"-shaped cross-reference
+  note whose body merely opened with an "Up: [[Robin]] and [[Alex]]"-shaped cross-reference
   line (no frontmatter `part_of:` anywhere) was treated as "a part" by `lib/hub-spoke.js`'s own
   broader `confirmedHub` (which also trusts a body marker, not just frontmatter), and `lib/star-
   audit.js`'s R1 then deleted/rewrote its line in the real index. Fixed two ways: (a) `lib/hub-

@@ -66,7 +66,7 @@ test("the story: what the workers changed, newest first, the last 24 hours count
   const s = C.controlStory(m);
   assert.deepStrictEqual(s.week.map((x) => x.w + "/" + x.e.kind), ["archive/archived", "structure/fix", "structure/fix", "split/split", "split/split-failed", "split/split"], "a pass that changed nothing is not told");
   assert.strictEqual(s.recent.length, 5, "the split of 30 hours ago belongs to the week, not to the night");
-  assert.deepStrictEqual(s.counts, { split: 1, fixes: 2, sections: 3, errors: 1, ai: 5 }, "sections, not archive events; AI calls as the weekly report counts them");
+  assert.deepStrictEqual(s.counts, { split: 1, fixes: 2, sections: 3, journal: 0, errors: 1, ai: 5 }, "sections, not archive events; AI calls as the weekly report counts them");
   assert.strictEqual(s.night, true);
   // Read in the afternoon, or with a change made at noon: no longer "last night".
   assert.strictEqual(C.controlStory(C.controlModel(data(), NOW + 9 * 3600000)).night, false);

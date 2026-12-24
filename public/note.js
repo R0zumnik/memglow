@@ -39,6 +39,9 @@ var EN_NOTE = {
   "note.missing": "No note by this name yet",
   "note.empty": "This note has no text yet.",
   "note.noText": "Note texts are not shown on this viewer.",
+  "note.loadFailed": "This note could not be loaded. Check your connection and try again.",
+  "note.gone": "This note is no longer in the memory.",
+  "common.retry": "Retry",
   "note.image": "Image: {alt}",
   "note.taskDone": "Done",
   "note.taskTodo": "To do",
@@ -80,7 +83,7 @@ function noteSafeHref(url) {
   return null;
 }
 
-/** "Our Family!" → "our-family": how a [[wiki link]] written as a title finds its note. */
+/** "The Family!" → "the-family": how a [[wiki link]] written as a title finds its note. */
 function noteSlug(s) {
   var t = String(s == null ? "" : s).toLowerCase();
   if (t.normalize) t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -667,8 +670,77 @@ function noteRender(blocks, doc, parent, opt) {
   return parent;
 }
 
+/** The browser's history for the note page, on a wide screen (on a phone app.js does it): the
+    address names the note — a reload, or the theme switch, comes back to it — and the Back button
+    walks the notes as they were read: one entry per link followed. A, a link to B, Back: A again;
+    Back once more: the page closes. "Close" and Escape take every entry back at once, so the next
+    Back leaves the page as it would have before the first note. At most NOTE_HISTORY entries
+    are ours; after that the last one is rewritten.
+    o = { history, phone() → true on the phone layout, search() → location.search, path() →
+          location.pathname, known(id) → is that a note, show(id) → open it (false when it is
+          the one already on the page), close() → close the page }
+    → { opened(id, same)  a note is on the page (same: the one already there, read again)
+        closed()          the page was closed by the person
+        pop(state)        "popstate"
+        back()            the page's own back arrow → true when the history takes the step
+        depth() }         how many entries are ours */
+var NOTE_HISTORY = 24;
+function noteHistory(o) {
+  var h = o && o.history, depth = 0, fromHistory = null, ignore = 0;
+  var ok = !!h && typeof h.pushState === "function" && typeof h.replaceState === "function";
+  function state() { try { var st = h.state; return st && typeof st === "object" ? st : null; } catch (e) { return null; } }
+  return {
+    opened: function (id, same) {
+      if (!ok || o.phone()) return;
+      var back = fromHistory === id;
+      fromHistory = null;
+      if (back || (same && depth)) return; // the history brought us here, or the same note read again
+      var url = "?note=" + encodeURIComponent(id), st = state();
+      try {
+        // A reload: the entry the browser is on is already ours, and names this note.
+        if (!depth && st && st.memglowNote === id) { depth = Math.min(NOTE_HISTORY, st.memglowDepth > 0 ? st.memglowDepth : 1); return; }
+        if (!depth) {
+          // The address already names a note (a link pasted): the entry below ours is the plain page.
+          var q = new URLSearchParams(o.search());
+          if (q.get("note")) { q.delete("note"); var rest = q.toString(); h.replaceState(null, "", o.path() + (rest ? "?" + rest : "")); }
+        }
+        if (depth >= NOTE_HISTORY) h.replaceState({ memglowNote: id, memglowDepth: depth }, "", url);
+        else { depth++; h.pushState({ memglowNote: id, memglowDepth: depth }, "", url); }
+      } catch (e) { /* no history: Escape and "Close" still close */ }
+    },
+    closed: function () {
+      fromHistory = null;
+      if (!depth) return;
+      var n = depth;
+      depth = 0;
+      ignore++;
+      try { if (n > 1 && typeof h.go === "function") h.go(-n); else h.back(); } catch (e) { ignore--; }
+    },
+    pop: function (st) {
+      if (ignore > 0) { ignore--; return; }
+      if (!ok || o.phone()) return;
+      st = st && typeof st === "object" ? st : null;
+      var id = st && st.memglowNote;
+      if (id && o.known(id)) {
+        // Back (or Forward) inside the notes read: that note, and no new entry for it.
+        depth = Math.min(NOTE_HISTORY, st.memglowDepth > 0 ? st.memglowDepth : 1);
+        fromHistory = id;
+        if (o.show(id) === false) fromHistory = null; // that note is already on the page
+        return;
+      }
+      if (depth) { depth = 0; fromHistory = null; o.close(); }
+    },
+    back: function () {
+      if (!ok || o.phone() || depth < 2) return false;
+      try { h.back(); return true; } catch (e) { return false; }
+    },
+    depth: function () { return depth; }
+  };
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
+    noteHistory: noteHistory, NOTE_HISTORY: NOTE_HISTORY,
     EN_NOTE: EN_NOTE, NOTE_PHONE_QUERY: NOTE_PHONE_QUERY, noteThemeClass: noteThemeClass, noteSafeHref: noteSafeHref, noteSlug: noteSlug,
     noteInline: noteInline, noteBlocks: noteBlocks, noteText: noteText, noteCells: noteCells, noteReadMinutes: noteReadMinutes, noteShortAge: noteShortAge,
     noteRelations: noteRelations, noteShortLabel: noteShortLabel, noteDiff: noteDiff, noteHunks: noteHunks, noteRender: noteRender
@@ -740,7 +812,7 @@ if (typeof module !== "undefined" && module.exports) {
   var stack = [];          // the way back, while the page stays open
   var seen = {};           // id → the text last shown (this session, in memory only)
   var changes = {};        // id → { diff, at, live } once a text was seen to change
-  var pushed = false, ignorePop = 0, tab = 0, copyTimer = null;
+  var tab = 0, copyTimer = null;
 
   try { trail = JSON.parse(window.sessionStorage.getItem("memglow.note.trail") || "[]").filter(function (x) { return typeof x === "string"; }).slice(0, NOTE_TRAIL); } catch (e) { trail = []; }
   function saveTrail() { try { window.sessionStorage.setItem("memglow.note.trail", JSON.stringify(trail)); } catch (e) { /* kept for this page only */ } }
@@ -835,6 +907,20 @@ if (typeof module !== "undefined" && module.exports) {
   function renderBody(d) {
     var n = d.note, heads = [];
     body.textContent = ""; toc.textContent = ""; toc.hidden = true; toc.open = false;
+    // The note could not be fetched (the server is away, or the note is gone): the sheet says so
+    // in place of the text, with a way to try again — never an empty sheet, never a silent tap.
+    if (d.failed) {
+      var why = el("p", "note-none note-none--failed", T(d.failed === "gone" ? "note.gone" : "note.loadFailed"));
+      why.setAttribute("role", "alert");
+      body.appendChild(why);
+      if (d.failed !== "gone") {
+        var again = el("button", "bn-btn note-retry", T("common.retry"));
+        again.type = "button";
+        again.addEventListener("click", function () { if (mg.stage) mg.stage.open(n.id, true); });
+        body.appendChild(again);
+      }
+      return;
+    }
     if (!d.showBody || typeof n.body !== "string") { body.appendChild(el("p", "note-none", T("note.noText"))); return; }
     var blocks = noteBlocks(n.body);
     // a first title that only repeats the note's name says nothing more
@@ -934,25 +1020,17 @@ if (typeof module !== "undefined" && module.exports) {
     desc.hidden = !d.note.description;
   }
 
-  /* ---- History: on a wide screen the back button closes the page, and the address names the
-     note (a reload, or the theme switch, comes back to it). On a phone app.js already does it. ---- */
-  function histOpen(id) {
-    if (phone() || !window.history || !window.history.pushState) return;
-    var url = "?note=" + encodeURIComponent(id);
-    try {
-      if (!pushed) {
-        var q = new URLSearchParams(window.location.search);
-        if (q.get("note")) { q.delete("note"); var s = q.toString(); window.history.replaceState(window.history.state, "", window.location.pathname + (s ? "?" + s : "")); }
-        window.history.pushState({ memglowNote: id }, "", url);
-        pushed = true;
-      } else window.history.replaceState({ memglowNote: id }, "", url);
-    } catch (e) { /* no history: Escape and "Close" still close */ }
-  }
-  window.addEventListener("popstate", function (e) {
-    if (ignorePop > 0) { ignorePop--; return; }
-    if (pushed) { pushed = false; if (mg.stage) mg.stage.close(); return; }
-    if (e.state && e.state.memglowNote && mg.stage && !phone()) { pushed = true; mg.stage.open(e.state.memglowNote, true); }
+  /* ---- History: the browser's Back walks the notes read, then closes the page (noteHistory) ---- */
+  var hist = noteHistory({
+    history: window.history,
+    phone: phone,
+    search: function () { return window.location.search; },
+    path: function () { return window.location.pathname; },
+    known: function (id) { return !!node(id); },
+    show: function (id) { if (id === current || !mg.stage) return false; mg.stage.open(id, true); return true; },
+    close: function () { if (mg.stage) mg.stage.close(); }
   });
+  window.addEventListener("popstate", function (e) { hist.pop(e.state); });
 
   mg.on("note:open", function (d) {
     if (!d || !d.note) return;
@@ -995,15 +1073,28 @@ if (typeof module !== "undefined" && module.exports) {
       try { title.focus({ preventScroll: true }); } catch (e) { title.focus(); }
     }
     onScroll();
-    histOpen(id);
+    hist.opened(id, same);
   });
 
   mg.on("note:close", function () {
     if (current === null) return;
     current = null; currentData = null; stack = []; clearTimeout(refreshTimer);
-    if (pushed) { pushed = false; ignorePop++; try { window.history.back(); } catch (e) { ignorePop--; } }
+    hist.closed(); // every entry of ours goes at once
+    // The keyboard goes back to where it was when the note opened. That place may be gone (the
+    // palette's row, a list redrawn since): then the search field at rest, on a phone the bar —
+    // never nowhere (<body>), from where the next Tab starts at the top of the page.
     var o = origin; origin = null;
-    if (o && o.isConnected && o.focus && (!o.checkVisibility || o.checkVisibility())) { try { o.focus({ preventScroll: true }); } catch (e) { /* stays where it is */ } }
+    var seen = function (x) { return !!x && x.isConnected && typeof x.focus === "function" && (!x.checkVisibility || x.checkVisibility()); };
+    // (The search field is given back at rest by the stage: focusing it here would open the palette.)
+    if (seen(o) && o.id !== "mem-cherche-champ") { try { o.focus({ preventScroll: true }); } catch (e) { /* stays where it is */ } }
+    var a = document.activeElement;
+    if (!a || a === document.body || card.contains(a)) {
+      if (!(mg.stage && mg.stage.restFocus && mg.stage.restFocus())) {
+        // A phone: the bar's first tab, else the magnifier — the first of them that shows.
+        var rest = [".ph-tab--memory", "#mem-cherche-ouvrir"].map(function (q) { return document.querySelector(q); }).filter(seen)[0];
+        if (rest) { try { rest.focus({ preventScroll: true }); } catch (e) { /* stays where it is */ } }
+      }
+    }
   });
 
   /* The open note is rewritten on disk (an assistant, the night's workers): the page reads it
@@ -1041,7 +1132,12 @@ if (typeof module !== "undefined" && module.exports) {
       try { target.focus({ preventScroll: true }); } catch (err) { /* the scroll is enough */ }
     }
   });
-  back.addEventListener("click", function () { var prev = stack[stack.length - 1]; if (prev) open(prev); });
+  // The page's own arrow is the same step back as the browser's: it uses the same entry.
+  back.addEventListener("click", function () {
+    var prev = stack[stack.length - 1];
+    if (!prev) return;
+    if (!hist.back()) open(prev);
+  });
 
   /* ---- The bar: the note's name joins it once the title has left, a hairline says how far one is ---- */
   var ticking = false;

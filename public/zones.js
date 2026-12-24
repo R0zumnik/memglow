@@ -2,11 +2,12 @@
  * memglow — Protected groups (first-run screen and Settings). MIT License.
  *
  * "Your groups" (was "What are your big themes?"): the big groups found in the notes (folders, `theme:` keys), each with
- * a "Protect" box and its display name. Saved on the memglow server (PUT /api/zones, same guard as
+ * its display name, the folders of the disk its notes live in (always in view: this is where one
+ * looks for them) and a "Protect" switch. Saved on the memglow server (PUT /api/zones, same guard as
  * the saved view: memglow's header + same origin), validated there. A protected group is never
  * crossed by the assistant: no note moved in or out, no note created in another group, no `theme`
  * changed. Renaming only changes how the group is shown; notes are never touched.
- * Shown by itself at first run (nothing defined yet); later from Settings → "Protected groups".
+ * Shown by itself at first run (nothing defined yet); later from Settings → "Groups and folders".
  * Every text that comes from the server goes through zEsc() before innerHTML.
  */
 
@@ -23,7 +24,8 @@ function zEsc(s) {
    buttons) live in index.html (data-i18n) and are translated by i18n.js directly. */
 var EN_ZONES = {
   "zones.none": "No group is configured.", "zones.protect": "Protect",
-  "zones.notesCount": { one: "{n} note", other: "{n} notes" }, "zones.folders": "folders: {list}",
+  "zones.notesCount": { one: "{n} note", other: "{n} notes" }, "zones.folders": "Folders",
+  "zones.noFolder": "No folder: these notes are at the root of your memory.",
   "zones.labelAria": "Display name of the group {id}",
   "zones.statusConfig": "Defined in memglow.config.json — saving here overrides it.",
   "zones.statusSaved": "Saved on this memglow instance.", "zones.statusNone": "Nothing protected yet: choose and save.",
@@ -81,6 +83,7 @@ function mgClearBanner(els) {
   if (els && els.root) els.root.hidden = true;
 }
 
+var FOLDER_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 /**
  * The rows of the form. `z` = GET /api/zones. Not defined yet: every group holding notes is ticked.
  * `T` defaults to the page language. `current` (optional): what the form holds right now
@@ -95,13 +98,18 @@ function zonesRender(z, T, current) {
   var typed = (current && current.labels) || {};
   return '<ul class="mg-zones__list">' + themes.map(function (t) {
     var color = /^#[0-9A-Fa-f]{6}$/.test(String(t.color || "")) ? t.color : "#A9C9BF";
-    var det = T("zones.notesCount", { n: t.notes }) + (t.folders && t.folders.length ? " · " + T("zones.folders", { list: t.folders.join(", ") }) : "");
+    // The folders come as the paths that tell this group from the others ("project/home", not four
+    // times "project"); "+ n" when there are more than the ones listed.
+    var list = (t.folders || []).map(function (f) { return '<li>' + FOLDER_ICON + zEsc(f) + '</li>'; }).join("") +
+      (t.foldersMore > 0 ? '<li class="mg-zones__more">+ ' + zEsc(String(Math.round(t.foldersMore))) + '</li>' : "");
+    var folders = list ? '<div class="mg-zones__folders"><span>' + zEsc(T("zones.folders")) + '</span><ul>' + list + '</ul></div>'
+      : t.notes > 0 ? '<p class="mg-zones__folders">' + zEsc(T("zones.noFolder")) + '</p>' : "";
     var shown = Object.prototype.hasOwnProperty.call(typed, t.id) ? typed[t.id] : t.label;
     return '<li class="mg-zones__row">' +
-      '<label class="mg-zones__check"><input type="checkbox" name="protect" value="' + zEsc(t.id) + '"' + (prot.indexOf(t.id) >= 0 ? " checked" : "") + '> ' + zEsc(T("zones.protect")) + '</label>' +
       '<span class="mg-cost__dot" style="--c:' + color + '"></span>' +
       '<input type="text" class="mg-zones__label" data-theme="' + zEsc(t.id) + '" data-default="' + zEsc(t.defaultLabel) + '" value="' + zEsc(shown) + '" maxlength="40" aria-label="' + zEsc(T("zones.labelAria", { id: t.id })) + '">' +
-      '<span class="mg-cost__det">' + zEsc(det) + '</span></li>';
+      '<span class="mg-cost__det">' + zEsc(T("zones.notesCount", { n: t.notes })) + '</span>' + folders +
+      '<label class="mem-reglage mem-reglage--case mg-zones__check"><input type="checkbox" role="switch" name="protect" value="' + zEsc(t.id) + '"' + (prot.indexOf(t.id) >= 0 ? " checked" : "") + '> <span>' + zEsc(T("zones.protect")) + '</span></label></li>';
   }).join("") + '</ul>';
 }
 
@@ -190,8 +198,8 @@ if (typeof module !== "undefined" && module.exports) {
       if (show) { plier(false); root.hidden = false; say("zones.unreachable", null, true); }
       // A confirmed auth failure also blocks every other request on the page, so it gets the
       // global banner even on the silent background check (show=false, the very first load before
-      // the user ever opens "Protected groups") — a plain network hiccup there stays quiet: nothing
-      // is lost (the first-run screen just does not pop up yet), and an explicit "Protected groups"
+      // the user ever opens "Groups and folders") — a plain network hiccup there stays quiet: nothing
+      // is lost (the first-run screen just does not pop up yet), and an explicit "Groups and folders"
       // click already shows zones.unreachable above.
       if (mgBannerKind(e) === "auth") mgErrorBanner(banner, "auth", T);
     });
@@ -234,6 +242,9 @@ if (typeof module !== "undefined" && module.exports) {
     var premier = form.querySelector("input");
     if (premier && premier.focus) premier.focus();
   });
+  // The tab of the drawer is an explicit ask too: the folders are in view, whatever opened the drawer.
+  var tab = document.getElementById("mg-hub-tab-groups");
+  if (tab && tab.addEventListener) tab.addEventListener("click", function () { if (pli && !pli.hidden) plier(false); });
   // Step 3 of the first-run set-up (public/setup.js).
   document.addEventListener("memglow:zones-open", function () {
     load(true).then(function () { if (root.scrollIntoView) root.scrollIntoView({ behavior: "smooth", block: "start" }); });

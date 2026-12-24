@@ -99,7 +99,7 @@ Your big groups (top-level themes: *People*, *Work*, *Home*…) are yours. The f
 memglow, a **"What are your big themes?"** screen lists the groups found in your folders and
 `theme:` keys (with their note counts and folders): tick the ones to **protect**, and rename how
 a group is shown if you like (display only — your notes are not changed). Change it any time in
-*Settings → Protected groups*. The choice is saved on the memglow server, in its data folder
+*Settings → Groups and folders*. The choice is saved on the memglow server, in its data folder
 (`zones.json`), with the same guard as the saved view (page password if set, memglow's own
 header and same origin, strict validation). You can also set it in the config file:
 `"protectedThemes": ["people", "work"]` (a choice saved from the page wins).

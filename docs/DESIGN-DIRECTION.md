@@ -15,7 +15,7 @@ Owner's rule, unchanged: **no stars, no starfield, anywhere.**
 
 Walked on `release/0.7.7` at 1440 × 900, 1280 × 800 and 390 × 844, as a first visitor and as the
 owner, on a copy of the real knowledge base (543 notes, 874 links). Pictures:
-`<scratch>/tmp/design/ux-redesign/phase1/base/`.
+`~/.claude/jobs/02575a2b/tmp/design/ux-redesign/phase1/base/`.
 
 | What one sees | Why it is a problem |
 |---|---|
@@ -109,7 +109,7 @@ After 6 s the bar goes back to "At rest · last change just now".
 │   the note's own threads  │ The family               │                       │
 │   stay lit                │ Who we are: the …        │                       │
 │                           │ Written 70 days ago · …  │                       │
-│                           │ (the owner) (Sam) …     │                       │
+│                           │ (Alex)    (Sam)     …    │                       │
 │                           │ ─────────────────────    │                       │
 │                           │ The text, reading serif, │                       │
 │                           │ 17 px / 1.68, 34 rem     │                       │
@@ -243,7 +243,7 @@ control changed material without one of its rules being edited.
 | Buttons (`.bn-btn`, primary `.mg-zones__save`, `.mg-iconbtn`), labels, titles | `shell.css` | built |
 | Phone: dock card, 44 px bar | `phone.css` | first version |
 | Phone mount (`#mg-phone`: thumb bar / bottom sheet) | `phone.js` | mount only |
-| Settings drawer (`#mg-hub`: groups and folders, AI, assistant, display) | `hub.js`, `hub.css` | tokens only |
+| Settings drawer (`#mg-hub`: groups and folders, AI, display) | `hub.js`, `hub.css` | tokens only |
 | Night Shift panel | `panel.css`, `control.js` | tokens mapped |
 | Error banner | `app.css` | as 0.7.7 |
 
@@ -269,7 +269,7 @@ memglow.stage                   // set by app.js before "graph:ready" (null unti
 memglow.motion  .reduced()  .ms("--mg-d-3")  .play(el, "mg-enter")  .stagger(parent)
                 .countTo(el, n, format)  .flip(els, change)
 memglow.hub     .open(section?)  .close()  .section()   // the Settings drawer (hub.js):
-                                // "groups" | "ai" | "assistant" | "display"
+                                // "groups" | "ai" | "display" ("assistant", the former name, opens "ai")
 memglow.theme   .get()  .set("light" | "dark")  .toggle()
 memglow.t(key, params, enFallback)    memglow.ago(then, now) → { key, n }
 ```
@@ -453,7 +453,7 @@ phone's dock is a card in the flow, not a sheet (phone); the dock is quiet when 
 
 ## 11. Working rules for the areas
 
-- Harness: `<scratch>/tmp/design/ux-redesign/` — `serve.sh start|stop` (port 4871,
+- Harness: `~/.claude/jobs/02575a2b/tmp/design/ux-redesign/` — `serve.sh start|stop` (port 4871,
   served straight from the worktree, stopped by PID), `shoot.js <out> <scenarios>` (screenshots
   and an audit per state: console errors, overflow, contrast, small targets). One browser at a
   time: the machine renders WebGL in software, a pass costs minutes. Each area takes its own

@@ -70,7 +70,7 @@ Held-out: strict 33.3 / 52.9 / 74.5 / 0.462, family 49.0 / 64.7 / 84.3 / 0.596.
   With phrasings: hit@10 91.3 → 56.3 / 78.8 / 88.8 on the whole set. Nothing improved anywhere.
 - **Self-critique.** The family score fell too, which a pure "crowding" story cannot explain:
   the note used is very often the 3rd to 6th result of its own family, and sub-hubs of one root
-  (the HA climate project, the Zigbee firmware log) are separate targets that the cap threw out
+  (the Nx climate project, the radio firmware log) are separate targets that the cap threw out
   together.
 - **Lesson.** In this memory a handful of large hubs own most questions: several siblings on a
   page are the candidates, not noise. The strict/family gap is mostly a labelling effect (the

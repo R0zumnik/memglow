@@ -5,7 +5,7 @@ home layout. Branch `feat/ux-stage`, from the foundation (`d128c62`). Files touc
 `public/app.css`, `public/i18n/*.json` (four `stage.` keys after `stage.hint`), `test/app.test.js`,
 `test/ux-stage.test.js` (new). No frozen file was edited.
 
-Instrument: `<scratch>/tmp/design/ux-stage/` — `serve.sh` (port 4881, a copy of the
+Instrument: `~/.claude/jobs/02575a2b/tmp/design/ux-stage/` — `serve.sh` (port 4881, a copy of the
 real knowledge base, 543 notes / 874 links), `probe.js` through `run.sh` (one walk per state:
 rest → "/" → palette → a note → theme switch → Settings → under the first screen; each step is
 audited for console errors, horizontal overflow, AA contrast of DOM text, and photographed).

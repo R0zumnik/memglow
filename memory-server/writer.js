@@ -19,7 +19,7 @@
  *    appeared in the meantime).
  *  - Mode and owner: an existing file keeps its mode (or `fileMode` when given); when running as
  *    root, a file or folder created gets the owner of the folder it is created in (so a container
- *    running as root keeps files owned by the share's user, e.g. 1045:100 on a Synology).
+ *    running as root keeps files owned by the share's user, e.g. 1000:100 on a NAS).
  *  - Nothing is ever deleted: delete_note moves files to `<root>/.trash/<timestamp>/…`, which the
  *    store and the search never see (dot-folder).
  *  - Optional `onWrite` command, run (shell) after writes, debounced, never blocking a write: a
@@ -41,7 +41,7 @@ const OLD_TEMP_RE = /^\..+\.memglow-tmp-\d+-[0-9a-f]{10}$/;
  */
 function ownershipWarning(rootStat, uid = typeof process.getuid === "function" ? process.getuid() : null) {
   if (uid == null || uid === 0 || !rootStat || rootStat.uid === uid) return null;
-  return `memglow memory server: warning: running as uid ${uid} but the notes folder belongs to uid ${rootStat.uid}:${rootStat.gid} — files it rewrites will belong to uid ${uid}. Run it as the folder's owner (e.g. 1045:100 on the NAS) or as root (it then gives new files the folder's owner).`;
+  return `memglow memory server: warning: running as uid ${uid} but the notes folder belongs to uid ${rootStat.uid}:${rootStat.gid} — files it rewrites will belong to uid ${uid}. Run it as the folder's owner (e.g. 1000:100 on the NAS) or as root (it then gives new files the folder's owner).`;
 }
 
 class WriteError extends Error {

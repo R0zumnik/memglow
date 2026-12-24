@@ -9,7 +9,7 @@ one sees who, what and where; calm at rest; still under reduced motion; cheap. N
 
 ## Instruments
 
-Harness: `<scratch>/tmp/design/ux-live/` (port 4885, its own copy of the knowledge
+Harness: `~/.claude/jobs/02575a2b/tmp/design/ux-live/` (port 4885, its own copy of the knowledge
 base — never production).
 
 - **`bench.js` — the light bench.** The real `tokens.css`, `shell.css`, `live.css`, `core.js`,

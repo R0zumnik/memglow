@@ -106,7 +106,7 @@ function leanToolList(tools) {
   });
 }
 
-function createTools({ store, project = store.project, readOnly = true, startedAt = Date.now(), writer = null, writeOptions = {}, serveFiles = "text", structuredRead = true, leanAnswers = false, log = () => {}, semantic: semanticIn, coreMap = {}, dataDir = null, indexNote = ["MEMORY", "index"], autoSplit = null, structure = null, archive = null, searchUsage: searchUsageIn, archivePenalty: archivePenaltyIn }) {
+function createTools({ store, project = store.project, readOnly = true, startedAt = Date.now(), writer = null, writeOptions = {}, serveFiles = "text", structuredRead = true, leanAnswers = false, log = () => {}, semantic: semanticIn, coreMap = {}, dataDir = null, indexNote = ["MEMORY", "index"], autoSplit = null, structure = null, archive = null, journal = null, searchUsage: searchUsageIn, archivePenalty: archivePenaltyIn }) {
   // Optional, local-first semantic search (lib/store/semantic.js) — self-configuring from env /
   // memglow.config.json, OFF unless a provider is actually set there (see that module's header
   // comment). `semanticIn` (tests): pass an engine to control it directly, or `null` to force it
@@ -485,7 +485,7 @@ function createTools({ store, project = store.project, readOnly = true, startedA
       const p = r.primary_result;
       const lines = [`## ${p.title}`, `permalink: ${p.permalink}`];
       if (p.content) lines.push("", p.content);
-      if (r.observations.length) { lines.push("", "### Observations"); for (const o of r.observations) lines.push(`- [${o.category}] ${o.content}`); }
+      // No list of the observations: each one is a line of the body just shown (JSON keeps the list).
       const rels = r.related_results.filter((x) => x.type === "relation");
       if (rels.length) { lines.push("", "### Relations"); for (const x of rels) lines.push(`- ${x.relation_type} [[${x.to_entity || x.to_name}]]`); }
       const ents = r.related_results.filter((x) => x.type !== "relation");
@@ -693,20 +693,28 @@ function createTools({ store, project = store.project, readOnly = true, startedA
    * if it were (a scan with 0 real duplicates among 50 checked pairs read "duplicates on (50
    * reported)"). Now shows the real find count AND the checked count, using the worker's own
    * `foundCount`/`checkedCount` (falling back to counting `reported` itself, for an older worker
-   * that does not set them yet).
+   * that does not set them yet). 0.7.13: "… Not split: garden-pump (a single section)." follows when
+   * a note over the threshold will stay whole.
    */
   function maintenanceLine() {
     if (!autoSplit || typeof autoSplit.status !== "function" || !structure || typeof structure.status !== "function") return "";
     const as = autoSplit.status();
     const st = structure.status();
     const issues = st.issues.total - ((st.issues.byRule && st.issues.byRule.D1) || 0); // D1 candidates are listed on the "Needs your eye" line
-    const over = as.pendingCount;
+    // 0.7.13: the notes really over the threshold, not the queue (empty once the worker gave up).
+    const over = as.over ? as.over.count : as.pendingCount;
+    const blocked = as.enabled && as.over ? as.over.blocked : [];
+    const whole = blocked.length ? ` Not split: ${blocked.slice(0, 2).map((b) => `${b.note} (${b.why})`).join(", ")}${blocked.length > 2 ? `, +${blocked.length - 2} more` : ""}.` : "";
     let paren = `auto-split ${as.enabled ? "on" : "off"}`;
     if (archive && typeof archive.status === "function") {
       const ar = archive.status();
       paren += `, archive ${ar.enabled ? "on" : "off"}`;
     }
-    return `maintenance: ${issues} structure issue${issues === 1 ? "" : "s"}, ${over} note${over === 1 ? "" : "s"} over threshold (${paren}).`;
+    // 0.7.13: only when there is something to look at (what is set aside after a rollback is not).
+    const k = journal && typeof journal.kept === "function" ? journal.kept() : null;
+    const waiting = k && k.waiting ? ` ${k.waiting} interrupted change${k.waiting === 1 ? "" : "s"} not settled yet.` : "";
+    const damaged = k && k.unreadable ? ` ${k.unreadable} damaged change file${k.unreadable === 1 ? "" : "s"} kept in the data folder (write-journal).` : "";
+    return `maintenance: ${issues} structure issue${issues === 1 ? "" : "s"}, ${over} note${over === 1 ? "" : "s"} over threshold (${paren}).${whole}${waiting}${damaged}`;
   }
 
   /**
@@ -733,6 +741,7 @@ function createTools({ store, project = store.project, readOnly = true, startedA
     R5: ["orphan note", "orphan notes"],
     R6: ["note in the wrong index section", "notes in the wrong index section"],
     R7: ["note with an unknown theme", "notes with an unknown theme"],
+    R8: ["subtheme written two ways", "subthemes written two ways"],
   };
   function watchLine() {
     if (!structure || typeof structure.status !== "function") return "";

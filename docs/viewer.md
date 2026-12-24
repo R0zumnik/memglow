@@ -87,7 +87,7 @@ by the small `public/i18n.js` on demand. **To add a language**:
 <a id="control-panel"></a>
 ## 🎚️ Control panel
 
-**Settings → Control** opens the control panel on its own page, **`/panel`** (same access rule as
+**Settings → Display → Tools → Night Shift** opens the control panel on its own page, **`/panel`** (same access rule as
 the memory page). It answers four questions in order: is everything fine, what did memglow do
 while nobody was using the memory, what does it need from you, and what does it save.
 

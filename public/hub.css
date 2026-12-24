@@ -1,8 +1,8 @@
 /*!
  * memglow — Settings drawer ("Souffle" shell, 0.7.9). MIT License.
  *
- * One place for what belongs to the memory: its groups and folders, the AI it may use, the
- * assistant, and the door to the display settings. A page on the right edge of a wide screen (the
+ * One place for what belongs to the memory: its groups and folders, the AI that works on it, and
+ * the door to the display settings. A page on the right edge of a wide screen (the
  * memory stays in view beside it), a sheet from the bottom on a phone. Tokens only (tokens.css).
  */
 .mg-hub { position: fixed; inset: 0; z-index: 200; }
@@ -19,7 +19,7 @@
 .mg-hub__title { margin: 0; color: var(--mg-ink); font: 700 var(--mg-t-xl)/var(--mg-lh-tight) var(--mg-f-display); letter-spacing: var(--mg-track-display); }
 .mg-shell .mg-hub__close { border-radius: var(--mg-r-pill); }
 
-/* The four sections: one row that shares its width by the length of each name ("IA" leaves room to
+/* The three sections: one row that shares its width by the length of each name ("IA" leaves room to
    "Affichage"), each name whole at 390 px in the eight languages.
    ONE grammar for "this one is chosen", here and in the segmented controls below (mood, theme): a
    tint of the accent with its ink. The full accent stays for a main action and for a switch that is on. */
@@ -49,20 +49,63 @@
 .mg-shell .mg-hub .mg-cost__sub { max-width: 62ch; margin: 0; color: var(--mg-ink-2); font-size: var(--mg-t-xs); line-height: 1.55; }
 .mg-shell .mg-hub .mg-zones__row { padding: var(--mg-s-3) 0; border-color: var(--mg-line); }
 .mg-shell .mg-hub .mg-zones__label { min-height: 40px; border-color: var(--mg-line-2); border-radius: var(--mg-r-sm); background: var(--mg-surface-2); color: var(--mg-ink); font-size: var(--mg-t-sm); font-weight: 600; }
-.mg-shell .mg-hub .mg-zones__row .mg-cost__det { flex-basis: 100%; color: var(--mg-ink-3); font-size: var(--mg-t-2xs); }
+.mg-shell .mg-hub .mg-zones__row .mg-cost__det { flex: none; color: var(--mg-ink-2); font-size: var(--mg-t-xs); }
+/* A group: its colour, its name (a field), its count; then its folders, always in view; then Protect. */
+.mg-shell .mg-hub .mg-zones__list { display: grid; gap: var(--mg-s-3); margin: 0; }
+.mg-shell .mg-hub .mg-zones__row { padding: var(--mg-s-4); border: 1px solid var(--mg-line); border-radius: var(--mg-r-md); background: var(--mg-surface-2); }
+.mg-shell .mg-hub .mg-zones__label { flex: 1 1 140px; max-width: none; background: var(--mg-surface); }
+.mg-shell .mg-hub .mg-zones__folders { flex: 1 0 100%; display: flex; align-items: center; gap: var(--mg-s-3); min-width: 0; margin: 0; color: var(--mg-ink-2); font-size: var(--mg-t-xs); }
+.mg-zones__folders > span { flex: none; }
+.mg-zones__folders ul { display: flex; flex-wrap: wrap; gap: var(--mg-s-2); min-width: 0; margin: 0; padding: 0; list-style: none; }
+.mg-zones__folders li { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 var(--mg-s-3) 0 var(--mg-s-2); border: 1px solid var(--mg-line-2); border-radius: var(--mg-r-sm); color: var(--mg-ink); font-size: var(--mg-t-sm); line-height: 1.3; overflow-wrap: anywhere; }
+.mg-zones__folders svg { flex: none; color: var(--mg-ink-3); }
+.mg-shell .mg-hub .mg-zones__check { flex: 1 0 100%; min-height: var(--mg-tap); padding: 0; border: 0; border-radius: 0; background: none; font-size: var(--mg-t-sm); }
 .mg-shell .mg-hub .mg-zones__btns, .mg-shell .mg-hub .mg-setup__nav { margin-top: var(--mg-s-5); }
 .mg-shell .mg-hub .mg-zones__status, .mg-shell .mg-hub .mg-setup__status { color: var(--mg-ink-2); font-size: var(--mg-t-xs); }
 .mg-shell .mg-hub .mg-zones--plie:not([hidden]) { display: grid; gap: var(--mg-s-4); }
 
-/* The assistant and the display: a card says what lies there, a button goes to it. */
-.mg-hub__card { display: grid; gap: var(--mg-s-3); padding: var(--mg-s-5); border: 1px solid var(--mg-line); border-radius: var(--mg-r-md); background: var(--mg-surface-2); }
-.mg-hub__card-title { margin: 0; color: var(--mg-ink); font: 700 var(--mg-t-lg)/var(--mg-lh-snug) var(--mg-f-display); letter-spacing: var(--mg-track-display); }
-.mg-hub__card-text { margin: 0; max-width: 62ch; color: var(--mg-ink-2); font-size: var(--mg-t-xs); line-height: 1.55; }
+/* AI: the state of the automatic work first, in words; then the on-demand assistant, its provider and model; the rest folded. */
+.mg-hub__sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.mg-shell .mg-hub .mg-llmset:not([hidden]) { display: grid; gap: var(--mg-s-5); }
+.mg-auto { display: grid; gap: var(--mg-s-3); justify-items: start; padding: var(--mg-s-5); border: 1px solid var(--mg-line); border-radius: var(--mg-r-md); background: var(--mg-surface-2); }
+.mg-auto p { margin: 0; }
+.mg-auto__title { color: var(--mg-ink-2); font-size: var(--mg-t-xs); font-weight: 600; }
+.mg-auto__state { display: flex; align-items: baseline; gap: var(--mg-s-3); margin: 0; color: var(--mg-ink); font: 700 var(--mg-t-lg)/var(--mg-lh-snug) var(--mg-f-display); letter-spacing: var(--mg-track-display); }
+.mg-auto__dot { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--mg-ink-3); }
+.mg-auto__dot--ok { background: var(--mg-ok); }
+.mg-auto__dot--warn { background: var(--mg-warn); }
+.mg-auto__say { max-width: 62ch; color: var(--mg-ink-2); font-size: var(--mg-t-sm); }
+.mg-auto__warn { max-width: 62ch; color: var(--mg-warn); font-size: var(--mg-t-sm); }
+.mg-auto__hint { color: var(--mg-ink-3); font-size: var(--mg-t-xs); }
+.mg-auto__facts { display: grid; gap: var(--mg-s-2); width: 100%; margin: 0; font-size: var(--mg-t-sm); }
+.mg-auto__facts > div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 0 var(--mg-s-3); }
+.mg-auto__facts dt { color: var(--mg-ink-2); }
+.mg-auto__facts dd { margin: 0; color: var(--mg-ink); overflow-wrap: anywhere; }
+.mg-shell .mg-hub .mg-auto__open { color: var(--mg-ink); text-decoration: none; }
+.mg-shell .mg-hub .mg-setup__body { gap: var(--mg-s-3); }
+.mg-shell .mg-hub .mg-ai-switch { height: auto; min-height: 64px; padding: var(--mg-s-4); }
+.mg-ai-switch b { display: block; font: 700 var(--mg-t-md)/var(--mg-lh-snug) var(--mg-f-display); }
+.mg-ai-switch small { display: block; margin-top: 2px; color: var(--mg-ink-2); font-size: var(--mg-t-xs); line-height: 1.5; }
+.mg-ai-current { display: grid; gap: var(--mg-s-3); min-width: 0; padding: var(--mg-s-4); border: 1px solid var(--mg-line); border-radius: var(--mg-r-md); background: var(--mg-surface-2); }
+.mg-ai-current .mg-ai-fold { background: var(--mg-surface); }
+.mg-ai-tags { margin: 0; }
+.mg-hub .mg-ai-switch input { flex: none; }
+@media (min-width: 641px) { .mg-hub .mg-setup__field { grid-template-columns: 10.5rem minmax(0, 1fr); } }
+.mg-hub .mg-setup__field { color: var(--mg-ink-2); font-size: var(--mg-t-sm); }
+.mg-hub .mg-setup__input { min-height: 40px; border-color: var(--mg-line-2); color: var(--mg-ink); font-size: var(--mg-t-sm); }
+.mg-hub .mg-setup__tuning { padding: 0; border: 0; }
+.mg-hub .mg-setup__hint, .mg-hub .mg-setup__note, .mg-hub .mg-setup__keystate, .mg-hub .mg-setup__privacy, .mg-hub .mg-setup__usage li { font-size: var(--mg-t-xs); }
+.mg-hub .mg-setup__hint, .mg-hub .mg-setup__keystate { color: var(--mg-ink-2); }
+.mg-hub .mg-ai-fold .mg-set__adv-s span { flex: 0 1 auto; }
+.mg-hub .mg-ai-fold .mg-set__adv-s small { color: var(--mg-ink-2); font-size: var(--mg-t-xs); white-space: normal; text-align: right; }
+.mg-hub .mg-ai-fold .mg-setup__field { grid-template-columns: minmax(0, 1fr); } /* long labels: above their field */
+
+/* What lies elsewhere: a sentence says it, a button goes to it. */
 .mg-hub__card-state { margin: 0; padding-left: var(--mg-s-3); border-left: 2px solid var(--mg-accent); color: var(--mg-ink); font-size: var(--mg-t-xs); font-weight: 600; line-height: 1.5; }
 .mg-hub__card-state[hidden] { display: none; }
 .mg-hub__card-btns { display: flex; flex-wrap: wrap; gap: var(--mg-s-2); }
 .mg-hub__card-btns [hidden] { display: none; }
-.mg-hub__more { padding-top: var(--mg-s-2); }
+.mg-hub__more { display: grid; gap: var(--mg-s-3); padding-top: var(--mg-s-4); border-top: 1px solid var(--mg-line); }
 
 /* The foot: one quiet row to another page (the phone's Night Shift), under every section. */
 .mg-hub__foot { flex: none; display: none; }
@@ -161,9 +204,10 @@
   .mg-hub__body { padding: var(--mg-s-4) var(--mg-s-4) var(--mg-s-6); }
   .mg-hub__foot { display: block; padding: var(--mg-s-3) var(--mg-s-4) calc(var(--mg-s-3) + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--mg-line); }
   .mg-hub__foot:empty { padding-top: 0; border-top: 0; }
-  .mg-shell .mg-hub .mg-hub__more-night { display: none; } /* the foot's row is the phone's door to Night Shift */
-  .mg-hub__card { padding: var(--mg-s-4); }
-  .mg-hub__card-text, .mg-shell .mg-hub .mg-cost__sub { font-size: var(--mg-t-sm); }
+  .mg-auto { padding: var(--mg-s-4); }
+  .mg-auto__facts > div { grid-template-columns: minmax(0, 1fr); }
+  .mg-hub .mg-setup__input, .mg-shell .mg-hub .mg-zones__label { min-height: var(--mg-tap); font-size: 16px; } /* 16 px: iOS does not zoom in on the field */
+  .mg-shell .mg-hub .mg-cost__sub { font-size: var(--mg-t-sm); }
   .mg-shell .mg-hub .bn-btn { min-height: var(--mg-tap); }
   .mg-shell .mg-hub .mg-iconbtn { width: var(--mg-tap); min-width: var(--mg-tap); }
   .mem-options__memoire { order: -1; }

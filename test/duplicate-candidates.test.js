@@ -52,7 +52,7 @@ test("findDuplicatePairs (0.5.5 bug fix): requires the SAME declared theme when 
 
 test("findDuplicatePairs (0.5.6 bug fix): a feedback/* note is NEVER paired with a project/* one, whatever they share", () => {
   const notes = [
-    { id: "feedback-latitude-boundaries", label: "Autonomy boundaries feedback", description: "the owner's feedback on autonomy, scope and decision boundaries for the project", theme: "work", subtheme: "process" },
+    { id: "feedback-latitude-boundaries", label: "Autonomy boundaries feedback", description: "The owner's feedback on autonomy, scope and decision boundaries for the project", theme: "work", subtheme: "process" },
     { id: "project-gadgets-v04-strategy", label: "Autonomy boundaries project strategy", description: "Strategy notes on autonomy, scope and decision boundaries for the project", theme: "work", subtheme: "process" },
   ];
   // Both the same declared theme AND subtheme, and a strong title overlap — every other gate
@@ -66,7 +66,7 @@ test("findDuplicatePairs (0.5.6 bug fix): a feedback/* note is NEVER paired with
 test("findDuplicatePairs (0.5.6 bug fix): two project/* notes sharing only the broad theme 'project' (and, here, an identical masked-secret placeholder — both mention tokens/secrets so maskSecrets collapses their whole id+label+description line the same way, a real false-positive source on its own), different subthemes and no real title overlap, are no longer paired", () => {
   const notes = [
     { id: "project-gadgets-v04-strategy", label: "Memglow v0.4 strategy", description: "Strategy covering memglow api token rotation and secrets handling for the project", theme: "project", subtheme: "memglow" },
-    { id: "project-acme-portal-tile-links-keys", label: "R0zumnik hub bento shares and secrets", description: "How the r0zumnik project hub shares bento config and secrets handling", theme: "project", subtheme: "r0zumnik" },
+    { id: "project-acme-portal-tile-links-secrets", label: "Acme portal tile links and secrets", description: "How the acme project portal shares tile config and secrets handling", theme: "project", subtheme: "acme" },
   ];
   // 0.6.1: the masked placeholder leaves only 4 significant words, below MIN_SHARED (6) — excluded
   // even with the same subtheme.
@@ -118,10 +118,10 @@ test("findDuplicatePairs (0.6.1): hub siblings, hub/part and 4-shared-word pairs
     { id: hub + "-photo-lot-1", label: "Archive map photo lot", description: d, tokens: 5 },
     { id: hub + "-scans-b", label: "Archive map photo lot", description: d, tokens: 5 },
     { id: "x", label: "x", description: "y", partOf: hub, tokens: 1 }]), []);
-  const ha = "Heating alarmo script archived yaml cleanup audit lot home assistant";
+  const ha = "Heating beeper script archived yaml cleanup audit lot home assistant";
   assert.deepStrictEqual(dup.findDuplicatePairs([
-    { id: "project-nx-audit-2026-11-tidying-set-b-outdated-yaml-heating-beeper-script", label: "Heating alarmo script", description: ha, partOf: "project-nx-audit-2026-11", tokens: 9 },
-    { id: "project-nx-audit-2026-11-tidying-set-b-outdated-yaml-ac-beeper-script", label: "AC alarmo script", description: ha, partOf: "project-nx-audit-2026-11", tokens: 9 }]), []);
+    { id: "project-nx-audit-2026-11-tidying-set-b-outdated-yaml-heating-beeper-script", label: "Heating beeper script", description: ha, partOf: "project-nx-audit-2026-11", tokens: 9 },
+    { id: "project-nx-audit-2026-11-tidying-set-b-outdated-yaml-ac-beeper-script", label: "AC beeper script", description: ha, partOf: "project-nx-audit-2026-11", tokens: 9 }]), []);
   assert.deepStrictEqual(dup.findDuplicatePairs([
     { id: "project-gadgets-v04-strategy", label: "Memglow v04 strategy backlog bugs", description: "strategy backlog bugs release", tokens: 9 },
     { id: "project-gadgets-backlog-bugs", label: "Memglow backlog bugs strategy", description: "backlog bugs strategy release roadmap", tokens: 9 }]), []);

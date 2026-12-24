@@ -5,8 +5,10 @@
  *   1. AI tools        (which tools you use, and exactly how memglow sees each one)
  *   2. Assistant       (optional: off / on, one or several providers, model, address, key, test)
  *   3. Your big themes (the existing "Protected groups" screen, public/zones.js)
- * It can be run again from Settings → "First-run setup"; Settings → "AI settings" holds the same
- * choices permanently, with every provider setting, the assistant's own settings and usage.
+ * It can be run again from Settings → "First-run setup"; Settings → "AI" holds the same choices
+ * permanently. That tab says first, in words, whether the automatic work (the memory server's
+ * workers) is running, who does it and what it did last; then comes the on-demand assistant: its
+ * switch, provider and model, and everything else folded, with its value on the fold's own row.
  *
  * Saved on the memglow server (PUT /api/setup; secrets only through POST /api/setup/secret), with
  * memglow's header and the page's origin, like the saved view. A key typed here is sent once, then
@@ -42,7 +44,7 @@ var EN_SETUP = {
   "setup.useProvider": "Use", "setup.defaultProvider": "Default",
   "setup.notDetected": "not found here",
   "setup.model": "Model", "setup.modelDefault": "default: {model}", "setup.modelCliDefault": "your Claude Code default",
-  "setup.url": "Address (URL)", "setup.preset": "Service", "setup.presetCustom": "Other (address below)",
+  "setup.url": "Address (URL)", "setup.preset": "Service", "setup.presetCustom": "Other (address below)", "setup.clientOther": "Other MCP client",
   "setup.key": "API key", "setup.oauth": "Subscription token",
   "setup.keySet": "key: set", "setup.keyNotSet": "key: not set", "setup.keyNotNeeded": "key: not needed",
   "setup.keyFromEnv": "set by the environment variable {name}", "setup.keyFromPage": "saved from this page", "setup.keyFromFile": "from the file {name}",
@@ -62,12 +64,12 @@ var EN_SETUP = {
   "setup.blockedBodies": "The assistant needs MEMGLOW_SHOW_BODIES on: you must see the changes before anything is written.",
   "setup.blockedData": "The assistant needs a data folder outside your notes (MEMGLOW_DATA_DIR) for its backups.",
   "setup.blockedKey": "memglow.config.json contains an API key field: remove it, keys go in the environment or a mode-600 file.",
-  "setup.step3": "Your big themes",
+  "setup.step3": "Your groups",
   "setup.finish": "Finish",
   "setup.again": "First-run setup",
   "aiset.title": "AI settings",
-  "aiset.intro": "Which AI the assistant uses, and how. Saved on this memglow instance; an environment variable always wins over this page, and this page over memglow.config.json.",
-  "aiset.enabled": "Assistant",
+  "aiset.intro": "It works only when you ask, and writes only what you approve. Choose here the AI it uses.",
+  "aiset.enabled": "On-demand assistant",
   "aiset.default": "Default provider",
   "aiset.add": "Add a provider", "aiset.addBtn": "Add", "aiset.remove": "Remove this provider",
   "aiset.fromConfig": "from memglow.config.json",
@@ -77,7 +79,7 @@ var EN_SETUP = {
   "aiset.priceIn": "Price, input (USD / million tokens)", "aiset.priceOut": "Price, output (USD / million tokens)",
   "aiset.capEstimate": "At most ≈ {cost} per request for the answer ({n} output tokens at this price).",
   "aiset.capUnknown": "Set a price to see the maximum cost of an answer.",
-  "aiset.tuning": "Assistant settings",
+  "aiset.tuning": "Thresholds and backup",
   "aiset.largeNote": "A note is too large above (tokens)", "aiset.chunk": "Size of the parts when splitting (tokens)",
   "aiset.missing": "Lines allowed to go missing in a split", "aiset.missingWarn": "Above 0, a split may drop lines of your note: memglow will still show every change before writing.",
   "aiset.backup": "Backup before writing", "aiset.backupAuto": "Automatic (git if your notes are a repository, else a copy)", "aiset.backupGit": "Git snapshot", "aiset.backupCopy": "Copy in the data folder",
@@ -87,7 +89,7 @@ var EN_SETUP = {
   "aiset.usageCost": "estimated {c7} (7 days), {c30} (30 days)",
   "aiset.usageSub": "included in your subscription", "aiset.usageLocal": "free (on this machine)", "aiset.usageNoPrice": "no price set",
   "aiset.rules": "Memory rules",
-  "aiset.rulesIntro": "memglow's built-in memory-hygiene rules, delivered automatically to your assistant through the MCP proxy and memglow's own MCP server. Calibrated on real use — most people never need to change them.",
+  "aiset.rulesIntro": "memglow's built-in memory-hygiene rules, delivered automatically to your AI tools through the MCP proxy and memglow's own MCP server. Calibrated on real use — most people never need to change them.",
   "aiset.rulesEnabled": "Deliver these rules",
   "aiset.rulesExtra": "Extra rules (one per line, added to the built-in ones)",
   "aiset.rulesOverride": "Replace entirely (advanced): your own text instead of the built-in rules",
@@ -96,6 +98,56 @@ var EN_SETUP = {
   "aiset.rulesReset": "Reset to the built-in rules",
   "aiset.rulesEnvLocked": "Turned off by the environment variable MEMGLOW_RULES.",
   "setup.rulesOnRecommended": "on (recommended) — adjustable later in Settings → AI settings.",
+  "aiset.savedNote": "Saved on this memglow instance. An environment variable always wins over this page, and this page over memglow.config.json.",
+  "aiset.choose": "Choose a provider",
+  "aiset.more": "Connection, key and limits",
+  "aiset.others": "Other providers",
+  "aiset.tuningSum": "too large above {large} tokens, parts of {chunk}",
+  "aiset.rulesOnSum": "delivered",
+  "aiset.rulesOffSum": "not delivered",
+  "aiset.usageSum": { one: "{n} request in 7 days", other: "{n} requests in 7 days" },
+  "aiset.autoTitle": "Automatic work",
+  "aiset.autoOn": "The automatic work is running.",
+  "aiset.autoPart": "Only part of the automatic work is running.",
+  "aiset.autoStopped": "The automatic work has stopped.",
+  "aiset.autoWait": "The automatic work is waiting for its AI.",
+  "aiset.autoOff": "The automatic work is off.",
+  "aiset.autoOffText": "No note is split, linked or archived by itself. Night Shift says how to turn it on.",
+  "aiset.autoNone": "The automatic work is not set up.",
+  "aiset.autoNoneText": "This page is not connected to a memory server, which does that work. Night Shift gives the steps.",
+  "aiset.autoUnseen": "memglow cannot tell whether the automatic work is running.",
+  "aiset.autoUnseenText": "The memory server did not answer. Night Shift says what to check.",
+  "aiset.autoRefused": "Its AI refused the key or the sign-in. Nothing in your notes was changed.",
+  "aiset.autoNoKey": "Its AI has no key yet, so splitting and archiving wait.",
+  "aiset.autoFailed": "A later attempt failed, {when}. Nothing was changed.",
+  "aiset.autoWho": "Done by",
+  "aiset.autoModel": "{provider}, model {model}",
+  "aiset.autoRules": "memglow itself, with fixed rules, no AI",
+  "aiset.autoTasks": "Tasks",
+  "aiset.autoLast": "Last action",
+  "aiset.autoLastNone": "none in the last 7 days",
+  "aiset.autoWhere": "This AI is chosen on the memory server, not on this page.",
+  "aiset.autoOpen": "Open Night Shift",
+  "panel.kvProvider": "Provider",
+  "panel.kvNext": "Next pass",
+  "panel.statusPaused": "Paused",
+  "panel.statusWaiting": "Waiting",
+  "panel.splitWaits": "Automatic splitting waits until {when}.",
+  "panel.prov.anthropic": "Anthropic API",
+  "panel.prov.openai-compatible": "OpenAI-compatible API",
+  "panel.prov.claude-code": "Claude Code subscription",
+  "panel.did.split": { one: "Split into {n} part", other: "Split into {n} parts" },
+  "panel.did.archived": { one: "{n} section moved to the archive", other: "{n} sections moved to the archive" },
+  "panel.did.journal": { one: "{n} old dated entry moved to its log note", other: "{n} old dated entries moved to its log note" },
+  "panel.ev.fix": "Structure fix",
+  "control.workerAutoSplit": "Auto-split",
+  "control.workerStructure": "Structure guardian",
+  "control.workerArchive": "Auto-archive",
+  "common.loading": "Loading…",
+  "common.daysAgo": { one: "{n} day ago", other: "{n} days ago" },
+  "common.hoursAgo": { one: "{n} hour ago", other: "{n} hours ago" },
+  "common.minutesAgo": { one: "{n} minute ago", other: "{n} minutes ago" },
+  "common.secondsAgo": { one: "{n} second ago", other: "{n} seconds ago" },
   "aiset.save": "Save", "aiset.close": "Close",
   "aiset.err.secret-field": "a key can only be saved with its own “Save key” button",
   "aiset.err.destination-change-needs-local": "changing the address of a provider that has a key needs this computer, or a password and HTTPS",
@@ -111,7 +163,7 @@ function resolveTextSetup(dict, key, params) {
   var entry = dict ? dict[key] : undefined;
   if (entry === undefined || entry === null) return key;
   var str = entry;
-  if (typeof entry === "object") str = entry.other || entry.one || key;
+  if (typeof entry === "object") str = (params && params.n === 1 && entry.one) || entry.other || entry.one || key;
   if (typeof str !== "string") return key;
   if (!params) return str;
   return str.replace(/\{(\w+)\}/g, function (m, name) {
@@ -126,10 +178,119 @@ function defaultSetupT(key, params) {
 
 var SETUP_CLI = "npx github:R0zumnik/memglow init";
 
+/** A folded part of AI settings: its name, its value now, and what it holds. `id` keeps it open across a redraw. */
+function setupFold(id, title, value, inner, open) {
+  return '<details class="mg-set__adv mg-ai-fold" data-fold="' + sEsc(id) + '"' + (open ? " open" : "") + '><summary class="mg-set__adv-s"><span>' + sEsc(title) + '</span><small>' + sEsc(value || "") + '</small></summary>' +
+    '<div class="mg-set__adv-body">' + inner + '</div></details>';
+}
+
+/* ---- the automatic work, in words ----
+   What GET /api/setup (control.memoryMaintenance) and GET /api/maintenance/events already tell the
+   control panel, reduced to what a person asks first: does it run, who does it, what did it do last?
+   The workers' own AI is chosen on the memory server: it is named here, never changed from here. */
+var SETUP_WORKERS = [
+  { id: "split", from: "autoSplit", name: "control.workerAutoSplit" },
+  { id: "structure", from: "structure", name: "control.workerStructure" },
+  { id: "archive", from: "archive", name: "control.workerArchive" }
+];
+function setupTime(x) { var t = typeof x === "number" ? x : x ? Date.parse(x) : NaN; return isFinite(t) ? t : null; }
+/**
+ * { state, tasks: [{ id, name, stopped, waiting }], ai: { id, model } | null, last, failed, next, waitUntil, noKey, events }.
+ * state: "none" (no memory server) | "unseen" (no answer) | "off" | "stopped" (every task gave up on
+ * its AI's credentials) | "part" (some did) | "wait" (its only task waits for the AI) | "on".
+ * `last`: the newest thing done in 7 days; `failed`: when a try failed after it. Pure.
+ */
+function setupAutoModel(s, ev, now) {
+  now = now || Date.now();
+  var mm = (s && s.control && s.control.memoryMaintenance) || { configured: false };
+  var out = { state: "none", tasks: [], ai: null, last: null, failed: null, next: null, waitUntil: null, noKey: false, events: !!(ev && ev.ok) };
+  if (!mm.configured) return out;
+  if (!mm.ok) { out.state = "unseen"; return out; }
+  var sc = (out.events && ev.schedule) || {}, stAi = sc.structure && sc.structure.ai;
+  SETUP_WORKERS.forEach(function (w) {
+    var x = mm[w.from];
+    if (!x || !x.enabled) return;
+    var until = x.paused ? setupTime(x.paused.until) : null;
+    var t = { id: w.id, name: w.name, stopped: !!x.lastError, waiting: !x.lastError && until != null && until > now };
+    if (t.waiting) out.waitUntil = until;
+    var ai = w.id === "structure" ? (stAi && stAi.enabled ? stAi : null) : x;
+    if (ai && ai.provider && !out.ai) out.ai = { id: String(ai.provider), model: String(ai.model || "") };
+    if (w.id !== "structure" && ai && ai.provider === "anthropic" && !ai.keySet) { t.stopped = true; if (!x.lastError) out.noKey = true; }
+    out.tasks.push(t);
+    var next = setupTime((sc[w.from] || {}).nextScanAt) || setupTime(x.nextScanAt);
+    if (next != null && next > now && (out.next == null || next < out.next)) out.next = next;
+    (out.events && Array.isArray(ev[w.from]) ? ev[w.from] : []).forEach(function (e) {
+      var at = e ? setupTime(e.t) : null;
+      if (at == null || at > now) return;
+      if (e.kind === "split" || e.kind === "fix" || e.kind === "archived" || e.kind === "journal") {
+        if (!out.last || at >= out.last.t) out.last = { t: at, kind: e.kind, note: e.note || "", n: parseInt(e.detail, 10) || 0 };
+      } else if (/fail|error/.test(String(e.kind)) && (out.failed == null || at > out.failed)) out.failed = at;
+    });
+  });
+  if (out.last && out.failed != null && out.failed <= out.last.t) out.failed = null;
+  var stopped = out.tasks.filter(function (t) { return t.stopped; }).length, waiting = out.tasks.filter(function (t) { return t.waiting; }).length;
+  out.state = !out.tasks.length ? "off" : stopped === out.tasks.length ? "stopped" : stopped ? "part" : waiting === out.tasks.length ? "wait" : "on";
+  return out;
+}
+function setupAgo(ms, T) {
+  var m = Math.round(Math.max(0, ms) / 60000), h = Math.round(m / 60);
+  if (m < 1) return T("common.secondsAgo", { n: Math.round(Math.max(0, ms) / 1000) });
+  return m < 60 ? T("common.minutesAgo", { n: m }) : h < 24 ? T("common.hoursAgo", { n: h }) : T("common.daysAgo", { n: Math.round(h / 24) });
+}
+/** "14:05" today, "Fri 14:05" another day, in the page language. */
+function setupClock(ms, now, lang) {
+  var o = { hour: "2-digit", minute: "2-digit" };
+  if (new Date(ms).toDateString() !== new Date(now).toDateString()) o.weekday = "short";
+  try { return new Intl.DateTimeFormat(lang || "en", o).format(new Date(ms)); } catch (e) { return new Date(ms).toISOString().slice(11, 16); }
+}
+/** The AI's name: "Claude Code subscription, model sonnet". */
+/** The provider's name in the reader's language; the server's own (English) label when there is none. */
+function setupProvName(p, T) {
+  var k = "panel.prov." + p.id, v = T(k);
+  if (v === k) return String(p.label || p.id).replace(/ \(on this machine\)$/, ""); // the tag beside it says "local"
+  return p.id === "openai-compatible" ? v + " (OpenAI, Mistral, OpenRouter…)" : v;
+}
+function setupAiName(ai, T) {
+  var k = "panel.prov." + ai.id, v = T(k), name = v === k ? ai.id : v;
+  return ai.model ? T("aiset.autoModel", { provider: name, model: ai.model }) : name;
+}
+/** The card at the top of the AI tab. `o` = { now, lang, title(id) → the note's title }. Never a server message, never a key. */
+function setupRenderAuto(m, T, o) {
+  T = T || defaultSetupT; o = o || {};
+  var now = o.now || Date.now(), title = o.title || function (id) { return id; };
+  var HEAD = { on: "autoOn", part: "autoPart", stopped: "autoStopped", wait: "autoWait", off: "autoOff", none: "autoNone", unseen: "autoUnseen" };
+  var tone = m.state === "on" ? "ok" : m.state === "part" || m.state === "stopped" || m.state === "wait" ? "warn" : "rest";
+  var p = function (text, cls) { return '<p class="mg-auto__' + (cls || "say") + '">' + sEsc(text) + '</p>'; };
+  var out = '<p class="mg-auto__title">' + sEsc(T("aiset.autoTitle")) + '</p><h3 class="mg-auto__state"><i class="mg-auto__dot mg-auto__dot--' + tone + '" aria-hidden="true"></i><span>' + sEsc(T("aiset." + HEAD[m.state])) + '</span></h3>';
+  if (m.state === "none" || m.state === "off" || m.state === "unseen") out += p(T("aiset." + HEAD[m.state] + "Text"));
+  else {
+    if (m.noKey) out += p(T("aiset.autoNoKey"), "warn");
+    else if (m.state === "part" || m.state === "stopped") out += p(T("aiset.autoRefused"), "warn");
+    if (m.waitUntil != null) out += p(T("panel.splitWaits", { when: setupClock(m.waitUntil, now, o.lang) }), "warn");
+    var row = function (k, v) { return '<div><dt>' + sEsc(T(k)) + '</dt><dd>' + v + '</dd></div>'; };
+    var last = "";
+    if (m.last) {
+      var DID = { split: "panel.did.split", archived: "panel.did.archived", journal: "panel.did.journal", fix: "panel.ev.fix" };
+      last = (m.last.note ? '<b>' + sEsc(title(m.last.note)) + '</b>. ' : "") + sEsc(T(DID[m.last.kind], { n: m.last.n || 1 })) + ', ' + sEsc(setupAgo(now - m.last.t, T));
+    } else if (m.events) last = sEsc(T("aiset.autoLastNone"));
+    out += '<dl class="mg-auto__facts">' + row("aiset.autoWho", sEsc(m.ai ? setupAiName(m.ai, T) : T("aiset.autoRules"))) +
+      (last ? row("aiset.autoLast", last) : "") +
+      row("aiset.autoTasks", m.tasks.map(function (t) { return sEsc(T(t.name)) + (t.stopped || t.waiting ? " (" + sEsc(T(t.stopped ? "panel.statusPaused" : "panel.statusWaiting").toLowerCase()) + ")" : ""); }).join(", ")) +
+      (m.next != null ? row("panel.kvNext", sEsc(setupClock(m.next, now, o.lang))) : "") + '</dl>';
+    if (m.failed != null && m.state === "on") out += p(T("aiset.autoFailed", { when: setupAgo(now - m.failed, T) }), "warn");
+    if (m.ai) out += p(T("aiset.autoWhere"), "hint");
+  }
+  return out + '<a class="bn-btn mg-auto__open" href="/panel">' + sEsc(T("aiset.autoOpen")) + '</a>';
+}
+
 /** How memglow sees one AI tool: { text, code } (code = a command to copy, may be ""). */
+/** The name of an AI tool as shown: product names are never translated; "any other" is a sentence. */
+function setupClientName(c, T) {
+  return c && c.id === "other-mcp" ? (T || defaultSetupT)("setup.clientOther") : c ? c.label : "";
+}
 function setupClientHelp(c, s, origin, T) {
   T = T || defaultSetupT;
-  var name = c.label;
+  var name = setupClientName(c, T);
   if (c.kind === "hook") {
     if (s.docker) return { text: T("setup.hookDocker", { name: name }), code: SETUP_CLI + " --agents " + c.id + "\nMEMGLOW_URL=" + (origin || "http://127.0.0.1:4747") + "\nMEMGLOW_TOKEN=…" };
     if (c.hook) return { text: T("setup.hookInstalled", { name: name }), code: "" };
@@ -149,7 +310,7 @@ function setupRenderClients(s, chosen, origin, T) {
     var on = ticked.indexOf(c.id) >= 0;
     var help = on ? setupClientHelp(c, s, origin, T) : null;
     return '<li class="mg-setup__client' + (help ? " mg-setup__client--aide" : "") + '">' +
-      '<label class="mg-setup__check"><input type="checkbox" name="client" value="' + sEsc(c.id) + '"' + (on ? " checked" : "") + (locked ? " disabled" : "") + '> ' + sEsc(c.label) +
+      '<label class="mg-setup__check"><input type="checkbox" name="client" value="' + sEsc(c.id) + '"' + (on ? " checked" : "") + (locked ? " disabled" : "") + '> ' + sEsc(setupClientName(c, T)) +
       (c.detected ? ' <span class="mg-setup__tag">' + sEsc(T("setup.detected")) + '</span>' : "") + '</label>' +
       (help ? '<p class="mg-setup__help">' + sEsc(help.text) + '</p>' + (help.code ? '<pre class="mg-setup__code">' + sEsc(help.code) + '</pre>' : "") : "") +
       '</li>';
@@ -199,6 +360,8 @@ function setupProviderFields(p, vals, entry, full, T) {
   var def = p.defaults && p.defaults.model ? T("setup.modelDefault", { model: p.defaults.model }) : (p.id === "claude-code" ? T("setup.modelCliDefault") : "");
   out += '<label class="mg-setup__field"><span>' + sEsc(T("setup.model")) + '</span>' + input("model", "text", ' list="' + listId + '" maxlength="128" autocomplete="off" spellcheck="false" placeholder="' + sEsc(def) + '"') + '</label>' +
     '<datalist id="' + listId + '">' + (p.models || []).map(function (m) { return '<option value="' + sEsc(m) + '"></option>'; }).join("") + '</datalist>';
+  var model = out;
+  out = "";
   if (f("preset")) {
     var cur = vals.baseUrl ? "" : (vals.preset || "openai");
     out += '<label class="mg-setup__field"><span>' + sEsc(T("setup.preset")) + '</span><select class="mg-setup__input" data-p="' + id + '" data-f="preset"' + (lock("preset") ? " disabled" : "") + '>' +
@@ -240,6 +403,12 @@ function setupProviderFields(p, vals, entry, full, T) {
     if (p.key === "set" && p.keySource === "page") out += '<button type="button" class="bn-btn" data-act="remove-key" data-p="' + id + '">' + sEsc(T("setup.removeKey")) + '</button>';
     out += '</div></div>';
   }
+  if (full) {
+    if (p.source !== "config") out += '<div class="mg-setup__btns"><button type="button" class="bn-btn bn-btn--quiet mg-setup__remove" data-act="drop" data-p="' + id + '">' + sEsc(T("aiset.remove")) + '</button></div>';
+    // Open by itself while something is missing to use this provider: the key field must not be hidden.
+    out = setupFold("p-" + p.id, T("aiset.more"), p.secret ? T(p.key === "set" ? "setup.keySet" : p.key === "not needed" ? "setup.keyNotNeeded" : "setup.keyNotSet") : "", out, p.available === false || (!!p.secret && p.key !== "set" && p.key !== "not needed"));
+  }
+  out = model + out;
   var pr = setupPrivacy(p, T);
   out += '<p class="' + pr.cls + '">' + sEsc(pr.text) + '</p>' +
     '<div class="mg-setup__btns"><button type="button" class="bn-btn" data-act="test" data-p="' + id + '">' + sEsc(T("setup.test")) + '</button></div>' +
@@ -254,37 +423,67 @@ function setupProviderFields(p, vals, entry, full, T) {
 function setupRenderProviders(s, state, full, T) {
   T = T || defaultSetupT;
   var a = s.assistant || { providers: [] };
+  if (full) return setupRenderAssistant(s, a, state, T);
   var out = "";
   var lockedOn = a.locked && a.locked.enabled;
-  out += '<fieldset class="mg-setup__onoff"><legend>' + sEsc(full ? T("aiset.enabled") : T("setup.step2")) + '</legend>' +
+  out += '<fieldset class="mg-setup__onoff"><legend>' + sEsc(T("setup.step2")) + '</legend>' +
     '<label class="mg-setup__check"><input type="radio" name="mg-ai-on" value="0"' + (!state.enabled ? " checked" : "") + (lockedOn ? " disabled" : "") + '> ' + sEsc(T("setup.assistantOff")) + '</label>' +
     '<label class="mg-setup__check"><input type="radio" name="mg-ai-on" value="1"' + (state.enabled ? " checked" : "") + (lockedOn ? " disabled" : "") + '> ' + sEsc(T("setup.assistantOn")) + '</label>' +
     (lockedOn ? '<span class="mg-setup__lock">' + sEsc(T("setup.locked", { name: lockedOn })) + '</span>' : "") + '</fieldset>';
   if (a.blocked) out += '<p class="mg-setup__note mg-setup__note--warn">' + sEsc(T(a.blocked === "no-bodies" ? "setup.blockedBodies" : a.blocked === "no-data-dir" ? "setup.blockedData" : "setup.blockedKey")) + '</p>';
   if (!state.enabled) return out;
-  var shown = a.providers.filter(function (p) { return !full || state.chosen[p.id]; });
-  out += '<ul class="mg-setup__providers">' + shown.map(function (p) {
+  out += '<ul class="mg-setup__providers">' + a.providers.map(function (p) {
     var on = !!state.chosen[p.id];
     var head = '<div class="mg-setup__phead">' +
-      (full ? '<strong>' + sEsc(p.label) + '</strong>'
-        : '<label class="mg-setup__check"><input type="checkbox" data-act="use" data-p="' + sEsc(p.id) + '"' + (on ? " checked" : "") + '> <strong>' + sEsc(p.label) + '</strong></label>') +
+      '<label class="mg-setup__check"><input type="checkbox" data-act="use" data-p="' + sEsc(p.id) + '"' + (on ? " checked" : "") + '> <strong>' + sEsc(setupProvName(p, T)) + '</strong></label>' +
       (p.id === "claude-code" && !p.detected ? ' <span class="mg-setup__tag mg-setup__tag--off">' + sEsc(T("setup.notDetected")) + '</span>' : "") +
       (on ? '<label class="mg-setup__check mg-setup__default"><input type="radio" name="mg-ai-default" value="' + sEsc(p.id) + '"' + (state.provider === p.id ? " checked" : "") + (a.locked && a.locked.provider ? " disabled" : "") + '> ' + sEsc(T("setup.defaultProvider")) + '</label>' : "") +
-      (full && p.source === "config" ? ' <span class="mg-setup__tag">' + sEsc(T("aiset.fromConfig")) + '</span>' : "") +
-      (full && p.source !== "config" ? '<button type="button" class="bn-btn bn-btn--quiet mg-setup__remove" data-act="drop" data-p="' + sEsc(p.id) + '">' + sEsc(T("aiset.remove")) + '</button>' : "") +
       '</div>';
     var reason = on && !p.available && p.reason ? '<p class="mg-setup__note mg-setup__note--warn">' + sEsc(p.reason) + '</p>' : "";
-    return '<li class="mg-setup__provider" data-provider="' + sEsc(p.id) + '">' + head + reason + (on ? setupProviderFields(p, state.chosen[p.id], s.secretEntry, full, T) : "") + '</li>';
+    return '<li class="mg-setup__provider" data-provider="' + sEsc(p.id) + '">' + head + reason + (on ? setupProviderFields(p, state.chosen[p.id], s.secretEntry, false, T) : "") + '</li>';
   }).join("") + '</ul>';
-  if (full) {
-    var rest = a.providers.filter(function (p) { return !state.chosen[p.id]; });
-    if (rest.length) {
-      out += '<div class="mg-setup__add"><label class="mg-setup__field"><span>' + sEsc(T("aiset.add")) + '</span><select class="mg-setup__input" id="mg-llmset-add">' +
-        rest.map(function (p) { return '<option value="' + sEsc(p.id) + '">' + sEsc(p.label) + '</option>'; }).join("") +
-        '</select></label><button type="button" class="bn-btn" data-act="add">' + sEsc(T("aiset.addBtn")) + '</button></div>';
-    }
+  return out;
+}
+/**
+ * AI settings: the on-demand assistant. Its switch, then ONE provider (the one it uses) with its
+ * model; the other configured ones, and "Add a provider", are folded. Shown whether it is on or
+ * off, so that what is set can always be seen (and is always sent back whole on Save).
+ */
+function setupRenderAssistant(s, a, state, T) {
+  var lockedOn = a.locked && a.locked.enabled, lockedP = a.locked && a.locked.provider;
+  var lock = function (name) { return name ? '<span class="mg-setup__lock">' + sEsc(T("setup.locked", { name: name })) + '</span>' : ""; };
+  var tags = function (p) {
+    return (p.id === "claude-code" && !p.detected ? ' <span class="mg-setup__tag mg-setup__tag--off">' + sEsc(T("setup.notDetected")) + '</span>' : "") +
+      (p.source === "config" ? ' <span class="mg-setup__tag">' + sEsc(T("aiset.fromConfig")) + '</span>' : "");
+  };
+  var reason = function (p) { return !p.available && p.reason ? '<p class="mg-setup__note mg-setup__note--warn">' + sEsc(p.reason) + '</p>' : ""; };
+  var out = '<label class="mem-reglage mem-reglage--case mg-ai-switch"><input type="checkbox" role="switch" name="mg-ai-on"' + (state.enabled ? " checked" : "") + (lockedOn ? " disabled" : "") + '> <span><b>' + sEsc(T("aiset.enabled")) + '</b><small>' + sEsc(T("aiset.intro")) + '</small></span></label>' + lock(lockedOn);
+  if (a.blocked) out += '<p class="mg-setup__note mg-setup__note--warn">' + sEsc(T(a.blocked === "no-bodies" ? "setup.blockedBodies" : a.blocked === "no-data-dir" ? "setup.blockedData" : "setup.blockedKey")) + '</p>';
+  var cur = a.providers.filter(function (p) { return p.id === state.provider && state.chosen[p.id]; })[0] || null;
+  out += '<div class="mg-ai-current"' + (cur ? ' data-provider="' + sEsc(cur.id) + '"' : "") + '><label class="mg-setup__field"><span>' + sEsc(T("panel.kvProvider")) + '</span><select class="mg-setup__input" name="mg-ai-provider"' + (lockedP ? " disabled" : "") + '>' +
+    (cur ? "" : '<option value="" selected>' + sEsc(T("aiset.choose")) + '</option>') +
+    a.providers.map(function (p) { return '<option value="' + sEsc(p.id) + '"' + (p === cur ? " selected" : "") + '>' + sEsc(setupProvName(p, T)) + '</option>'; }).join("") + '</select>' + lock(lockedP) + '</label>' +
+    (cur ? (tags(cur) ? '<p class="mg-ai-tags">' + tags(cur) + '</p>' : "") + reason(cur) + setupProviderFields(cur, state.chosen[cur.id], s.secretEntry, true, T) : "") + '</div>';
+  var others = a.providers.filter(function (p) { return p !== cur && state.chosen[p.id]; });
+  var rest = a.providers.filter(function (p) { return !state.chosen[p.id]; });
+  if (cur && (others.length || rest.length)) {
+    out += setupFold("others", T("aiset.others"), String(others.length), (others.length ? '<ul class="mg-setup__providers">' + others.map(function (p) {
+      return '<li class="mg-setup__provider" data-provider="' + sEsc(p.id) + '"><div class="mg-setup__phead"><strong>' + sEsc(setupProvName(p, T)) + '</strong>' + tags(p) + '</div>' + reason(p) + setupProviderFields(p, state.chosen[p.id], s.secretEntry, true, T) + '</li>';
+    }).join("") + '</ul>' : "") + (rest.length ? '<div class="mg-setup__add"><label class="mg-setup__field"><span>' + sEsc(T("aiset.add")) + '</span><select class="mg-setup__input" id="mg-llmset-add">' +
+        rest.map(function (p) { return '<option value="' + sEsc(p.id) + '">' + sEsc(setupProvName(p, T)) + '</option>'; }).join("") +
+        '</select></label><button type="button" class="bn-btn" data-act="add">' + sEsc(T("aiset.addBtn")) + '</button></div>' : ""));
   }
   return out;
+}
+/** Another provider picked in the list: the one left is forgotten only if it was never set (looked at, nothing typed). */
+function setupPickProvider(state, id, configured) {
+  var old = state.provider, v = state.chosen[old];
+  if (v && old !== id && !configured(old)) {
+    var typed = Object.keys(v).some(function (k) { return v[k] != null && v[k] !== "" && !(k === "confirmRemote" && v[k] === true) && !(k === "preset" && v[k] === "openai"); });
+    if (!typed) delete state.chosen[old];
+  }
+  state.chosen[id] = state.chosen[id] || {};
+  state.provider = id;
 }
 
 /** Assistant settings (AI settings only). */
@@ -299,7 +498,7 @@ function setupRenderTuning(s, vals, T) {
       (dis ? '<span class="mg-setup__lock">' + sEsc(T("setup.locked", { name: lock })) + '</span>' : "");
   };
   var b = vals.backup || "auto";
-  return '<fieldset class="mg-setup__tuning"><legend>' + sEsc(T("aiset.tuning")) + '</legend>' +
+  return setupFold("tuning", T("aiset.tuning"), T("aiset.tuningSum", { large: setupNum(vals.largeNoteTokens), chunk: setupNum(vals.splitChunkTokens) }), '<div class="mg-setup__tuning">' +
     '<label class="mg-setup__field"><span>' + sEsc(T("aiset.largeNote")) + '</span>' + num("largeNoteTokens", 200, 1000000) + '</label>' +
     '<label class="mg-setup__field"><span>' + sEsc(T("aiset.chunk")) + '</span>' + num("splitChunkTokens", 100, 1000000) + '</label>' +
     '<label class="mg-setup__field"><span>' + sEsc(T("aiset.missing")) + '</span>' + num("allowMissingLines", 0, 50) + '</label>' +
@@ -307,7 +506,7 @@ function setupRenderTuning(s, vals, T) {
     '<label class="mg-setup__field"><span>' + sEsc(T("aiset.backup")) + '</span><select class="mg-setup__input" data-t="backup">' +
     [["auto", "aiset.backupAuto"], ["git", "aiset.backupGit"], ["copy", "aiset.backupCopy"]].map(function (o) {
       return '<option value="' + o[0] + '"' + (o[0] === b ? " selected" : "") + '>' + sEsc(T(o[1])) + '</option>';
-    }).join("") + '</select></label></fieldset>';
+    }).join("") + '</select></label></div>', vals.allowMissingLines > 0);
 }
 
 /**
@@ -340,7 +539,7 @@ function setupRenderRules(s, vals, T) {
   vals = vals || r;
   var enabled = vals.enabled !== false;
   var preview = enabled ? (r.envDisabled ? "" : r.preview || "") : "";
-  return '<fieldset class="mg-setup__tuning mg-setup__rules"><legend>' + sEsc(T("aiset.rules")) + '</legend>' +
+  return setupFold("rules", T("aiset.rules"), T(enabled && !r.envDisabled ? "aiset.rulesOnSum" : "aiset.rulesOffSum"), '<div class="mg-setup__tuning mg-setup__rules">' +
     '<p class="mg-setup__hint">' + sEsc(T("aiset.rulesIntro")) + '</p>' +
     (r.envDisabled ? '<p class="mg-setup__note mg-setup__note--warn">' + sEsc(T("aiset.rulesEnvLocked")) + '</p>' : "") +
     '<label class="mg-setup__check"><input type="checkbox" data-r="enabled"' + (enabled ? " checked" : "") + (r.envDisabled ? " disabled" : "") + '> ' + sEsc(T("aiset.rulesEnabled")) + '</label>' +
@@ -351,7 +550,7 @@ function setupRenderRules(s, vals, T) {
     '<details class="mg-setup__rules-preview"><summary>' + sEsc(T("aiset.rulesPreview")) + '</summary><pre class="mg-setup__code">' +
     sEsc(preview || T("aiset.rulesPreviewOff")) + '</pre></details>' +
     '<button type="button" class="bn-btn bn-btn--quiet" data-act="rules-reset">' + sEsc(T("aiset.rulesReset")) + '</button>' +
-    '</fieldset>';
+    '</div>');
 }
 
 /** What the rules fieldset holds → the body of PUT /api/setup (rules part). `inputs` = [data-r]. */
@@ -372,7 +571,7 @@ function setupRenderUsage(s, T) {
   T = T || defaultSetupT;
   var u = s.usage || {};
   var labels = {};
-  ((s.assistant && s.assistant.providers) || []).forEach(function (p) { labels[p.id] = p.label; });
+  ((s.assistant && s.assistant.providers) || []).forEach(function (p) { labels[p.id] = setupProvName(p, T); });
   var ids = Object.keys(u);
   var body = ids.length ? '<ul class="mg-setup__usage">' + ids.map(function (id) {
     var r = u[id];
@@ -381,7 +580,8 @@ function setupRenderUsage(s, T) {
     return '<li>' + sEsc(T("aiset.usageRow", { name: labels[id] || id, n7: r.d7.n, n30: r.d30.n })) + ' · ' +
       sEsc(T("aiset.usageTokens", { inTok: r.d30.inTokens, outTok: r.d30.outTokens })) + ' · ' + sEsc(cost) + '</li>';
   }).join("") + '</ul>' : '<p class="mg-setup__hint">' + sEsc(T("aiset.usageNone")) + '</p>';
-  return '<fieldset class="mg-setup__tuning"><legend>' + sEsc(T("aiset.usage")) + '</legend>' + body + '</fieldset>';
+  var week = ids.reduce(function (n, id) { return n + (u[id].d7.n || 0); }, 0);
+  return setupFold("usage", T("aiset.usage"), T("aiset.usageSum", { n: week }), body);
 }
 
 /** Form state from GET /api/setup: what is configured now (wizard: Claude Code ticked if found). */
@@ -449,10 +649,11 @@ function setupErrorText(err, T) {
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     sEsc: sEsc, EN_SETUP: EN_SETUP, resolveTextSetup: resolveTextSetup, defaultSetupT: defaultSetupT,
-    setupClientHelp: setupClientHelp, setupRenderClients: setupRenderClients, setupProviderFields: setupProviderFields,
+    setupClientHelp: setupClientHelp, setupClientName: setupClientName, setupRenderClients: setupRenderClients, setupProviderFields: setupProviderFields,
     setupRenderProviders: setupRenderProviders, setupRenderTuning: setupRenderTuning, setupRenderUsage: setupRenderUsage,
     setupRenderRules: setupRenderRules, setupCollectRules: setupCollectRules, setupRenderRulesNotice: setupRenderRulesNotice,
     setupStateFrom: setupStateFrom, setupCollectProviders: setupCollectProviders, setupCollectTuning: setupCollectTuning,
+    setupFold: setupFold, setupAutoModel: setupAutoModel, setupRenderAuto: setupRenderAuto, setupPickProvider: setupPickProvider,
     setupErrorText: setupErrorText, setupKeyLine: setupKeyLine, setupPrivacy: setupPrivacy,
   };
 }
@@ -571,7 +772,13 @@ if (typeof module !== "undefined" && module.exports) {
     });
   }
   function handleProviderChange(t, state, bodyId) {
-    if (t.name === "mg-ai-on") { keepTyped(state, bodyId); state.enabled = t.value === "1"; return true; }
+    if (t.name === "mg-ai-on") { keepTyped(state, bodyId); state.enabled = t.type === "checkbox" ? !!t.checked : t.value === "1"; return true; }
+    if (t.name === "mg-ai-provider") {
+      if (!t.value) return false;
+      keepTyped(state, bodyId);
+      setupPickProvider(state, t.value, function (id) { return s.assistant.providers.some(function (p) { return p.id === id && p.configured; }); });
+      return true;
+    }
     if (t.name === "mg-ai-default") { state.provider = t.value; return false; }
     var act = t.getAttribute && t.getAttribute("data-act");
     if (act === "use") {
@@ -640,8 +847,50 @@ if (typeof module !== "undefined" && module.exports) {
   }
 
   // ---- AI settings ----
+  /** Which control has the focus, as a selector: a redraw replaces the nodes, the keyboard must not lose its place. */
+  function focusPath(box) {
+    var a = document.activeElement;
+    if (!a || !box.contains || !box.contains(a) || !a.getAttribute) return "";
+    if (a.id) return "#" + a.id;
+    if (a.name) return '[name="' + a.name + '"]';
+    var fold = a.tagName === "SUMMARY" && a.parentNode.getAttribute("data-fold");
+    if (fold) return '[data-fold="' + fold + '"] > summary';
+    return ["data-act", "data-p", "data-f", "data-t", "data-r"].map(function (k) { var v = a.getAttribute(k); return v ? "[" + k + '="' + v + '"]' : ""; }).join("");
+  }
   function renderAiset() {
-    el("mg-llmset-body").innerHTML = setupRenderProviders(s, aState, true, T) + setupRenderTuning(s, tuning, T) + setupRenderRules(s, rules, T) + setupRenderUsage(s, T);
+    var box = el("mg-llmset-body"), focus = focusPath(box), open = {};
+    Array.prototype.forEach.call(box.querySelectorAll("details[data-fold]"), function (d) { open[d.getAttribute("data-fold")] = d.open; });
+    box.innerHTML = setupRenderProviders(s, aState, true, T) + setupRenderTuning(s, tuning, T) + setupRenderRules(s, rules, T) + setupRenderUsage(s, T);
+    Array.prototype.forEach.call(box.querySelectorAll("details[data-fold]"), function (d) { var k = d.getAttribute("data-fold"); if (k in open) d.open = open[k]; });
+    var back = focus && box.querySelector(focus);
+    if (back && back.focus) back.focus({ preventScroll: true });
+  }
+  // A value the browser refuses inside a closed fold: open it, or Save would do nothing and say nothing.
+  el("mg-llmset-body").addEventListener("invalid", function (e) {
+    for (var d = e.target; d; d = d.parentElement) if (d.tagName === "DETAILS") d.open = true;
+  }, true);
+  /* The card on the automatic work. The viewer answers from a copy that is refreshed behind each
+     request, so the first answer may be old (or say "not configured" just after a start): ask once
+     more a moment later. That second answer only repaints the card, never the form being filled. */
+  var auto = null, autoTimer = null, eventsApi = tile.getAttribute("data-events");
+  function paintAuto() {
+    var box = el("mg-llmset-auto");
+    if (!box || !auto) return;
+    var M = window.MemglowI18n, st = window.memglow && window.memglow.stage;
+    box.innerHTML = setupRenderAuto(auto, T, { lang: M && M.lang ? M.lang() : "en", title: function (id) {
+      var n = st && st.nodes ? st.nodes().filter(function (x) { return x.id === id; })[0] : null;
+      return n && n.label ? n.label : id;
+    } });
+  }
+  function readAuto(setup) {
+    return (eventsApi ? req("GET", eventsApi).catch(function () { return null; }) : Promise.resolve(null)).then(function (ev) { auto = setupAutoModel(setup, ev); paintAuto(); });
+  }
+  function watchAuto() {
+    readAuto(s);
+    if (autoTimer) clearTimeout(autoTimer);
+    autoTimer = setTimeout(function () {
+      if (!tile.hidden) req("GET", api).then(readAuto).catch(function () { /* the first answer stays */ });
+    }, 2500);
   }
   el("mg-llmset-body").addEventListener("change", function (e) {
     var t = e.target;
@@ -703,6 +952,7 @@ if (typeof module !== "undefined" && module.exports) {
       aState = setupStateFrom(s, false); tuning = null; rules = null;
       tile.hidden = false;
       renderAiset();
+      watchAuto();
       say(el("mg-llmset-status"), "");
       if (tile.scrollIntoView) tile.scrollIntoView({ behavior: "smooth", block: "start" });
     }).catch(function (e) { fail(el("mg-llmset-status"), e); });
@@ -722,6 +972,7 @@ if (typeof module !== "undefined" && module.exports) {
       tuning = Object.assign({}, tuning, setupCollectTuning(el("mg-llmset-body").querySelectorAll("[data-t]")));
       rules = Object.assign({}, rules, setupCollectRules(el("mg-llmset-body").querySelectorAll("[data-r]")));
       renderAiset();
+      paintAuto();
     }
   });
   if (cfg.setupPending) openWizard();

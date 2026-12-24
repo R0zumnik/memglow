@@ -18,7 +18,8 @@ any note in at most two hops:
 - A **hub** lists its own notes, one line each, saying in a few words what each one holds. That
   list is the only place those notes need to be enumerated.
 - A **sub-note** links back to its hub, and only its hub — never to a list of every other note
-  under the same hub ("Siblings: …", "See also: …"). If a sub-note needs something from a sibling,
+  under the same hub ("Siblings: …", "See also: …"). One exception: a sub-note that was itself split
+  says where its text went (`Split into: [[a]], [[b]].`). If a sub-note needs something from a sibling,
   reaching it through the hub costs one extra hop, which is cheap; a direct link that exists just
   to enumerate siblings costs ~530 bytes at every session for no benefit.
 - A **cross-link between two notes that are not hub and sub-note** is fine exactly when the text

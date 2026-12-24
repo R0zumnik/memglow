@@ -163,7 +163,14 @@ test("build_context: json shape, relations both ways, depth, timeframe, max_rela
     // text
     const t = s.text("build_context", { url: "memory://alice", output_format: "text" });
     assert.match(t, /^# Context: Alice Martin\n\n## Alice Martin\npermalink: main\/memory\/people\/alice\n\nAlice is a friend/);
-    assert.match(t, /\n### Observations\n- \[fact\] Alice lives in Orléans\n- \[preference\] Alice prefers tea over coffee\n/);
+    // Observations are not listed a second time: each is in the body, which is shown whole.
+    assert.doesNotMatch(t, /### Observations/);
+    const full = s.json("build_context", { url: "alice", output_format: "json" }).results[0];
+    assert.ok(full.observations.length >= 2);
+    for (const o of full.observations) {
+      const lines = t.split("\n").filter((l) => l.startsWith(`- [${o.category}] `) && l.includes(o.content));
+      assert.strictEqual(lines.length, 1, o.content);
+    }
     assert.match(t, /\n### Relations\n(- \S+ \[\[[^\]]+\]\]\n)+/);
     assert.match(t, /\n### Related\n- \[\[[^\]]+\]\] \(main\/memory\/[^)]+\)/);
     assert.match(t, /\n---\n\*1 primary, \d+ related \| depth=1 \| project: main\*$/);
@@ -242,5 +249,19 @@ test("projects, workspaces, diagnostics; write tools read-only; schema/project t
       assert.match(r.content[0].text, /not supported by memglow memory server/);
     }
     assert.strictEqual(s.call("no_such_tool", {}), null);
+  } finally { s.done(); }
+});
+
+test("build_context text: nothing an observation says is lost without its own list (tags, context, code, CRLF)", () => {
+  const s = setup();
+  try {
+    const body = ["- [fact] likes tea #drink (since May)", "- [how] run `make all` first", "  * [deep] nested one", "", "```", "- [code] not an observation", "```", "- [last] the last line"].join("\r\n");
+    fs.writeFileSync(path.join(s.kb.root, "memory/obs.md"), "---\r\ntitle: Obs\r\n---\r\n" + body + "\r\n");
+    s.srv.store.scan();
+    const t = s.text("build_context", { url: "obs", output_format: "text", depth: 0 });
+    const json = s.json("build_context", { url: "obs", output_format: "json", depth: 0 }).results[0];
+    assert.strictEqual(json.observations.length, 4);
+    assert.ok(t.includes(json.primary_result.content), "the whole body is shown");
+    for (const o of json.observations) for (const word of (o.category + " " + o.content).split(/\s+/)) assert.ok(t.includes(word), word);
   } finally { s.done(); }
 });

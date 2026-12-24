@@ -2,6 +2,8 @@
 #   docker build -t memglow .
 #   docker run -d -p 4747:4747 -v /path/to/notes:/memory:ro \
 #     -e MEMGLOW_TOKEN=... -e MEMGLOW_PASSWORD=... memglow
+# Without a password the page only explains what to set. On this computer only, no password needed:
+#   docker run -d -p 127.0.0.1:4747:4747 -e MEMGLOW_ALLOW_OPEN=1 -v /path/to/notes:/memory:ro memglow
 #
 # Variant with Claude Code, for the assistant's "Claude Code subscription (no API key)" provider:
 #   docker build --build-arg CLAUDE_CODE=1 -t memglow:claude .

@@ -112,6 +112,16 @@ test("static text assets and the graph are gzipped on request, byte-identical on
     assert.strictEqual(big.headers.vary, "Accept-Encoding");
     assert.ok(big.body.length < plainBig.body.length);
     assert.deepStrictEqual(Object.keys(JSON.parse(zlib.gunzipSync(big.body))), Object.keys(JSON.parse(plainBig.body)));
+    // The page itself, on request only, and caches are told it depends on it.
+    const html = await get("/", "gzip");
+    const plainHtml = await get("/");
+    assert.strictEqual(html.headers["content-encoding"], "gzip");
+    assert.strictEqual(html.headers.vary, "Accept-Encoding");
+    assert.strictEqual(plainHtml.headers["content-encoding"], undefined);
+    assert.strictEqual(plainHtml.headers.vary, "Accept-Encoding");
+    assert.strictEqual((await get("/", "br, gzip;q=0")).headers["content-encoding"], undefined);
+    assert.ok(zlib.gunzipSync(html.body).equals(plainHtml.body));
+    assert.ok(html.body.length < plainHtml.body.length / 2);
     const small = await get("/api/note/zzz", "gzip");
     assert.strictEqual(small.headers["content-encoding"], undefined, "a small answer is sent as it is");
   } finally { server.close(); }

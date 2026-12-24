@@ -186,7 +186,7 @@ and hardware will differ.
   used to get `0666` minus the umask, usually world-readable — `--file-mode 0664` to force a mode
   on every file written); its group still comes from the folder. Running as root,
   new files and folders take the owner of the folder they are created in (a container running as
-  root keeps the share's owner, e.g. 1045:100 on a Synology). Names differing only by Unicode normalisation (NFD
+  root keeps the share's owner, e.g. 1000:100 on a NAS). Names differing only by Unicode normalisation (NFD
   from a Mac over SMB) reuse the existing folder or file instead of creating a twin.
 - **Write durability — `--fsync-mode`** (0.4.10.1; env `MEMGLOW_MEMORY_FSYNC`, or
   `"memoryServer": { "fsyncMode": "deferred" }` in `memglow.config.json` — read only from
@@ -224,7 +224,7 @@ and hardware will differ.
   is kept as given). memglow's
   own note index (viewer, proxy levers) only knows notes whose file name is a slug, so with
   free-form titles prefer `--kebab-filenames`.
-- **Run it as the notes folder's owner** (1045:100 on the NAS) **or as root**: a write replaces the
+- **Run it as the notes folder's owner** (1000:100 on the NAS) **or as root**: a write replaces the
   file, so a server running as another user makes every note it touches its own (it warns at
   startup). As root, new files get the folder's owner, and group-write when the folder has it.
 - Startup removes temp files an interrupted write left (`.mg-<hex>.tmp`) and reports notes present
@@ -390,6 +390,7 @@ configured, reachable AI provider.
     "thresholdTokens": 5000,
     "idleMinutes": 30,
     "scanHours": 24,
+    "journal": false,
     "provider": "anthropic",
     "model": "claude-haiku-4-5",
     "apiKeyFile": "/path/to/a/key-alone-file"
@@ -437,6 +438,79 @@ English description and hook); a plan the engine refuses is retried once with it
 then memglow gives up on that note until it is reconsidered, logging either way. One call in
 flight at a time, with its own timeout (`timeoutMs`, default 180 s).
 
+What counts as a section: the shallowest heading level that has at least two (a `# Title` followed
+by twelve `##` is twelve sections). A part with fewer than two sections is never asked about, a plan
+that leaves over 80% of the note in one part is refused, and a note the AI cannot split is not asked
+about again until its text changes. A hub's `## Parts` list never moves. When the note split is
+itself a part, its new parts hang from its hub, and it keeps one line that leads to them:
+`Split into: [[garden-pump]], [[garden-valves]].` A part split by a version before 0.7.13 lacks that
+line: the periodic scan adds it from the maintenance log (kept 90 days), once per split.
+
+A split is refused, and the note stays whole, when a cut would fall inside a comment (`<!--`, `%%`), a
+code block, `<pre>`, `<details>` or another block of HTML, when such a block is never closed, or when a
+link definition (`[manual]: …`) or a footnote would be separated from its use. The archive worker cuts
+with the same rules. The AI names sections by numbers read from the note as it is; only what it is
+shown is masked. What it writes (descriptions, hooks, summary) is put on one line.
+
+A section stays in its note when a link names its heading (`[[garden#Pump]]`, `(garden.md#pump)`) or a
+`^block` in it, from another note or the note itself: the link would no longer find it. This holds for
+archiving too.
+
+Splitting a part adds lines to the note it is a part of. So a part stays whole when that parent has
+`memglow_split: false`, is the index, is outside the folders maintenance works in or in an archive
+folder the part is not in, or ends inside an open comment, code block or `<details>`, where the new
+lines would not be seen. This, and whether the note can be cut in two at all, is checked before the AI
+is asked; the status line gives the reason (`Not split: garden-pump (its parent note is opted out).`).
+
+<a id="journal"></a>
+**Hubs used as journals** (`journal`, **off by default**, no AI and no provider needed; auto-split
+itself must be on). Assistants append dated entries to the note whose name they know, the hub, which
+then outgrows any split. This step moves the old ones, word for word, to `<hub>-log`, a part of the
+hub; near the threshold a new log is opened (`<hub>-log-2`, …). It is off because an old entry can
+still be in force, and no program can tell for sure. To turn it on:
+
+- for one note: `memglow_journal: true` in its frontmatter (a note without parts can ask too);
+- for every hub: `"journal": true`, or `MEMGLOW_AUTO_SPLIT_JOURNAL=1`. Notes whose type, folder or name says
+  reference, feedback or user stay out of it unless they ask themselves. `memglow_journal: false`
+  keeps one note out.
+
+A dated entry is a section whose heading starts with `YYYY-MM-DD`, or an unindented bullet that does,
+bold or not, with what is indented under it. Entries move only when the note is over
+`thresholdTokens` and holds three or more of them in one place, and only those at least 60 days old and
+beyond the newest two sections, or five bullets. An entry stays in the hub when it holds an unticked
+task, a date to come, a word of decision or rule (several languages: a complement, **not a
+guarantee**), a link definition or footnote, or when another note links to it by its heading.
+
+When in doubt nothing moves. Not from the note: a comment, `<pre>` or `<details>` over several lines, a
+block never closed, CRLF line ends, headings that appear twice on the way to the list. Not from a list:
+a date to come in it (a plan, not a journal), an undated item after a dated one, a line of text just
+above it that says what it is about.
+
+In the log an entry keeps the headings it was under (`## Pump` › `### Log`), and the entries already
+there are checked to be still whole. The hub's line for the log lists the headings that moved, or the
+number and dates of the bullets. A log with `memglow_split: false`, or moved to an excluded folder, is
+not written to any more: the next one is opened.
+
+<a id="write-journal"></a>
+**What happens when a change is interrupted.** Splits, archivings, the journal step and structure fixes
+write several files as one change, recorded first in `write-journal/` in the data folder (without one:
+`.memglow-journal/` in the notes folder). The note that loses lines is always written last. At the next
+start, or before the next maintenance scan, an interrupted change is completed; if you edited one of its notes meanwhile, your version stays
+and the rest is taken back, but only the files whose lines are also in the other notes of the change:
+otherwise they stay, so a line may be in two notes, never in none. Nothing is deleted: what is taken
+back goes to `.trash/`, and the record is kept as `<id>.resolved` (it holds the text of the notes;
+remove it when you like). While a record cannot be cleared, maintenance leaves its notes alone; while
+one cannot even be read (a disk or permission error), it could be about any note, and maintenance
+changes none. A record whose content is damaged is kept as `<id>.unreadable` and changes nothing; one
+about another notes folder is left for the server of that folder.
+
+memglow never deletes `.resolved` and `.unreadable` files, nor anything in `.trash/`: they can hold the
+only copy of an older text. `GET /api/maintenance` counts them (`journal: { waiting, resolved,
+unreadable, trash }`; `trash` is the number of dated folders in `.trash/`), and `memory_core` adds a few
+words when a change is waiting or a record is damaged. Remove them yourself once you have looked.
+One gap remains: a program other than the memory server (the viewer applying a proposal, an editor)
+that saves a note in the instant between the server's last check and its write can be overwritten.
+
 <a id="star-structure"></a>
 ### Star structure guardian (optional)
 
@@ -451,7 +525,9 @@ Alongside auto-split, the memory server can also keep the memory's
 hubs and standalone notes, never a part; **R2** every part has `part_of:` and an `Up: [[hub]]`
 line; **R3** every hub's `## Parts` lists all its parts and nothing that isn't one; **R4** a part
 does not list its siblings; **R5** no orphan — every note is reachable from the index, is a part,
-or is named in a hub's `## Parts`. **"Declared beats inferred, everywhere automatic"**: a note
+or is named in a hub's `## Parts`. (Later additions, in the same list: R6 index sections, R7 unknown
+themes, and **R8**, report only: subthemes that differ only by case, accents or separators, such as
+`Garden` and `garden`, make two groups for one subject.) **"Declared beats inferred, everywhere automatic"**: a note
 only counts as "a part" for R1/R2/R3's own automatic fixes when its OWN frontmatter declares
 `part_of:`/`parent:` — a body line that merely *looks* like a hub marker ("Up: [[Something]]", an
 ordinary cross-reference) is never enough on its own to drive an automatic change.
@@ -493,7 +569,7 @@ still has the index-placement fallback or "leave". At most `structure.ai.maxDeci
 
 **Visibility**: `GET /api/maintenance` on the memory server's own HTTP port (same auth as every
 other request there) answers `{ autoSplit: {enabled, provider, model, keySet, thresholdTokens,
-pendingCount, lastScanAt, nextScanAt, lastError, recent}, structure: {enabled, ai, issues,
+pendingCount, over, lastScanAt, nextScanAt, lastError, recent}, structure: {enabled, ai, issues,
 r4Verdicts, lastScanAt, nextScanAt, lastError, recent}, archive: {…}, duplicates: {…, reported} }`
 — never the key itself, only whether one resolved; `archive`/`duplicates` are the two newer
 workers below ([PRUNE STALE → ARCHIVE](#auto-archive), [DUPLICATES](#auto-duplicates)), present
@@ -507,8 +583,9 @@ timestamp plus the provider's own (truncated) error text — and stays set until
 restarted with a fixed credential. The viewer's own Settings → Control panel shows it too (next to
 the existing "Memory server" health card) when `MEMGLOW_MEMORY_URL` points at it — a worker's
 `lastError`, if any, as its own warning line — and `memory_core`'s answer always ends with one
-line, `maintenance: N structure issue(s), M note(s) over threshold (auto-split on/off).`, win or
-lose, so the AI reading its own memory sees the state without a separate call.
+line, `maintenance: N structure issue(s), M note(s) over threshold (auto-split on/off).` (M is the real
+count, not the queue; `Not split: garden-pump (a single section).` follows for a note that will stay
+whole, also in `autoSplit.over`), win or lose, so the AI reading its own memory sees the state without a separate call.
 
 <a id="auto-archive"></a>
 ### PRUNE STALE → ARCHIVE (optional)
@@ -658,12 +735,12 @@ through the proxy (a test replays one session through both set-ups and compares 
 - Without `--levers` the server behaves exactly as before. Do not also put the proxy in front of
   an all-in-one server: the levers would run twice.
 
-**One container** (NAS example: notes folder owned by 1045:100, port 8765, memglow checked out
+**One container** (NAS example: notes folder owned by 1000:100, port 8765, memglow checked out
 in `/srv/memglow`):
 
 ```bash
 docker run -d --name memglow-memory --restart unless-stopped \
-  --user 1045:100 -p 8765:8765 \
+  --user 1000:100 -p 8765:8765 \
   -v /srv/memglow:/app:ro \
   -v /srv/KB:/kb \
   -v /srv/memglow-data:/data \
@@ -673,7 +750,8 @@ docker run -d --name memglow-memory --restart unless-stopped \
   node memory-server/memglow-memory-server.js --root /kb --listen 0.0.0.0:8765 --read-write --levers --quiet
 ```
 
-Add `-e MEMGLOW_MEMORY_TOKEN=...` to require a bearer token, `-e MEMGLOW_PROXY_…=1` (or a
+Add `-e MEMGLOW_MEMORY_TOKEN=...` to require a bearer token (without it, the server says loudly at start that
+anyone who reaches the port has every right on the notes), `-e MEMGLOW_PROXY_…=1` (or a
 `memglow.config.json` in `/data`) to turn levers on or off. The KB volume is read-write
 (`--read-write`); drop both for a read-only server. Prefer `--env-file` over inline `-e` for the
 tokens (`MEMGLOW_TOKEN`, `MEMGLOW_MEMORY_TOKEN`), so neither ends up in shell history or
@@ -699,6 +777,46 @@ chmod 600 /srv/memglow-data/memory-server.env
 
 <a id="five-minute-start"></a>
 <a id="five-minute-profile"></a>
+## Several access tokens
+
+`--tokens-file FILE` (env `MEMGLOW_MEMORY_TOKENS_FILE`) adds named tokens to the general one, which keeps every right.
+The file holds SHA-256 fingerprints, never a token, and must be private (`chmod 600`):
+
+```json
+{ "tokens": [
+  { "name": "general-next", "sha256": "<64 hex>", "full": true },
+  { "name": "sales", "sha256": "<64 hex>", "read": ["memory/work/acme/"],
+    "exclude": ["memory/work/acme/audit-"], "tools": ["search_notes", "read_note"] }
+] }
+```
+
+- `node memory-server/tokens.js new NAME OUTFILE` writes a new token to a private file and prints its entry;
+  `hash FILE` prints an existing token's fingerprint; `check TOKENS.json NOTES_DIR` says in words what each token may
+  do, and warns about a `read` or `exclude` that matches no note of that folder (NOTES_DIR is optional).
+- A token without `full` is limited: read only, `tools` among search_notes, read_note, build_context, recent_activity
+  (these four by default) and list_directory.
+- `read` lists folders, written exactly as on the disk (`Work` is not `work`). For every folder, leave `read` out: an
+  empty entry is refused.
+- `exclude` lists starts of names, upper or lower case alike, anywhere in the path: `audit-` hides every file or folder
+  that starts so, `acme/audit-` only those directly in a folder `acme`. It covers the parts a later split creates, and
+  the note stays hidden once archived or moved.
+- For a limited token, a note out of its folders does not exist: same answers, no title, snippet or suggestion. In the
+  notes it does see, links to it (every form), its path, its permalink and its file name become `[…]`. A link between
+  two visible notes never changes because a hidden one has the same name. A symbolic link counts as the note it points to.
+  **Not covered**: a one-word file name on its own (`ledger`; `ledger.md`, `home/ledger` and `[[ledger]]` are covered),
+  a file name with spaces that reads as ordinary words (`project plan`), and what a visible note says about a hidden one
+  in its own words, including its title in plain prose.
+- `/api/maintenance` is for full tokens only; `/healthz` gives a limited one the version only, not the number of notes
+  (which it still tells a caller without a token).
+- The file is read again when it changes (within 2 s). **A mistake** in it refuses the whole file: limited tokens stop,
+  full ones already accepted go on (at start none is yet: only the general token works), and the log says why. **Deleting it** (or its folder no longer being mounted) revokes
+  every token it held, full ones included, until it is back. The log names tokens, never their value.
+- To rotate the general token: add the new one with `full`, move the clients, watch the log for
+  `token "general" used by …`, then make the new one `MEMGLOW_MEMORY_TOKEN`,
+  restart, and only then remove its entry.
+- In Docker, mount the FOLDER that holds the file (read only), not the file: a single mounted file keeps showing
+  the old version when an editor replaces it.
+
 ## ⏱️ The default profile
 
 What `--levers` applies (the all-in-one server), and what the MCP proxy applies in front of another server.

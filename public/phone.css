@@ -110,6 +110,20 @@
   .mg-phone .mem-options > summary { position: absolute; width: 0; height: 0; min-width: 0; min-height: 0; padding: 0; border: 0; overflow: hidden; visibility: hidden; }
   .mg-phone .mem-icon-btn { display: none; }
 
+  /* The error banner ("Connection lost"…): app.css puts it at the bottom of the window, which on
+     the phone is under the day's sheet and the thumb bar — it was there, and nobody saw it. Here
+     it sits just above the sheet's strip, over everything (a sheet open: just above the bar). */
+  .mg-phone .mg-banner {
+    left: max(12px, var(--ph-safe-l)); right: max(12px, var(--ph-safe-r)); transform: none; max-width: none;
+    bottom: calc(var(--ph-tab) + var(--ph-safe-b) + var(--ph-peek) + 10px); z-index: calc(var(--ph-z-search) + 2);
+    flex-wrap: nowrap; justify-content: space-between;
+  }
+  .mg-phone.ph-sheet-open .mg-banner, .mg-phone.ph-below .mg-banner, .mg-phone.ph-search .mg-banner { bottom: calc(var(--ph-tab) + var(--ph-safe-b) + 10px); }
+  .mg-phone:has(#mem-panneau:not([hidden])) .mg-banner { bottom: calc(var(--ph-safe-b) + 10px); }
+  .mg-phone .mg-banner__btn { min-height: 44px; }
+  /* A note that could not load, with the banner up: its own "Retry" stays clear of the banner. */
+  .mg-phone .note-retry { margin-bottom: 128px; }
+
   /* ---- 2a. The dock: a bottom sheet ---- */
   .mg-phone .mg-dock {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--ph-z-sheet);

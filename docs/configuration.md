@@ -11,10 +11,11 @@ With neither, `memglow` uses what `memglow init` wrote in `~/.memglow`.
 | Setting | Default | What it does |
 |---|---|---|
 | `MEMORY_DIR` | `./memory` | folder of notes (read-only access is enough, unless you use the assistant) |
-| `PORT` / `HOST` | `4747` / `127.0.0.1` | use `HOST=0.0.0.0` to expose it (then set a password) |
+| `PORT` / `HOST` | `4747` / `127.0.0.1` | use `HOST=0.0.0.0` to expose it, with a password: without one, memglow then answers every request with an explanation and nothing else |
 | `MEMGLOW_TOKEN` | — | enables `POST /api/activity` for hooks (32+ chars) |
-| `MEMGLOW_PASSWORD` | — | HTTP Basic auth on the viewer (user `memglow`, 12+ chars) |
-| `MEMGLOW_ALLOWED_HOSTS` | — | extra host names served without a password, comma-separated (e.g. `mybox.local`); localhost names are always allowed |
+| `MEMGLOW_PASSWORD` | — | HTTP Basic auth on the viewer (user `memglow`, 12+ chars). Repeated wrong passwords are answered more slowly (2 s at most); the right one never waits |
+| `MEMGLOW_ALLOW_OPEN` | off | `1`: serve without a password although `HOST` is not this computer. Only when something else limits who reaches the port, such as Docker's `-p 127.0.0.1:4747:4747` (environment only, not the config file) |
+| `MEMGLOW_ALLOWED_HOSTS` | — | extra host names served without a password (beyond this computer, with `MEMGLOW_ALLOW_OPEN=1`), comma-separated (e.g. `mybox.local`); localhost names are always allowed |
 | `MEMGLOW_SHOW_BODIES` | `true` | show note text in the side panel |
 | `MEMGLOW_POLL_MS` | `2000` | how often the folder is checked |
 | `MEMGLOW_DATA_DIR` / `dataDir` | `~/.memglow` | memglow's own data (Memory cost counts, saved view); never the notes folder |
@@ -52,8 +53,13 @@ docker run -d --name memglow -p 127.0.0.1:4747:4747 \
   -v /path/to/notes:/memory:ro \
   -v memglow-data:/data \
   -e MEMGLOW_TOKEN=$(cat ~/.memglow/token) \
+  -e MEMGLOW_ALLOW_OPEN=1 \
   ghcr.io/r0zumnik/memglow:0.7.6
 ```
+
+`MEMGLOW_ALLOW_OPEN=1` goes with `-p 127.0.0.1:…`: the page is reachable from this computer only, so it needs no
+password. To open it to your network (`-p 4747:4747`), replace that line with `-e MEMGLOW_PASSWORD=…` (12 characters
+or more, user `memglow`). With neither, the page says what to set and shows no note.
 
 `/data` keeps the Memory cost counts (note ids and numbers only) and the saved view (settings,
 layout, camera) across restarts.

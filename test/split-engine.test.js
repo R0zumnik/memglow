@@ -326,5 +326,5 @@ test("normalizeSlug (0.6.1): strips the leading run of the hub's own words the A
   const hub = "reference-family-papers-and-records-filing-map";
   assert.strictEqual(n("reference-family-papers-and-records-photo-lot-4", hub), hub + "-photo-lot-4");
   assert.strictEqual(n("photo-lot-4", hub), hub + "-photo-lot-4");
-  assert.strictEqual(n("archive-map-photo-lot-4", hub), hub + "-photo-lot-4"); // trailing-overlap rule intact
+  assert.strictEqual(n("filing-map-photo-lot-4", hub), hub + "-photo-lot-4"); // trailing-overlap rule intact
 });

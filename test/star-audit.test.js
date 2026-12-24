@@ -768,7 +768,7 @@ test("createStructureWorker (0.5.9): recentEvents() carries 'ai-call' for the fi
 // ------------------------------------------------------------------ R6 (0.5.6) — archive section drift
 
 test("audit/buildFix: R6a — an active note misplaced in the index's own archive section moves to its theme's section, under the sub-section with the most same-theme siblings", () => {
-  const indexText = "---\ntitle: MEMORY\n---\n\n## Home\n### Home automation\n- [[home-note-1]] — x\n- [[home-note-2]] — y\n\n### Garden\n- [[home-note-3]] — z\n\n## Archive (stopped projects)\n- [[project-nx-audit-2026-10]] — HA audit 2026-10\n";
+  const indexText = "---\ntitle: MEMORY\n---\n\n## Home\n### Home automation\n- [[home-note-1]] — x\n- [[home-note-2]] — y\n\n### Garden\n- [[home-note-3]] — z\n\n## Archive (stopped projects)\n- [[project-nx-audit-2026-10]] — NX audit 2026-10\n";
   const notes = [
     rec("MEMORY", indexText),
     rec("home-note-1", "---\ntitle: home-note-1\ntheme: home\n---\n\nBody.\n"),
@@ -788,7 +788,7 @@ test("audit/buildFix: R6a — an active note misplaced in the index's own archiv
   const byId = new Map(notes.map((n) => [n.id, n]));
   const built = star.buildFix(r6.fix, byId);
   assert.strictEqual(built.after,
-    "---\ntitle: MEMORY\n---\n\n## Home\n### Home automation\n- [[home-note-1]] — x\n- [[home-note-2]] — y\n- [[project-nx-audit-2026-10]] — HA audit 2026-10\n\n### Garden\n- [[home-note-3]] — z\n\n## Archive (stopped projects)\n",
+    "---\ntitle: MEMORY\n---\n\n## Home\n### Home automation\n- [[home-note-1]] — x\n- [[home-note-2]] — y\n- [[project-nx-audit-2026-10]] — NX audit 2026-10\n\n### Garden\n- [[home-note-3]] — z\n\n## Archive (stopped projects)\n",
     "the line text itself is unchanged, moved verbatim; the archive section is left empty (heading kept)");
 
   // Idempotence: re-auditing the fixed index finds no more R6 issue for this note.
@@ -881,8 +881,8 @@ test("R7 (0.5.11): theme \"housing\" listed in the index Archive section — rep
     "memory/MEMORY.md": idx,
     "memory/fam1.md": fmNote("fam1", "theme: family\n"),
     "memory/home1.md": fmNote("home1", "theme: home\n"),
-    "memory/house-buy.md": fmNote("house-buy", "theme: housing\nsous_theme: rental-building-purchase\n"),
-    "memory/rental.md": fmNote("rental", "theme: housing\nsous_theme: rental-building-purchase\n"),
+    "memory/house-buy.md": fmNote("house-buy", "theme: housing\nsous_theme: orchard-building-project\n"),
+    "memory/rental.md": fmNote("rental", "theme: housing\nsous_theme: orchard-building-project\n"),
   });
   try {
     const before = fs.readFileSync(path.join(root, "memory/MEMORY.md"), "utf8");

@@ -50,9 +50,9 @@ var PHONE_EN = {
   "groups.alone": "shown alone",
   "groups.hidden": "hidden",
   "groups.all": "Show all",
-  "groups.folders": "Folders of {group}",
+  "groups.folders": "Sub-themes of {group}",
   "groups.close": "Close",
-  "groups.hint": "Tap a group to show it alone. The arrow, or a long press on its chip, opens its folders.",
+  "groups.hint": "Tap a group to show it alone. The arrow, or a long press on its chip, opens its sub-themes.",
 };
 
 /** What a row of "My groups" says under the group's name, as [{ key, n }] for the caller to

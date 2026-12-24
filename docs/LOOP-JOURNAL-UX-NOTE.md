@@ -6,7 +6,7 @@ Area **note** of the "Souffle" redesign (`docs/DESIGN-DIRECTION.md`, § 9). File
 
 ## Instrument
 
-`<scratch>/tmp/design/ux-note/`: `serve.sh` (port 4882, a private copy of the real
+`~/.claude/jobs/02575a2b/tmp/design/ux-note/`: `serve.sh` (port 4882, a private copy of the real
 knowledge base, 544 notes), `shoot.js` (opens notes through `memglow.stage.open`, audits the card:
 overflow, contrast of every text node, small targets, body size, line height, characters per line,
 where the first line of text sits, focus, an XSS flag), `extra.js` (the walk: wiki link → note →
@@ -29,7 +29,7 @@ Pictures: `ux-redesign/phase1/final/{d1440,light1280,p390,lightp390}-note.png`, 
 
 | | |
 |---|---|
-| Text | a `<pre>`: `## The household`, `**the owner**`, `[[user-owner-profile]]` shown raw |
+| Text | a `<pre>`: `## The household`, `**Alex**`, `[[user-owner-profile]]` shown raw |
 | Links | 8 chips then "+ 28 more." — no direction, no group |
 | Where am I | "FAMILY" only; no hub, no way back |
 | Width at 1440 | 544 px card inside the stage (500 px left to the graph), the dock beside it |

@@ -90,7 +90,7 @@ test("memory server: GET /api/maintenance/events — 7 days of worker events, pe
     assert.deepStrictEqual(j.schedule.archive, { lastScanAt: null, nextScanAt: null });
     assert.ok(!JSON.stringify(j).includes("SECRET_NAME"));
     const m = await (await fetch(base + "/api/maintenance", { headers: { authorization: "Bearer s3cret" } })).json();
-    assert.deepStrictEqual(Object.keys(m).sort(), ["archive", "autoSplit", "duplicates", "structure", "weekly"]);
+    assert.deepStrictEqual(Object.keys(m).sort(), ["archive", "autoSplit", "duplicates", "journal", "structure", "weekly"]);
 
     // The viewer's own reader of it (lib/setup.js): same URL rule, re-validated, bounded.
     assert.deepStrictEqual(await setup.memoryMaintenanceEvents({ url: "" }), { configured: false });

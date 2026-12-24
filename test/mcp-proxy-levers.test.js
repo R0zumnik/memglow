@@ -1410,7 +1410,7 @@ test("duplicateHint (opt-in): a kebab slug matching the note's own id (not its l
   const fx = makeDuplicateNotes();
   const c = start(fx, { MEMGLOW_PROXY_DUPLICATE_HINT: "1" });
   try {
-    const r = texts(await c.call("write_note", { title: "Project Ha Climate", content: "x", directory: "projects" }));
+    const r = texts(await c.call("write_note", { title: "Project Nx Climate", content: "x", directory: "projects" }));
     assert.strictEqual(r.length, 2);
     assert.match(r[1], /^memglow: a note with this title already exists: \[\[project-nx-climate\]\]/);
   } finally { await c.close(); fs.rmSync(fx.root, { recursive: true, force: true }); }

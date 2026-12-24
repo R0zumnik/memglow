@@ -239,6 +239,7 @@ var EN_CONTROL = {
   "panel.rule.R5": "Orphan note, nothing leads to it",
   "panel.rule.R6": "A note sits in the wrong section of the index",
   "panel.rule.R7": "Theme not in your list",
+  "panel.rule.R8": "One sub-theme written several ways",
   "panel.rule.D1": "Possible duplicate",
   "panel.rule.other": "Structure issue",
   "panel.ruleDo.R1": "Ask your assistant to move this line from the index to the hub the part belongs to.",
@@ -248,6 +249,7 @@ var EN_CONTROL = {
   "panel.ruleDo.R5": "Ask your assistant to list it in the index or under a hub. If it is no longer useful, archive or delete it.",
   "panel.ruleDo.R6": "Ask your assistant to move its line to the index section that matches its theme, or to correct the note's theme.",
   "panel.ruleDo.R7": "Change the note's theme to one of yours, or add this theme to your list.",
+  "panel.ruleDo.R8": "Choose one spelling and ask your assistant to use it in every note concerned. memglow never chooses for you.",
   "panel.ruleDo.D1": "Read both notes. Ask your assistant to merge them if they say the same thing; otherwise leave them, memglow never merges.",
   "panel.ruleDo.other": "Ask your assistant to look at this note's links to the index and to its hub.",
   "panel.detail.R1.listed": "“{part}” is a part of “{hub}” but the index still lists it (memglow never removes that line by itself)",
@@ -264,6 +266,7 @@ var EN_CONTROL = {
   "panel.detail.R6.archivedMoves": "“{part}” is archived but listed under “{section}”; it moves to “{to}”",
   "panel.detail.R7.theme": "theme “{theme}” is not in your list ({valid})",
   "panel.detail.R7.themeSuggest": "theme “{theme}” is not in your list ({valid}); suggested: {suggest}",
+  "panel.r8Spellings": { one: "the sub-theme “{sub}” ({n} note) is also written “{main}” ({m}): memglow shows two sub-themes for one subject", other: "the sub-theme “{sub}” ({n} notes) is also written “{main}” ({m}): memglow shows two sub-themes for one subject" },
   "panel.detail.D1.pair": "looks like “{other}” (score {score})",
   "panel.workerSplitDesc": "Cuts a note that has grown too long into smaller linked notes, once it has been quiet for a while.",
   "panel.workerStructureDesc": "Keeps every note reachable from the index and every part linked to its hub. It only adds lines.",
@@ -381,6 +384,7 @@ var EN_CONTROL = {
   "panel.storySplit": { one: "split {n} note", other: "split {n} notes" },
   "panel.storyFixes": { one: "fixed {n} link", other: "fixed {n} links" },
   "panel.storyArchived": { one: "archived {n} section", other: "archived {n} sections" },
+  "panel.storyJournal": { one: "moved {n} old journal entry", other: "moved {n} old journal entries" },
   "panel.storyQuietNight": "A quiet night. Nothing needed tidying.",
   "panel.storyQuietDay": "All quiet. Nothing needed tidying in the last 24 hours.",
   "panel.storyErrors": { one: "{n} attempt did not go through; nothing was changed.", other: "{n} attempts did not go through; nothing was changed." },
@@ -391,6 +395,7 @@ var EN_CONTROL = {
   "panel.tallyErrors": { one: "{n} attempt failed", other: "{n} attempts failed" },
   "panel.did.split": { one: "Split into {n} part", other: "Split into {n} parts" },
   "panel.did.archived": { one: "{n} section moved to the archive", other: "{n} sections moved to the archive" },
+  "panel.did.journal": { one: "{n} old dated entry moved to its log note", other: "{n} old dated entries moved to its log note" },
   "panel.did.add-up-line": "Got its link back up to its hub",
   "panel.did.append-hub-parts-line": "Its list of parts was completed",
   "panel.did.add-part-of": "Marked as a part of its hub",
@@ -399,6 +404,7 @@ var EN_CONTROL = {
   "panel.did.attach": "Attached to a hub",
   "panel.did.remove-line": "A line of sibling links was removed",
   "panel.did.splitFailed": "Could not be split. Nothing was changed.",
+  "panel.did.journalFailed": "Its old dated entries could not be moved. Nothing was changed.",
   "panel.did.fixFailed": "A fix could not be applied. Nothing was changed.",
   "panel.did.archiveFailed": "Could not be archived. Nothing was changed.",
   "panel.did.authError": "The AI key was refused. Nothing was changed.",
@@ -524,7 +530,9 @@ function cIcon(name, size, sw) {
 
 /** "act" (something was tidied), "err" (stopped on an error) or "minor" (looked, changed nothing). */
 function controlEventClass(kind) {
-  if (kind === "split" || kind === "fix" || kind === "archived") return "act";
+  // "journal" (0.7.13, lib/journal-roll.js; off unless the owner asks for it): a hub's old dated
+  // entries moved to its log note, by auto-split, without an AI.
+  if (kind === "split" || kind === "fix" || kind === "archived" || kind === "journal") return "act";
   if (/fail|error/.test(String(kind))) return "err";
   // 0.7.11: the AI said "not now" (usage limit, busy) and the worker waits: not an error, not nothing.
   if (kind === "split-paused") return "wait";
@@ -873,7 +881,7 @@ var FIX_OF_RULE = { R1: "move-index-line", R2: "add-up-line", R3: "append-hub-pa
  */
 function controlStory(m) {
   var now = (m && m.now) || 0, from = now - 24 * 3600000, week = [];
-  var c = { split: 0, fixes: 0, sections: 0, errors: 0, ai: 0 };
+  var c = { split: 0, fixes: 0, sections: 0, journal: 0, errors: 0, ai: 0 };
   var d0 = new Date(now); d0.setHours(0, 0, 0, 0);
   var eve = d0.getTime() - 6 * 3600000, morning = d0.getTime() + 9 * 3600000, night = new Date(now).getHours() < 15;
   ((m && m.workers) || []).forEach(function (w) {
@@ -889,6 +897,7 @@ function controlStory(m) {
       else if (e.kind === "split") c.split++;
       else if (e.kind === "fix") c.fixes++;
       else if (e.kind === "archived") c.sections += cSectionsOf(e);
+      else if (e.kind === "journal") c.journal += parseInt(e.detail, 10) || 1;
       if (e.t < eve || e.t > morning) night = false;
     });
   });
@@ -941,6 +950,7 @@ function controlStorySentence(m, T, lang, story) {
   var c = story.counts, parts = [];
   var say = function (w, key, n) { parts.push('<span class="say say--' + w + '">' + cEsc(T(key, { n: n })) + '</span>'); };
   if (c.split) say("split", "panel.storySplit", c.split);
+  if (c.journal) say("split", "panel.storyJournal", c.journal);
   if (c.fixes) say("structure", "panel.storyFixes", c.fixes);
   if (c.sections) say("archive", "panel.storyArchived", c.sections);
   if (!parts.length) return cEsc(T(story.night ? "panel.storyQuietNight" : "panel.storyQuietDay"));
@@ -960,7 +970,7 @@ function cDid(w, e, T) {
     o.what = T("panel.did.splitPaused");
     o.msg = cCause(cCauseOfLine(d), T);
   } else if (e.cls === "err") {
-    o.what = T(e.kind === "auth-error" ? "panel.did.authError" : w === "split" ? "panel.did.splitFailed" : w === "structure" ? "panel.did.fixFailed" : "panel.did.archiveFailed");
+    o.what = T(e.kind === "auth-error" ? "panel.did.authError" : e.kind === "journal-failed" ? "panel.did.journalFailed" : w === "split" ? "panel.did.splitFailed" : w === "structure" ? "panel.did.fixFailed" : "panel.did.archiveFailed");
     o.msg = /^(success|\d{3})?$/.test(d.trim()) ? "" : cSentence(d);
   } else if (e.kind === "split") {
     x = /^(\d+)\s+part(?:\(s\)|s)?(?::\s*(.*))?$/.exec(d);
@@ -971,6 +981,11 @@ function cDid(w, e, T) {
       o.parts = names.slice(0, PARTS_SHOWN);
       o.more = Math.max(0, Number(x[1]) - o.parts.length);
     }
+  } else if (e.kind === "journal") {
+    // "3 dated entries moved to big-hub-log, big-hub-log-2"
+    x = /^(\d+) dated entr(?:y|ies) moved to (.+)$/.exec(d);
+    o.what = T("panel.did.journal", { n: x ? Number(x[1]) : 1 });
+    if (x) { o.parts = x[2].split(/,\s*/).filter(Boolean); if (cut) o.parts.pop(); o.parts = o.parts.slice(0, PARTS_SHOWN); }
   } else if (e.kind === "archived") {
     x = /^(\d+)\s+section(?:\(s\)|s)?\s*(?:\u2192|->)\s*([^\s:]+)(?::\s*([\s\S]*))?$/.exec(d);
     o.what = x ? T("panel.did.archived", { n: Number(x[1]) }) : T("panel.ev.archived");
@@ -1251,6 +1266,9 @@ function cIssueOpenId(it) { return (it.rule === "R1" || it.rule === "R6") && it.
  * older one) falls back to that English string, never to nothing.
  */
 function cIssueDetail(it, T) {
+  // R8 (the structure audit) sends its English sentence and no code yet: its four values are read back from it.
+  var r8 = it && it.rule === "R8" && !it.code && /^subtheme "([\s\S]+)" \((\d+) notes?\) is also written "([\s\S]+)" \((\d+)\): /.exec(it.detail || "");
+  if (r8) return T("panel.r8Spellings", { sub: r8[1], n: Number(r8[2]), main: r8[3], m: Number(r8[4]) });
   if (it && it.code) {
     var k = "panel.detail." + it.code, v = T(k, it.params || {});
     if (v !== k) return v;

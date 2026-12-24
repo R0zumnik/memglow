@@ -3,11 +3,13 @@
  *
  * Since the graph fills the first screen, the forms that were tiles under it in 0.7.7 (the groups
  * of the memory, the AI settings) and the two tiles still under it (Memory cost, the assistant)
- * had no door one could see. This drawer is that door: four sections —
+ * had no door one could see. This drawer is that door: three sections —
  *   groups     Groups and folders   the form of public/zones.js (#mg-zones)
- *   ai         AI                   the form of public/setup.js (#mg-llmset)
- *   assistant  Assistant            where Memory cost and the assistant's proposals are
+ *   ai         AI                   the form of public/setup.js (#mg-llmset): the automatic work, then the
+ *                                   on-demand assistant; at its foot, the doors to what they produce
  *   display    Display              the stage's own settings (memglow.stage.settings())
+ * Until 0.7.12 there was a fourth, "assistant" (two doors and a paragraph): that name, in an old
+ * link, a saved tab or memglow.hub.open("assistant"), now opens AI (HUB_ALIAS).
  * It owns no data and calls no API: zones.js and setup.js keep loading and saving their own forms
  * (same requests as 0.7.7), asked through the buttons they already listen to (#mem-zones,
  * #mem-llmset). A form shown by its owner (first run, the "#ai-settings" link of the panel, step 3
@@ -16,9 +18,12 @@
  * ({ open, section }) each time it opens or closes. It is the only Settings there is: the stage's
  * gear, memglow.stage.settings() and the phone's Settings tab all open it (0.7.11).
  */
-var HUB_SECTIONS = ["groups", "ai", "assistant", "display"];
+var HUB_SECTIONS = ["groups", "ai", "display"];
+var HUB_ALIAS = { assistant: "ai", folders: "groups" };
 /** The section to show: the asked one when it exists, else the last one shown, else the first. */
 function hubSection(asked, last) {
+  var known = function (s) { return Object.prototype.hasOwnProperty.call(HUB_ALIAS, s) ? HUB_ALIAS[s] : s; };
+  asked = known(asked); last = known(last);
   if (HUB_SECTIONS.indexOf(asked) >= 0) return asked;
   return HUB_SECTIONS.indexOf(last) >= 0 ? last : HUB_SECTIONS[0];
 }
@@ -38,7 +43,7 @@ function hubArrow(current, key) {
    them, the row under it changes them alone. */
 var HUB_PRESETS = {
   calm: { lueur: 0.6, noms: "aucun", liens: "masques", "opacite-liens": 0.8, rotation: false, influx: false, vitesse: 0.6 },
-  balanced: { lueur: 0.9, noms: "aucun", liens: "discrets", "opacite-liens": 1, rotation: true, influx: false, vitesse: 1 },
+  balanced: { lueur: 0.9, noms: "aucun", liens: "masques", "opacite-liens": 1, rotation: true, influx: false, vitesse: 1 },
   detailed: { lueur: 1.1, noms: "tous", liens: "visibles", "opacite-liens": 1.5, rotation: true, influx: true, vitesse: 1 }
 };
 /** The mood whose values all equal the current ones ("calm", "balanced", "detailed"), else null (custom). */
@@ -56,7 +61,7 @@ function hubPresetMatch(values, presets) {
   }
   return null;
 }
-if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECTIONS: HUB_SECTIONS, hubSection: hubSection, hubArrow: hubArrow, HUB_PRESETS: HUB_PRESETS, hubPresetMatch: hubPresetMatch };
+if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECTIONS: HUB_SECTIONS, hubSection: hubSection, hubArrow: hubArrow, HUB_PRESETS: HUB_PRESETS, hubPresetMatch: hubPresetMatch, HUB_ALIAS: HUB_ALIAS };
 
 (function () {
   "use strict";
@@ -95,16 +100,15 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
     if (!o || !o.open) return;
     if (BUS && BUS.stage && typeof BUS.stage.settings === "function") BUS.stage.settings(false); else o.open = false;
   }
-  /** The assistant's card: what it says now, and the one button that fits (go to it, or turn it on). */
+  /** At the foot of AI: what the assistant says now and the door to its proposals, only while it is on. */
   function paintAssistant() {
-    var tile = $("mg-ai"), state = $("mg-hub-ai-state"), go = $("mg-hub-ai-open"), enable = $("mg-hub-ai-enable");
-    if (!state || !go || !enable) return;
+    var tile = $("mg-ai"), state = $("mg-hub-ai-state"), go = $("mg-hub-ai-open");
+    if (!state || !go) return;
     var live = tile ? $("mg-ai-status") : null;
-    var text = tile ? (live ? String(live.textContent || "").trim() : "") : T("hub.assistantOff", "The assistant is off. Turn it on in AI settings.");
+    var text = tile ? (live ? String(live.textContent || "").trim() : "") : "";
     state.textContent = text;
     state.hidden = !text;
     go.hidden = !tile;
-    enable.hidden = !!tile;
   }
   function select(section, focus) {
     section = hubSection(section, last);
@@ -124,7 +128,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
     var f = FORMS[section];
     // Its owner loads the form (fresh values at each visit) and shows it; see the observer below.
     if (f && f.tile && f.tile.hidden && f.ask) { asked[section] = true; f.ask.click(); }
-    if (section === "assistant") paintAssistant();
+    if (section === "ai") paintAssistant();
     // The mood is read from the controls each time the tab is shown: the stage sets them without events.
     if (section === "display") paintDisplay();
     if (tabs[section] && tabs[section].scrollIntoView) { try { tabs[section].scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) { /* old browser */ } }
@@ -183,7 +187,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
   if (closeBtn) closeBtn.addEventListener("click", close);
   if (scrim) scrim.addEventListener("click", close);
   var assist = $("mem-assist");
-  if (assist) assist.addEventListener("click", function () { open("assistant"); });
+  if (assist) assist.addEventListener("click", function () { open("ai"); });
   var gearDisplay = $("mem-display");
   if (gearDisplay) gearDisplay.addEventListener("click", function () { open("display"); });
   hub.addEventListener("click", function (e) {
@@ -227,8 +231,8 @@ if (typeof module !== "undefined" && module.exports) module.exports = { HUB_SECT
   }
   // The assistant's own status line changes while the drawer shows its card.
   var st = $("mg-ai-status");
-  if (st && window.MutationObserver) new MutationObserver(function () { if (current === "assistant") paintAssistant(); }).observe(st, { childList: true, characterData: true, subtree: true });
-  document.addEventListener("memglow:language", function () { if (current === "assistant") paintAssistant(); });
+  if (st && window.MutationObserver) new MutationObserver(function () { if (current === "ai") paintAssistant(); }).observe(st, { childList: true, characterData: true, subtree: true });
+  document.addEventListener("memglow:language", function () { if (current === "ai") paintAssistant(); });
 
   /* ---- Display, in two levels ----
      The stage (public/app.js) owns every control and listens to it by id, saves it, applies it. Here the

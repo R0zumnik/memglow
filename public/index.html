@@ -31,7 +31,7 @@
     <!-- One sentence on the state of the memory (public/live.js): calm, or who is writing what. -->
     <span class="mg-pulse" id="mg-pulse" role="status"></span>
     <button type="button" class="bn-btn mg-iconbtn" id="mg-theme-toggle" data-i18n-attr="aria-label:shell.themeToggle" aria-label="Light or dark"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"></path></svg></button>
-    <!-- The drawer (public/hub.js): groups and folders, the AI, the assistant, the display. -->
+    <!-- The drawer (public/hub.js): groups and folders, the AI, the display. -->
     <button type="button" class="bn-btn mg-head__hub" id="mg-hub-open" aria-haspopup="dialog" aria-controls="mg-hub"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"></path><circle cx="15" cy="7" r="2"></circle><circle cx="9" cy="17" r="2"></circle></svg><span data-i18n="settings.summary">Settings</span></button>
     <!-- The door to the control panel (what maintenance did): until 0.7.6 it was only behind the gear, among the sliders. -->
     <a class="bn-btn mg-head__panneau" href="/panel"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg><span data-i18n="panel.nightShift">Night Shift</span></a>
@@ -60,14 +60,14 @@
     <section class="bn-tile bn-tile--deep mem-stage" data-i18n-attr="aria-label:graph.ariaLabel" aria-label="Memory graph">
       <div class="mem-canvas" id="mem-graphe" data-graphe="/api/graph" data-flux="/api/stream" data-note="/api/note/" data-vue="/api/view"></div>
       <div class="mem-hud">
-        <p class="mem-hud__stat"><span class="mem-hud__n" id="mem-nb-notes">0</span> <span id="mem-mot-notes" data-i18n="stats.notesWord">notes</span> · <span class="mem-hud__n" id="mem-nb-liens">0</span> <span id="mem-mot-liens" data-i18n="stats.linksWord">links</span><span class="mem-hud__hors" id="mem-hors" data-i18n-attr="title:stats.outsideTitle" title="Notes that belong to none of your groups (the index, an unknown theme): they are in the total, not in the groups' counts." hidden></span></p>
+        <p class="mem-hud__stat"><span class="mem-hud__n" id="mem-nb-notes">0</span> <span id="mem-mot-notes" data-i18n="stats.notesWord">notes</span> · <span class="mem-hud__n" id="mem-nb-liens">0</span> <span id="mem-mot-liens" data-i18n="stats.linksWord">links</span><span class="mem-hud__hors" id="mem-hors" data-i18n-attr="title:stats.outsideTitle" title="Notes whose group is none of yours: they are in the total, not in the groups' counts." hidden></span></p>
         <!-- Legend, search and the options menu. Above 640 px: stacked as they always were. On a phone (and a
              phone in landscape: same query as COMPACT_QUERY in app.js), a compact row — legend behind a
              "Themes" chip, search behind a magnifier, the options behind a gear that opens a bottom sheet. -->
         <div class="mem-hud__outils">
           <details class="mem-legende-dd" id="mem-legende-dd" open>
-            <summary class="mem-legende-dd__bouton"><span class="mem-chip" data-i18n="legend.toggle">Themes</span></summary>
-            <ul class="mem-legende" data-i18n-attr="aria-label:legend.ariaLabel" aria-label="Show or hide a theme">{{legend}}</ul>
+            <summary class="mem-legende-dd__bouton"><span class="mem-chip" data-i18n="legend.toggle">Groups</span></summary>
+            <ul class="mem-legende" data-i18n-attr="aria-label:legend.ariaLabel" aria-label="Show or hide a group">{{legend}}</ul>
           </details>
           <div class="mem-cherche-dd">
             <button type="button" class="mem-icon-btn" id="mem-cherche-ouvrir" aria-expanded="false" aria-controls="mem-cherche" data-i18n-attr="aria-label:search.label" aria-label="Find a note">
@@ -96,7 +96,7 @@
             <div class="mem-options__memoire" role="group" data-i18n-attr="aria-label:phone.memory" aria-label="Memory">
               <button type="button" class="mem-options__lien" id="mem-zones" data-i18n="hub.groups">Groups and folders</button>
               <button type="button" class="mem-options__lien" id="mem-llmset" data-i18n="settings.aiSettings">AI settings</button>
-              <button type="button" class="mem-options__lien" id="mem-assist" data-i18n="ai.title">Assistant</button>
+              <button type="button" class="mem-options__lien" id="mem-assist" data-i18n="aiset.enabled">On-demand assistant</button>
               <button type="button" class="mem-options__lien" id="mem-display" data-i18n="settings.display">Display</button>
             </div>
             <fieldset class="mem-options__section">
@@ -143,7 +143,7 @@
                   <option value="zh-CN">中文（简体）</option>
                 </select>
               </label>
-              <label class="mem-reglage mem-reglage--case"><input type="checkbox" id="mem-grouper" checked> <span data-i18n="settings.groupByTheme">Group by theme</span></label>
+              <label class="mem-reglage mem-reglage--case"><input type="checkbox" id="mem-grouper" checked> <span data-i18n="settings.groupByTheme">Keep each group together</span></label>
               <label class="mem-reglage mem-reglage--case"><input type="checkbox" id="mem-souscats" checked> <span data-i18n="settings.subThemes">Sub-themes</span></label>
             </fieldset>
             <fieldset class="mem-options__section">
@@ -183,8 +183,8 @@
               <legend data-i18n="settings.linksLegend">Links</legend>
               <label class="mem-reglage"><span data-i18n="settings.linksAtRest">Links at rest</span>
                 <select id="mem-liens">
-                  <option value="masques" data-i18n="settings.linksHidden">Hidden</option>
-                  <option value="discrets" selected data-i18n="settings.linksSubtle">Subtle</option>
+                  <option value="masques" selected data-i18n="settings.linksHidden">On hover</option>
+                  <option value="discrets" data-i18n="settings.linksSubtle">Subtle</option>
                   <option value="visibles" data-i18n="settings.linksVisible">Visible</option>
                 </select>
               </label>
@@ -197,7 +197,7 @@
               <button type="button" class="bn-btn" id="mem-liberer" data-i18n="settings.releaseAll">Release all bubbles</button>
               <button type="button" class="bn-btn" id="mem-recentrer" data-i18n="settings.recenter">Recenter</button>
               <button type="button" class="bn-btn" id="mem-reorganiser" data-i18n="settings.rearrange">Rearrange</button>
-              <a class="bn-btn" id="mem-control" href="/panel" data-i18n="settings.control">Control</a>
+              <a class="bn-btn" id="mem-control" href="/panel" data-i18n="panel.nightShift">Night Shift</a>
               <button type="button" class="bn-btn" id="mem-setup-again" data-i18n="setup.again">First-run setup</button>
             </div>
             <p class="mem-options__aide mem-options__aide--mouse" data-i18n="settings.help">Drag a bubble to move it; double-click it to release it, double-click the background to recenter. The view (settings, layout, camera) is saved on this memglow instance: every browser and device that opens it gets the same view. “Rearrange” starts again from a fresh layout and keeps the settings.</p>
@@ -251,7 +251,7 @@
   <p class="mg-foot">memglow · <span data-i18n="footer.openSource">open source (MIT)</span> · <a href="https://github.com/R0zumnik/memglow" rel="noopener noreferrer">GitHub</a></p>
 </div>
 <!-- The drawer (public/hub.js, hub.css): one place for what belongs to the memory — its groups and folders, the AI
-     it may use, the assistant — and the door to the display. A page on a wide screen's right edge, a sheet on a phone. -->
+     that works on it — and the door to the display. A page on a wide screen's right edge, a sheet on a phone. -->
 <div class="mg-hub" id="mg-hub" hidden>
   <div class="mg-hub__scrim" id="mg-hub-scrim"></div>
   <section class="mg-hub__panel" id="mg-hub-panel" role="dialog" aria-modal="true" aria-labelledby="mg-hub-title" tabindex="-1">
@@ -260,9 +260,8 @@
       <button type="button" class="bn-btn mg-iconbtn mg-hub__close" id="mg-hub-close" data-i18n-attr="aria-label:settings.close" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
     </header>
     <div class="mg-hub__tabs" role="tablist" data-i18n-attr="aria-label:settings.summary" aria-label="Settings">
-      <button type="button" class="mg-hub__tab" role="tab" id="mg-hub-tab-groups" data-hub="groups" aria-controls="mg-hub-groups" aria-selected="false" tabindex="-1" data-i18n="hub.tabGroups" data-i18n-attr="title:hub.groups" title="Groups and folders">Groups</button>
+      <button type="button" class="mg-hub__tab" role="tab" id="mg-hub-tab-groups" data-hub="groups" aria-controls="mg-hub-groups" aria-selected="false" tabindex="-1" data-i18n="hub.groups">Groups and folders</button>
       <button type="button" class="mg-hub__tab" role="tab" id="mg-hub-tab-ai" data-hub="ai" aria-controls="mg-hub-ai" aria-selected="false" tabindex="-1" data-i18n="hub.ai">AI</button>
-      <button type="button" class="mg-hub__tab" role="tab" id="mg-hub-tab-assistant" data-hub="assistant" aria-controls="mg-hub-assistant" aria-selected="false" tabindex="-1" data-i18n="ai.title">Assistant</button>
       <button type="button" class="mg-hub__tab" role="tab" id="mg-hub-tab-display" data-hub="display" aria-controls="mg-hub-display" aria-selected="false" tabindex="-1" data-i18n="settings.display">Display</button>
     </div>
     <div class="mg-hub__body" id="mg-hub-body">
@@ -270,7 +269,7 @@
     <section class="bn-tile mg-zones" id="mg-zones" data-api="/api/zones" hidden aria-labelledby="mg-zones-title">
       <div class="mg-cost__head">
         <h2 class="bn-label" id="mg-zones-title" data-i18n="zones.title">Your groups</h2>
-        <p class="mg-cost__sub" data-i18n="zones.intro">Rename a group as you like: your notes are not changed. Tick the ones to protect: the assistant never moves, creates or changes a note there.</p>
+        <p class="mg-cost__sub" data-i18n="zones.intro">Every note belongs to a group. Under each group: the folders of your disk that hold its notes. Renaming a group changes nothing on the disk; in a protected group, the assistant never moves, creates or changes a note.</p>
       </div>
       <!-- Shown by itself at a first visit, the screen is one line (public/zones.js): the graph keeps the page. -->
       <div class="mg-zones__pli" id="mg-zones-pli" hidden>
@@ -285,12 +284,10 @@
     </section>
     </div>
     <div class="mg-hub__pane" id="mg-hub-ai" role="tabpanel" aria-labelledby="mg-hub-tab-ai" hidden>
-    <!-- LLM settings tile (public/setup.js). -->
-    <section class="bn-tile mg-setup mg-llmset" id="mg-llmset" hidden aria-labelledby="mg-llmset-title">
-      <div class="mg-cost__head">
-        <h2 class="bn-label" id="mg-llmset-title" data-i18n="aiset.title">AI settings</h2>
-        <p class="mg-cost__sub" data-i18n="aiset.intro">Which AI the assistant uses, and how. Saved on this memglow instance; an environment variable always wins over this page, and this page over memglow.config.json.</p>
-      </div>
+    <!-- LLM settings tile (public/setup.js): first the state of the automatic work, then the on-demand assistant. -->
+    <section class="bn-tile mg-setup mg-llmset" id="mg-llmset" data-events="/api/maintenance/events" hidden aria-labelledby="mg-llmset-title">
+      <h2 class="mg-hub__sr" id="mg-llmset-title" data-i18n="aiset.title">AI settings</h2>
+      <div class="mg-auto" id="mg-llmset-auto" aria-live="polite"><p class="mg-cost__empty" data-i18n="common.loading">Loading…</p></div>
       <form id="mg-llmset-form">
         <div id="mg-llmset-body" class="mg-setup__body"><p class="mg-cost__empty" data-i18n="common.loading">Loading…</p></div>
         <div class="mg-setup__btns mg-setup__nav">
@@ -298,27 +295,17 @@
           <button type="button" class="bn-btn" id="mg-llmset-close" data-i18n="aiset.close">Close</button>
         </div>
         <p class="mg-setup__status" id="mg-llmset-status" role="status"></p>
+        <p class="mg-setup__hint" data-i18n="aiset.savedNote">Saved on this memglow instance. An environment variable always wins over this page, and this page over memglow.config.json.</p>
       </form>
     </section>
-    </div>
-    <div class="mg-hub__pane" id="mg-hub-assistant" role="tabpanel" aria-labelledby="mg-hub-tab-assistant" hidden>
-      <article class="mg-hub__card">
-        <h3 class="mg-hub__card-title" data-i18n="cost.title">Memory cost</h3>
-        <p class="mg-hub__card-text" data-i18n="cost.subtitle">Estimate: ≈ bytes ÷ 4, roughly what an assistant receives when it reads a note. Not a promise of savings — a map of where the reading goes, and which notes to split.</p>
-        <div class="mg-hub__card-btns"><button type="button" class="bn-btn mg-zones__save" data-hub-goto="cost" data-i18n="hub.open">Open</button></div>
-      </article>
-      <article class="mg-hub__card">
-        <h3 class="mg-hub__card-title" data-i18n="ai.title">Assistant</h3>
-        <p class="mg-hub__card-text" data-i18n="ai.description">The AI only proposes. memglow checks the proposal (nothing lost, same folder and group, no note replaced or deleted), shows you every change, and writes only what you approve — after a backup, with Undo. Pick a note to split or an Organisation suggestion to regroup with “Do it with …” in Memory cost, or dormant sections in its Archive block. Protected groups (Settings) are never crossed.</p>
+      <!-- The doors of the former Assistant tab: where the AI's work is seen, and the first-run set-up. -->
+      <div class="mg-hub__more">
         <p class="mg-hub__card-state" id="mg-hub-ai-state" role="status" hidden></p>
         <div class="mg-hub__card-btns">
-          <button type="button" class="bn-btn mg-zones__save" id="mg-hub-ai-open" data-hub-goto="assistant" data-i18n="hub.open" hidden>Open</button>
-          <button type="button" class="bn-btn mg-zones__save" id="mg-hub-ai-enable" data-hub-tab="ai" data-i18n="settings.aiSettings" hidden>AI settings</button>
+          <button type="button" class="bn-btn" id="mg-hub-ai-open" data-hub-goto="assistant" data-i18n="aiset.enabled" hidden>On-demand assistant</button>
+          <button type="button" class="bn-btn" data-hub-goto="cost" data-i18n="cost.title">Memory cost</button>
+          <button type="button" class="bn-btn" data-hub-click="mem-setup-again" data-i18n="setup.again">First-run setup</button>
         </div>
-      </article>
-      <div class="mg-hub__card-btns mg-hub__more">
-        <a class="bn-btn mg-hub__more-night" href="/panel" data-i18n="panel.nightShift">Night Shift</a>
-        <button type="button" class="bn-btn" data-hub-click="mem-setup-again" data-i18n="setup.again">First-run setup</button>
       </div>
     </div>
     <div class="mg-hub__pane" id="mg-hub-display" role="tabpanel" aria-labelledby="mg-hub-tab-display" hidden>

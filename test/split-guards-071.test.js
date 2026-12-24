@@ -34,8 +34,8 @@ function worker(srv, aiRun, extra = {}, dataDir = null) {
   return auto.createAutoSplitWorker({ store: srv.store, writer: srv.writer, config: { ...CFG, ...extra }, env: { FAKE: "k" }, aiRun, dataDir });
 }
 
-test("single oversized section: a one-part plan is 'cannot split', cached by content, never asked again", async () => {
-  const { srv, cleanup } = makeSrv({ "memory/solo.md": FM() + "## Only\n" + pad(600) });
+test("a one-part plan is 'cannot split', cached by content, never asked again", async () => {
+  const { srv, cleanup } = makeSrv({ "memory/solo.md": FM() + "## Only\n" + pad(300) + "\n\n## Rest\n" + pad(300) });
   try {
     let calls = 0;
     const w = worker(srv, async () => { calls++; return { ok: true, text: JSON.stringify({ parts: [{ slug: "solo-only", description: "d", sections: ["Only"] }] }) }; });
@@ -51,7 +51,7 @@ test("single oversized section: a one-part plan is 'cannot split', cached by con
 
 test("a part holding over 80% of the note is 'cannot split' (no loop), and the verdict survives a restart", async () => {
   const dataDir = tmp("memglow-guards-data-");
-  const { srv, cleanup } = makeSrv({ "memory/lop.md": FM() + "## Tiny\nx\n\n## Huge\n" + pad(600) });
+  const { srv, cleanup } = makeSrv({ "memory/lop.md": FM() + "## Tiny\nx\n\n## Small\ny\n\n## Huge\n" + pad(600) });
   try {
     let calls = 0;
     const ai = async () => { calls++; return { ok: true, text: JSON.stringify({ parts: [{ slug: "lop-tiny", description: "d", sections: ["Tiny"] }, { slug: "lop-huge", description: "d", sections: ["Huge"] }] }) }; };
@@ -67,7 +67,7 @@ test("a part holding over 80% of the note is 'cannot split' (no loop), and the v
   } finally { cleanup(); fs.rmSync(dataDir, { recursive: true, force: true }); }
 });
 
-test("part-of-part: a part at maxSplitDepth, or a part with under 2 sections, is never a candidate", async () => {
+test("part-of-part: a part with under 2 sections is never a candidate; how deep it hangs does not matter", async () => {
   const notes = {
     "memory/root.md": FM() + "## A\nroot a\n\n## Parts\n- [[root-mid]] — m\n",
     "memory/root-mid.md": FM("part_of: root\n") + "## B\nmid b\n\n## C\nmid c\n",
@@ -80,11 +80,8 @@ test("part-of-part: a part at maxSplitDepth, or a part with under 2 sections, is
     let calls = 0;
     const w = worker(srv, async () => { calls++; return { ok: false, error: "no" }; });
     await w.runScan();
-    // only root-two (depth 1, two sections) qualifies: root-mid-deep is depth 2, root-one has one section
-    assert.strictEqual(w.pendingCount(), 1);
-    const w3 = worker(srv, async () => ({ ok: false, error: "no" }), { maxSplitDepth: 3 });
-    await w3.runScan();
-    assert.strictEqual(w3.pendingCount(), 2, "depth cap is configurable");
+    // root-two and root-mid-deep have two sections; root-one has one section
+    assert.strictEqual(w.pendingCount(), 2);
   } finally { cleanup(); }
 });
 

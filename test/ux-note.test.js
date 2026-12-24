@@ -128,7 +128,7 @@ test("note: links — http, https and mailto only; spaces and control characters
 });
 
 test("note: [[wiki links]] open a note of the memory; an unknown name is text", () => {
-  const root = render("See [[user-the-family]], [[Our Family|the family]], [[memory/user/user-the-family]], [[nobody]] and [text](project-memglow.md).");
+  const root = render("See [[user-the-family]], [[The Family|the family]], [[memory/user/user-the-family]], [[nobody]] and [text](project-memglow.md).");
   const as = all(root, "a");
   assert.deepStrictEqual(as.map((a) => [a.attrs.href, a.attrs["data-note"], textOf(a), a.className]), [
     ["?note=user-the-family", "user-the-family", "The family", "note-wiki th--family"],
@@ -140,7 +140,7 @@ test("note: [[wiki links]] open a note of the memory; an unknown name is text", 
   const odd = render("[[a b&c]]", { resolve: () => ({ id: 'a b&c"<', label: "L", theme: 'x" onload="y' }) });
   assert.strictEqual(all(odd, "a")[0].attrs.href, "?note=a%20b%26c%22%3C");
   assert.strictEqual(all(odd, "a")[0].className, "note-wiki th--xonloady");
-  assert.strictEqual(note.noteSlug("Our  Fämily!"), "our-family");
+  assert.strictEqual(note.noteSlug("The  Fämily!"), "the-family");
 });
 
 test("note: Markdown — titles, emphasis, lists, tasks, quotes, code, tables, rules", () => {
@@ -293,4 +293,137 @@ test("note header on a phone: one eyebrow line (group · short age); reading tim
   assert.match(css, /\.note-fact::before \{ content: "·";/);
   assert.match(css, /\.note-meta \{[^}]*overflow: hidden;/);
   assert.ok(!/note-meta__sep/.test(js + css));
+});
+
+/** A browser's history, small: entries, an index, and "popstate" delivered at once. */
+function fakeBrowser(search) {
+  const b = { entries: [{ state: null, url: "/" + (search || "") }], at: 0, pop: null, shown: [], closed: 0, current: null, phone: false };
+  b.history = {
+    get state() { return b.entries[b.at].state; },
+    pushState(st, _t, url) { b.entries.length = b.at + 1; b.entries.push({ state: st, url }); b.at++; },
+    replaceState(st, _t, url) { b.entries[b.at] = { state: st, url }; },
+    go(n) { const to = b.at + n; if (to < 0 || to >= b.entries.length) return; b.at = to; if (b.pop) b.pop(b.entries[b.at].state); },
+    back() { this.go(-1); },
+    forward() { this.go(1); },
+  };
+  b.hist = note.noteHistory({
+    history: b.history, phone: () => b.phone,
+    search: () => { const u = b.entries[b.at].url; return u.indexOf("?") >= 0 ? u.slice(u.indexOf("?")) : ""; },
+    path: () => "/",
+    known: (id) => /^[a-z]$/.test(id),
+    show: (id) => { if (id === b.current) return false; b.shown.push(id); b.open(id); return true; },
+    close: () => { b.closed++; b.current = null; },
+  });
+  b.pop = (st) => b.hist.pop(st);
+  /** The page shows a note (a click, a link, or the history). */
+  b.open = (id) => { const same = b.current === id; b.current = id; b.hist.opened(id, same); };
+  /** The person closes the page. */
+  b.close = () => { b.current = null; b.hist.closed(); };
+  b.urls = () => b.entries.map((e) => e.url);
+  return b;
+}
+
+test("history: Back after a link shows the note read before, then closes the page", () => {
+  const b = fakeBrowser();
+  b.open("a");
+  b.open("b"); // a link in A
+  b.open("c"); // a link in B
+  assert.deepStrictEqual(b.urls(), ["/", "?note=a", "?note=b", "?note=c"], "one entry per link followed");
+  assert.strictEqual(b.hist.depth(), 3);
+  b.history.back();
+  assert.strictEqual(b.current, "b", "Back: the note read before");
+  assert.strictEqual(b.closed, 0, "the page stays open");
+  assert.deepStrictEqual(b.urls(), ["/", "?note=a", "?note=b", "?note=c"], "coming back writes no entry");
+  b.history.back();
+  assert.strictEqual(b.current, "a");
+  b.history.forward();
+  assert.strictEqual(b.current, "b", "Forward works too");
+  b.history.back();
+  b.history.back();
+  assert.strictEqual(b.closed, 1, "Back from the first note closes the page");
+  assert.strictEqual(b.at, 0);
+  assert.strictEqual(b.hist.depth(), 0);
+});
+
+test("history: Close takes every entry back at once; a note read again writes nothing", () => {
+  const b = fakeBrowser();
+  b.open("a");
+  b.open("a"); // rewritten on disk, read again in place
+  assert.strictEqual(b.entries.length, 2);
+  b.open("b");
+  b.open("c");
+  b.close();
+  assert.strictEqual(b.at, 0, "the browser is back where it was before the first note");
+  assert.strictEqual(b.closed, 0, "and that move closes nothing twice");
+  assert.deepStrictEqual(b.shown, [], "nor reopens a note");
+  // The next Back would leave the page: nothing of ours is under it.
+  b.history.back();
+  assert.strictEqual(b.at, 0);
+  // Open again: a fresh walk.
+  b.open("d");
+  assert.deepStrictEqual(b.urls(), ["/", "?note=d"]);
+  b.close();
+  assert.strictEqual(b.at, 0);
+});
+
+test("history: the page's own back arrow is the same step as the browser's", () => {
+  const b = fakeBrowser();
+  b.open("a");
+  assert.strictEqual(b.hist.back(), false, "one note: nothing to step back to, the caller opens what it wants");
+  b.open("b");
+  assert.strictEqual(b.hist.back(), true);
+  assert.strictEqual(b.current, "a");
+  assert.strictEqual(b.at, 1);
+  b.history.back();
+  assert.strictEqual(b.closed, 1, "no stale entry left behind by the arrow");
+});
+
+test("history: a reload on a note keeps the walk; a pasted link has the plain page under it; never more than 24 entries", () => {
+  // Reload: the entry the browser is on already names the note (depth 2: reached by a link).
+  const b = fakeBrowser();
+  b.entries = [{ state: null, url: "/" }, { state: { memglowNote: "a", memglowDepth: 1 }, url: "?note=a" }, { state: { memglowNote: "b", memglowDepth: 2 }, url: "?note=b" }];
+  b.at = 2;
+  b.open("b");
+  assert.strictEqual(b.entries.length, 3, "nothing pushed");
+  b.history.back();
+  assert.strictEqual(b.current, "a");
+  b.history.back();
+  assert.strictEqual(b.closed, 1);
+  // A link pasted in the address bar: /?note=a with no state.
+  const p = fakeBrowser("?note=a&x=1");
+  p.open("a");
+  assert.deepStrictEqual(p.urls(), ["/?x=1", "?note=a"]);
+  p.history.back();
+  assert.strictEqual(p.closed, 1, "Back closes the note and stays on the page");
+  // The cap.
+  const c = fakeBrowser();
+  "abcdefghijklmnopqrstuvwxyz".split("").forEach((id) => c.open(id));
+  assert.strictEqual(c.hist.depth(), note.NOTE_HISTORY);
+  assert.strictEqual(c.entries.length, note.NOTE_HISTORY + 1);
+  assert.strictEqual(c.entries[c.at].url, "?note=z", "the last entry is rewritten");
+  c.close();
+  assert.strictEqual(c.at, 0);
+  // An entry that names a note which no longer exists: the page closes instead of showing nothing.
+  const g = fakeBrowser();
+  g.open("a");
+  g.open("b");
+  g.entries[1].state = { memglowNote: "GONE", memglowDepth: 1 };
+  g.history.back();
+  assert.strictEqual(g.closed, 1);
+  // On the phone layout this history is app.js's: nothing is written here.
+  const ph = fakeBrowser();
+  ph.phone = true;
+  ph.open("a");
+  ph.open("b");
+  assert.strictEqual(ph.entries.length, 1);
+  assert.strictEqual(ph.hist.back(), false);
+  assert.strictEqual(note.noteHistory({ history: null, phone: () => false }).back(), false, "no History API: Escape and Close still close");
+});
+
+test("history: the page is wired to it", () => {
+  const js = read("public/note.js");
+  assert.match(js, /window\.addEventListener\("popstate", function \(e\) \{ hist\.pop\(e\.state\); \}\);/);
+  assert.match(js, /hist\.opened\(id, same\);/);
+  assert.match(js, /hist\.closed\(\);/);
+  assert.match(js, /if \(!hist\.back\(\)\) open\(prev\);/);
 });

@@ -93,7 +93,7 @@ function fakeHubPage() {
   mk("mem-options-corps", { querySelectorAll: () => [], children: [] });
   hub.HUB_SECTIONS.forEach((s) => { mk("mg-hub-tab-" + s); mk("mg-hub-" + s, { hidden: true }); });
   ["lueur", "opacite-liens", "vitesse"].forEach((k) => mk("mem-" + k, { type: "range", value: String(hub.HUB_PRESETS.balanced[k]) }));
-  mk("mem-noms", { value: "aucun" }); mk("mem-liens", { value: "discrets" }); mk("mem-fond", { value: "profond" });
+  mk("mem-noms", { value: "aucun" }); mk("mem-liens", { value: "masques" }); mk("mem-fond", { value: "profond" });
   mk("mem-rotation", { checked: true }); mk("mem-influx", { checked: false });
   const busL = {}, last = {};
   const bus = {
@@ -142,6 +142,9 @@ test("settings: the stage announces its restored settings before graph:ready", (
 // S4 of the 12-21 critique: the sentence under a mood says what the mood does, with the controls' own words.
 test("settings: Calm turns rotation off and says so; Detailed names the ambient flow as its switch does", () => {
   assert.strictEqual(hub.HUB_PRESETS.calm.rotation, false);
+  assert.strictEqual(hub.HUB_PRESETS.calm.liens, "masques");
+  assert.strictEqual(hub.HUB_PRESETS.balanced.liens, "masques", "no link at rest in Balanced either: its caption must not promise any");
+  assert.ok(hub.HUB_PRESETS.balanced.rotation === true && hub.HUB_PRESETS.balanced.lueur > hub.HUB_PRESETS.calm.lueur, "what differs: the glow and the turning");
   assert.strictEqual(hub.HUB_PRESETS.detailed.influx, true);
   const fr = JSON.parse(fs.readFileSync(path.join(PUBLIC, "i18n", "fr.json"), "utf8"));
   const en = JSON.parse(fs.readFileSync(path.join(PUBLIC, "i18n", "en.json"), "utf8"));
@@ -151,6 +154,11 @@ test("settings: Calm turns rotation off and says so; Detailed names the ambient 
     const d = JSON.parse(fs.readFileSync(path.join(PUBLIC, "i18n", l + ".json"), "utf8"));
     assert.ok(!/lente|slow|langsam|lento|ゆっくり|느린|缓慢/i.test(d["settings.presetNote.calm"]), l + ": no 'slow turning' for a rotation that is off");
     assert.ok(d["settings.presetNote.detailed"].toLowerCase().includes(d["settings.ambientFlow"].toLowerCase()), l + ": the flow is named as on its control");
+    // Neither mood shows a link at rest: no caption promises one ("subtle links" did), both say when links appear, and the two differ.
+    assert.ok(!/subtle|discrets|dezente|discretos|控えめ|은은한 링크|淡淡的连线/.test(d["settings.presetNote.balanced"]), l + ": no links promised at rest");
+    assert.notStrictEqual(d["settings.presetNote.calm"], d["settings.presetNote.balanced"]);
+    const tail = (t) => t.slice(t.search(/[.。](?=[^.。]+[.。]?$)/) + 1).trim();
+    assert.ok(tail(d["settings.presetNote.calm"]).length > 10 && tail(d["settings.presetNote.calm"]) === tail(d["settings.presetNote.balanced"]), l + ": the same sentence about links under both moods");
   });
 });
 
